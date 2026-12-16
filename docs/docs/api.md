@@ -7,6 +7,9 @@ Clients select an expected root and query, then verify the result locally.
 | Current route | Purpose |
 | --- | --- |
 | `POST /v1/authentication/query` | Resolve explicit label steps, prove a binding, or authenticate an element-index range |
+| `GET /v1/authentication/updates/{root}` | Fetch bindings for a cold writer session |
+| `POST /v1/authentication/updates` | Rebuild a candidate from the base Root, target Root and binding changes |
+| `POST /v1/authentication/update-batches` | Apply a batch of changes atomically and return an exact receipt |
 | `POST /v1/authentication/candidates` | Materialize a complete typed candidate in an unmanaged integration |
 | `POST /v1/authentication/batches` | Atomically materialize an ordered candidate batch with an exact receipt |
 | `POST /v1/cas` | Store payload bytes where the deployment permits unmanaged writes |
@@ -15,8 +18,7 @@ Managed access uses `/v1/buckets/{bucket}/authentication/...` and the applicable
 Bucket ACL. The same-origin Console lives in the Gateway repository. Public
 tools on this site send no account credentials. Token-bound evaluation routes
 remain private to an explicitly selected loopback evaluator instance.
-See the [Gateway route definitions](https://github.com/DeWebProtocol/gateway/blob/main/internal/server/server.go)
-for deployment policy, including immutable CAS access.
+See the [service boundary](/service#snapshot-reads-and-payloads) for managed access and immutable CAS reads.
 
 ```json
 {
@@ -27,15 +29,18 @@ for deployment policy, including immutable CAS access.
 }
 ```
 
-`steps` contains base64-encoded label bytes. Direct positional labels encode
-uint64 indices as eight unsigned big-endian bytes. A binding request additionally
-selects `label`; a range
-request supplies `start` and optionally `end`, with an exclusive end. The
-[Core authentication contract](https://github.com/DeWebProtocol/malt-core/blob/v0.0.12-rc.6/docs/spec/authentication-contracts.md)
+`steps` contains up to 256 base64-encoded, nonempty labels. Use `[]` to
+resolve the initial Root. Direct positional labels encode uint64 indices
+as eight unsigned big-endian bytes. A binding request additionally selects
+a nonempty `label`. A range request supplies `start` and optionally `end`,
+with an exclusive end. The
+[Core authentication contract](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/spec/authentication-contracts.md)
 is normative for schemas and verification.
 
-Candidates use `malt.authentication/4`; batches use
-`malt.authentication-batch/2`; receipts use `malt.authentication-receipt/2`.
+The [Core batch specification](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/spec/authentication-batches.md)
+defines `malt.authentication/6` for complete candidates,
+`malt.authentication-batch/3` for batches and `malt.authentication-receipt/3`
+for receipts.
 An accepted receipt must bind the submitted transaction, base, root, batch
 digest and durable boundary. It records materialization, not a portable proof
 of a state transition or permission to promote a trusted root.

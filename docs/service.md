@@ -16,6 +16,13 @@ from the Go service binary and uses same-origin `/api` routes. The supported
 browser authentication SDK and WASM assets come from
 [malt-ts](https://github.com/DeWebProtocol/malt-ts).
 
+Use the built-in signer for ordinary UnixFS Buckets, or install
+[MALT Extension](/extension) to keep signing keys in the extension.
+The extension also creates and opens encrypted Buckets. Console can
+display their metadata and launch the file manager. Only the extension
+handles the recovery key and decrypted files.
+
+For an application integration, see the [JavaScript SDK](/docs/sdk).
 The local [MALT runtime](https://github.com/DeWebProtocol/malt) is another
 client: it owns the CLI/daemon, local trust state, UnixFS behavior and
 verification. There is no separate managed Console repository.
@@ -28,7 +35,7 @@ and branch publication. Bucket permissions and service-administrator access
 are separate authorities.
 
 Shared authentication, CAS and dataset capabilities follow the runtime's
-[public Node API](https://github.com/DeWebProtocol/malt/blob/44bd537d50bb49e74c0a01d274890e9af43de3a0/docs/node-api.md).
+[public Node API](https://github.com/DeWebProtocol/malt/blob/701fd7f92ce8ba5358e5416319af1aa7e59049fb/docs/node-api.md).
 Gateway services apply the caller's permissions and Bucket lifecycle to each
 operation. Reader permits queries and reads; candidate export, materialization
 and publication require Writer.
@@ -54,9 +61,7 @@ service calls, but cannot recall a public CID download, cached response or
 bytes already held by a client. Complete shared-snapshot and cache revocation
 policy remains deferred.
 
-These are source-level service boundaries. The Gateway repository owns the
-[immutable-read contract](https://github.com/DeWebProtocol/gateway/blob/c059bea7a179e3c1f7f7ae740d6fb1d50a63cc59/docs/immutable-reads.md)
-and deployment procedures; access to that service repository is restricted.
+The private Gateway repository defines the immutable read contract and deployment procedures.
 A source commit or successful build does not establish which version a live
 deployment runs.
 
@@ -66,6 +71,7 @@ deployment runs.
 | --- | --- |
 | Protocol, Root formats, proofs and local authentication | MALT Core |
 | Browser API, Workers and distributed WASM | malt-ts |
+| Extension signing and encrypted file manager | malt-extension |
 | Public website, explanations and proof tools | malt-web |
 | Managed service and account/Bucket Console | Gateway |
 | Local accepted roots, CLI/daemon and UnixFS | MALT runtime |

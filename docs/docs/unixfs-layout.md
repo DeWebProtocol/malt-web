@@ -9,18 +9,20 @@ layouts. The application owns reserved labels and payload discovery.
 `--target merkle-dag` mode imports IPFS-compatible UnixFS blocks and returns a
 DAG CID; its link replay does not claim a MALT proof.
 
-## Three application layouts
+## Choosing a layout
 
 | CLI layout | Authenticated relations |
 | --- | --- |
 | `--layout flat-v1` | Complete-path labels in one Prefix Root; paths may target payloads or directory manifests directly |
-| `--layout hybrid-v1` | A Prefix Root per directory with retained descendant whole-path bindings |
 | `--layout rooted-v1` | Immediate-child labels per directory and explicit component traversal between Prefix Roots |
 
-`--layout hybrid` is the default short spelling of `hybrid-v1` outside managed
-Bucket mode. A managed Bucket freezes its selected layout; a mutation must
-match it. These are current application strategies, not semantic Map/List
-adapters in Core. The older bare `flat` and `hierarchical` spellings are invalid.
+Flat is the default for new UnixFS Buckets and standalone imports. To use a
+separate Root for each directory, choose Rooted when creating the Bucket.
+The Bucket records its layout at creation. Clients must use that layout
+for subsequent reads and writes.
+
+For example, Flat can resolve `docs/guide.txt` with one path label. Rooted
+first looks up `docs`, then resolves `guide.txt` in that directory's Root.
 
 ## Manifests and payloads
 
@@ -44,7 +46,7 @@ width against its encrypted manifest.
 
 ## MALT Target Symlink Directory Boundary
 
-For hybrid/rooted `malt add --target malt`, a symlink whose target is a
+With `malt add --target malt --layout rooted-v1`, a symlink whose target is a
 directory can be followed and materialized as an authenticated Prefix boundary.
 Flat mode rejects followed directory symlinks before uploading blocks. This lets symlinked
 directory mounts become explicit authenticated subroots. A symlink to a file

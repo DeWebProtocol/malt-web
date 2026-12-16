@@ -34,7 +34,7 @@ sequences need no byte-size fields.
 
 `traversal` follows an explicit array of label steps. A path query can
 end at another Root, a payload CID or a manifest CID; interpreting that target
-is application policy. Flat, hybrid and rooted UnixFS layouts are composed
+is application policy. Flat and rooted UnixFS layouts are composed
 above these authentication primitives.
 
 Retained writers import verified candidate state, apply changed bindings, and

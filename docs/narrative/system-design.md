@@ -65,7 +65,7 @@ a candidate into the application's trusted roots. See [the typed contracts](/doc
 ## UnixFS Application Layouts
 
 UnixFS owns path parsing, canonical directory manifests, chunking and payload
-verification. Its flat, hybrid and rooted strategies use Prefix keyed bindings,
+verification. Its flat and rooted strategies use Prefix keyed bindings,
 Positional file chunks and immutable payload objects.
 
 A full path may be one flat label, or the application may emit several Root

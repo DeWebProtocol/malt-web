@@ -42,7 +42,7 @@ dimensions. They are intended comparisons, not claims of measured speedups.
 
 ## Layouts and Historical Results
 
-The current runtime supports `flat-v1`, `hybrid-v1` and `rooted-v1` UnixFS
+The current runtime supports `flat-v1` and `rooted-v1` UnixFS
 layouts. Experiments must identify the selected strategy. The historical
 v0.0.5 `MALT-flat` result label is not a current runtime layout identifier.
 

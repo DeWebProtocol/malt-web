@@ -11,7 +11,9 @@ export function buildAuthenticationURL(baseURL) {
 
 export async function resolvePath({ baseURL, root, steps, signal }) {
   if (typeof root !== 'string' || !root.trim()) throw new Error('root is required')
-  if (!Array.isArray(steps) || steps.some((label) => typeof label !== 'string')) throw new Error('label steps array is required')
+  if (!Array.isArray(steps) || steps.length > 256 || steps.some(label => typeof label !== 'string' || !label.trim())) {
+    throw new Error('Expected an array of up to 256 nonempty label steps')
+  }
   const request = { profile: authenticationProfile, root: root.trim(), steps: structuredClone(steps), operation: 'resolve' }
   const url = buildAuthenticationURL(baseURL)
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },

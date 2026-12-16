@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import { buildAuthenticationURL, resolvePath } from '../docs/.vitepress/theme/malt-client.mjs'
 import { verificationPairs } from '../docs/.vitepress/theme/verification-input.mjs'
-import { verifyAuthenticationLocally } from '@dewebprotocol/malt/verifier'
+import { verifier } from '@dewebprotocol/malt/verifier'
 
 assert.equal(buildAuthenticationURL('https://gateway.example/api/?old=1#old').toString(), 'https://gateway.example/api/v1/authentication/query')
 assert.throws(() => buildAuthenticationURL('https://account:secret@gateway.example'), /credentials/)
@@ -21,18 +21,24 @@ assert.equal(calls[0].options.cache, 'no-store')
 assert.equal(calls[0].options.headers.Authorization, undefined)
 await assert.rejects(resolvePath({ baseURL: 'https://gateway.example', root: '', steps: [] }), /root/)
 await assert.rejects(resolvePath({ baseURL: 'https://gateway.example', root: 'r', steps: null }), /steps/)
+for (const invalidSteps of [[''], ['YS9i', ' '], Array(257).fill('YQ==')]) {
+  await assert.rejects(resolvePath({ baseURL: 'https://gateway.example', root: 'r', steps: invalidSteps }), /steps/)
+}
+assert.equal(calls.length, 1, 'invalid steps must fail before a request')
+const identity = await resolvePath({ baseURL: 'https://gateway.example', root: 'r', steps: [] })
+assert.deepEqual(identity.request.steps, [])
 const input = { request: pair.request, result: pair.result }
 assert.deepEqual(verificationPairs({ node: input, payload: input, metadata: input, range: input }).map(v => v.name), ['node', 'payload', 'metadata', 'range'])
 assert.throws(() => verificationPairs({ verification: input }), /unsupported/)
 assert.throws(() => verificationPairs({ node: { ...input, request: { profile: 'malt.resolve/v0alpha1' } } }), /unsupported/)
 let forwarded
-const checked = await verifyAuthenticationLocally({ ...input, provider: { authentication: json => {
+const checked = await verifier.verify({ ...input, provider: { authentication: json => {
   forwarded = JSON.parse(json); return JSON.stringify({ profile: 'malt.authentication/5', valid: true })
 } } })
 assert.deepEqual(forwarded, input)
 assert.equal(checked.valid, true)
-assert.equal((await verifyAuthenticationLocally({ ...input, provider: {} })).valid, false)
-assert.equal((await verifyAuthenticationLocally({ ...input, provider: { authentication: () => '{"valid":true}' } })).valid, false)
+assert.equal((await verifier.verify({ ...input, provider: {} })).valid, false)
+assert.equal((await verifier.verify({ ...input, provider: { authentication: () => '{"valid":true}' } })).valid, false)
 const component = fs.readFileSync(new URL('../docs/.vitepress/theme/components/MaltVerifyTool.vue', import.meta.url), 'utf8')
 assert.match(component, /file\.text\(\)/)
 assert.match(component, /if \(busy\.value \|\| !confirmed\.value\) return/)
@@ -50,7 +56,7 @@ const verifyGate = new Promise(resolve => { finishVerify = resolve })
 const script = component.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '')
 const view = vm.runInNewContext(script + '\n({requestInput,resultInput,busy,confirmed,verification,importProof,runVerify,reset})', {
   ref: value => ({ value }), onMounted: () => {}, withBase: value => value,
-  verificationPairs, verifyAuthenticationLocally: async () => { verifyCalls++; return verifyGate }
+  verificationPairs, verifier: { verify: async () => { verifyCalls++; return verifyGate } }
 })
 view.requestInput.value = JSON.stringify({ ...input.request, root: 'A' })
 view.resultInput.value = JSON.stringify(input.result)
@@ -90,7 +96,7 @@ const resolvedView = vm.runInNewContext(resolveScript + '\n({root,stepsInput,bas
   ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), withBase: value => value,
   defaultGatewayURL: 'https://gateway.example',
   resolvePath: ({ root, steps }) => root === 'A' ? queryGate : Promise.resolve({ ...pair, request: { ...pair.request, root, steps } }),
-  verifyAuthenticationLocally: async () => { resolveProofCalls++; markProofStarted(); return proofGate }
+  verifier: { verify: async () => { resolveProofCalls++; markProofStarted(); return proofGate } }
 })
 resolvedView.root.value = 'A'
 const pendingQuery = resolvedView.run()

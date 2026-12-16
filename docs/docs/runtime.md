@@ -14,30 +14,29 @@ narrow capabilities in `auth/arcset/materializer`. The old Map/List adapters,
 module-root facade, aggregate Store and Resolve/Read/client-root APIs are removed.
 Core does not own ArcTable persistence, CAS, HTTP, UnixFS or trust policy.
 
-Core `v0.0.12-rc.6` provides the optional [`sdk/object`
-API](https://github.com/DeWebProtocol/malt-core/blob/v0.0.12-rc.6/docs/guides/objects.md).
+Core `v0.0.13-rc.2` provides the optional [`sdk/object`
+API](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/guides/objects.md).
 Applications can compose Maps, Lists, immutable byte leaves and custom structs,
 commit their reachable references, then collect graph deltas for storage.
 These constructors use the Map and List authentication layouts.
 Persistence, publication and accepted-root policy remain with the caller.
 
-Map layout 1 authenticates each original label and target together. Coordinates
+Map layout 1 authenticates each nonempty label and target together. Coordinates
 route the lookup. Distinct labels with the same full coordinate produce a
 collision error. List layout 2 authenticates indexed targets. In both layouts
 an internal child cell contains `0x02` followed by the raw child commitment.
-The Root supplies the layout and VC profile for the entire tree. To adopt
-rc.5, rebuild trees containing internal cells and regenerate their proofs.
+The Root supplies the layout and VC profile for the entire tree.
 
 [`malt-ts`](https://github.com/DeWebProtocol/malt-ts) owns the supported
 TypeScript/JavaScript API, browser Workers and reproducible WASM distribution.
-Its API is separate from the Go Object API. This site's verifier pins SDK
-`0.0.9-rc.3` at commit
-`9c2ccd075b9139e1796baf744a59b6b21553ec8b`, bound to published Core `v0.0.12-rc.6`.
+The [JavaScript SDK](/docs/sdk) includes Bucket sessions, data providers,
+key management, a local verifier and a writer. This site's verifier pins
+SDK `0.0.9-rc.6` at [commit d826099](https://github.com/DeWebProtocol/malt-ts/tree/d82609917289963015b091f6bef8e94e984ea52c),
+bound to published Core `v0.0.13-rc.2`.
 
 ## Gateway
 
-[`DeWebProtocol/gateway`](https://github.com/DeWebProtocol/gateway) is an
-optional untrusted hosted executor and storage gateway. It embeds the Core
+The [managed service](/service) offers optional hosted execution and storage. It embeds the Core
 executor and owns concrete ArcTable/KV/CAS implementations. It exposes
 typed authentication queries and candidate/batch routes.
 When managed accounts are disabled, local integrations may also expose
@@ -47,9 +46,7 @@ materialization. Nginx serves immutable `GET|HEAD /api/v1/cas/{cid}` reads
 without credentials; Console hashes returned bytes against authenticated CIDs.
 The runtime composes separate native MALT, CAS and Merkle DAG compatibility
 profiles per execution scope. Named-root publication is a separate managed
-policy registry and never selects the Root of an authentication request. The
-[Gateway repository](https://github.com/DeWebProtocol/gateway) is the source of
-truth for route registration and managed-service policy.
+policy registry and never selects the Root of an authentication request. The private Gateway repository defines the routes and managed service policy.
 
 The gateway is a proof producer and storage service, not a correctness
 authority. A client supplies the root it trusts and checks every accepted
@@ -57,7 +54,7 @@ result locally.
 
 ## Public Node API
 
-The runtime's [`nodeapi`](https://github.com/DeWebProtocol/malt/blob/44bd537d50bb49e74c0a01d274890e9af43de3a0/docs/node-api.md)
+The runtime's [`nodeapi`](https://github.com/DeWebProtocol/malt/blob/701fd7f92ce8ba5358e5416319af1aa7e59049fb/docs/node-api.md)
 package defines shared, transport-independent authentication, CAS and dataset
 capabilities above Core. Gateway in-process services and the HTTP client
 implement the same contracts; local and hybrid adapters implement CAS.
@@ -97,7 +94,7 @@ shares the same local verifier and cannot promote an observed remote head
 directly into an accepted root.
 
 The managed Gateway Console is another client. It lives in
-[`gateway/console`](https://github.com/DeWebProtocol/gateway/tree/main/console),
+`gateway/console`,
 uses same-origin `/api` with authenticated Bucket queries and immutable CID
 reads, and verifies with WASM assets built and distributed by malt-ts against an exact
 published Core release. UnixFS preview/upload logic
@@ -110,6 +107,7 @@ Console.
 | Repository/package | Responsibility |
 |---|---|
 | `malt-ts` | TypeScript API, WASM compilation and distribution, browser Worker lifecycle |
+| [`malt-extension`](/extension) | Chromium signing approvals and encrypted file management |
 | `malt-core/protocol` | Typed authentication serialization and schemas |
 | `malt-core/auth/arcset` | Canonical ArcSet values |
 | `malt-core/auth/arcset/materializer` | Narrow lookup/update/snapshot/iteration capabilities, no persistence format |

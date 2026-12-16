@@ -65,7 +65,7 @@ optional graph construction through `sdk/object`. Typed
 coordinate derivation, the authentication tree, engine and graph traversal are separate
 modules. Core contains no persistent ArcTable, CAS, HTTP server, daemon or UnixFS.
 
-UnixFS composes these primitives through flat, hybrid and rooted layouts.
+UnixFS composes these primitives through flat and rooted layouts.
 Object Map/List constructors use the same authentication contracts; application
 layout selection does not restore the retired semantic adapters.
 

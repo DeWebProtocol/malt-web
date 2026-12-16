@@ -4,7 +4,7 @@ import path from 'node:path'
 import { webcrypto } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { verifyInstalledAssets } from './verifier-assets.mjs'
-import { verifyAuthenticationLocally } from '@dewebprotocol/malt/verifier'
+import { verifier } from '@dewebprotocol/malt/verifier'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const root = process.env.MALT_VERIFIER_ROOT || path.join(repo, 'docs/public/verifier')
@@ -33,14 +33,14 @@ for (const old of ['maltVerifyResolve', 'maltVerifyRead', 'maltVerifyMapProof', 
 // only the serialized query. Adapt it explicitly for this native test host.
 const provider = { authentication: json => globalThis.maltVerifyAuthentication(json) }
 for (const vector of corpus.vectors) {
-  const result = await verifyAuthenticationLocally({ ...vector.verification, provider })
+  const result = await verifier.verify({ ...vector.verification, provider })
   assert.equal(result.valid, vector.valid, `${vector.id}: ${result.error}`)
 }
 const valid = corpus.vectors.find(vector => vector.valid).verification
 for (const mutate of [v => v.request.root = 'bafkqaaa', v => v.request.label = 'd3Jvbmc=', v => v.request.profile = 'malt.authentication/1']) {
   const value = structuredClone(valid); mutate(value)
-  assert.equal((await verifyAuthenticationLocally({ ...value, provider })).valid, false)
+  assert.equal((await verifier.verify({ ...value, provider })).valid, false)
 }
-assert.equal((await verifyAuthenticationLocally({ ...valid, provider: {} })).valid, false)
+assert.equal((await verifier.verify({ ...valid, provider: {} })).valid, false)
 console.log(`Public typed WASM verifier passed ${corpus.vectors.length} Core vectors and hostile input checks.`)
 process.exit(0)

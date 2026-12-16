@@ -13,6 +13,12 @@ hero:
       text: Technical docs
       link: /docs/runtime
     - theme: alt
+      text: JavaScript SDK
+      link: /docs/sdk
+    - theme: alt
+      text: MALT Extension
+      link: /extension
+    - theme: alt
       text: MALT Core source
       link: https://github.com/DeWebProtocol/malt-core
 

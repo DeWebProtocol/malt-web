@@ -11,6 +11,8 @@ const requiredFiles = [
   'narrative/system-design.md',
   'narrative/evaluation-story.md',
   'docs/runtime.md',
+  'docs/sdk.md',
+  'extension.md',
   'docs/api.md',
   'docs/prooflists.md',
   'docs/unixfs-layout.md',
@@ -55,9 +57,9 @@ const requiredPhrases = new Map([
       'POST /v1/authentication/batches',
       'POST /v1/cas',
       'malt.authentication/5',
-      'malt.authentication/4',
-      'malt.authentication-batch/2',
-      'malt.authentication-receipt/2'
+      'malt.authentication/6',
+      'malt.authentication-batch/3',
+      'malt.authentication-receipt/3'
     ]
   ],
   [
@@ -70,7 +72,7 @@ const requiredPhrases = new Map([
   ],
   [
     'docs/unixfs-layout.md',
-    ['--layout flat-v1', '--layout hybrid-v1', '--layout rooted-v1', 'dir-layout=basic|hamt|adaptive']
+    ['--layout flat-v1', '--layout rooted-v1', 'dir-layout=basic|hamt|adaptive']
   ],
   [
     'docs/evaluation.md',

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { defaultGatewayURL, resolvePath } from '../malt-client.mjs'
-import { verifyAuthenticationLocally } from '@dewebprotocol/malt/verifier'
+import { verifier } from '@dewebprotocol/malt/verifier'
 
 const baseURL = ref(defaultGatewayURL)
 const root = ref('')
@@ -50,12 +50,12 @@ async function run() {
       steps: JSON.parse(stepsInput.value)
     })
     if (operation !== current) return
-		const proofVerification = await verifyAuthenticationLocally({
-			request: payload.request,
-			result: payload.result,
-			runtimeURL: withBase('/verifier/wasm_exec.js'),
-			wasmURL: withBase('/verifier/malt-verifier.wasm')
-		})
+    const proofVerification = await verifier.verify({
+      request: payload.request,
+      result: payload.result,
+      runtimeURL: withBase('/verifier/wasm_exec.js'),
+      wasmURL: withBase('/verifier/malt-verifier.wasm')
+    })
     if (operation !== current) return
     if (!proofVerification.valid) {
       verification.value = proofVerification

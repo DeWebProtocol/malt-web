@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
-import { verifyAuthenticationLocally } from '@dewebprotocol/malt/verifier'
+import { verifier } from '@dewebprotocol/malt/verifier'
 import { verificationPairs } from '../verification-input.mjs'
 
 const requestInput = ref(''), resultInput = ref(''), busy = ref(false), error = ref('')
@@ -39,7 +39,7 @@ async function runVerify() {
   const current = ++operation
   busy.value = true; error.value = ''; verification.value = null
   try {
-    const checked = await verifyAuthenticationLocally({
+    const checked = await verifier.verify({
       request: JSON.parse(requestInput.value), result: JSON.parse(resultInput.value),
       runtimeURL: withBase('/verifier/wasm_exec.js'), wasmURL: withBase('/verifier/malt-verifier.wasm')
     })

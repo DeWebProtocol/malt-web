@@ -29,8 +29,8 @@ export default defineConfig({
       { text: 'Docs', link: '/docs/runtime' },
       { text: 'Service', link: '/service' },
       {
-        text: 'Core v0.0.10',
-        link: 'https://github.com/DeWebProtocol/malt-core/releases/tag/v0.0.10'
+        text: 'Core v0.0.13-rc.2',
+        link: 'https://github.com/DeWebProtocol/malt-core/releases/tag/v0.0.13-rc.2'
       }
     ],
     sidebar: [
@@ -42,6 +42,7 @@ export default defineConfig({
         text: 'Managed Service',
         items: [
           { text: 'Gateway Console', link: 'https://gateway.deweb.world' },
+          { text: 'MALT Extension', link: '/extension' },
           { text: 'Service Boundary', link: '/service' }
         ]
       },
@@ -64,6 +65,7 @@ export default defineConfig({
       {
         text: 'Technical Docs',
         items: [
+          { text: 'JavaScript SDK', link: '/docs/sdk' },
           { text: 'Runtime and Prototype', link: '/docs/runtime' },
           { text: 'HTTP API', link: '/docs/api' },
           { text: 'ProofLists', link: '/docs/prooflists' },

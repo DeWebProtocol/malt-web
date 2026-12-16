@@ -1,15 +1,15 @@
 {
   "schema": "malt.web-verifier-source/v1",
-  "sdk_commit": "9c2ccd075b9139e1796baf744a59b6b21553ec8b",
-  "sdk_version": "0.0.9-rc.3",
+  "sdk_commit": "d82609917289963015b091f6bef8e94e984ea52c",
+  "sdk_version": "0.0.9-rc.6",
   "core": {
     "module_path": "github.com/dewebprotocol/malt-core",
-    "module_version": "v0.0.12-rc.6",
+    "module_version": "v0.0.13-rc.2",
     "source_repository": "https://github.com/DeWebProtocol/malt-core.git",
-    "source_commit": "d56335e702a2e69a978532871d0e5088a64e4cb2",
-    "module_sum": "h1:MTq6nqMX3QszFfjExua0Hr0IwiLZmw/g4EKUkqt8ifE=",
-    "go_mod_sum": "h1:r3h6vMg1XN43S1N31hBrROPGP/w1+H5G4q3wiC3qL80="
+    "source_commit": "913a2022849ba492cae89520f0349737875a3a6d",
+    "module_sum": "h1:5PmMqbm5VIZ6xab/aW6Ye5zOc+NK8YaiXSxVAw5P9aY=",
+    "go_mod_sum": "h1:ZazlMUqApVu/901aRpyTrdm1Zg+gTwlkLhIxtPgbOkE="
   },
-  "verifier_asset_set_sha256": "952fcf0399d0769aa51ee81b9c974535d479406590ca98445a4e2a7cb6bf0e15",
-  "corpus_sha256": "42d9899fef4f1d051a3c9f35971babf593008c4d90b3051611ab7230ad93bba5"
+  "verifier_asset_set_sha256": "d0bdfbf2241a5c916ff4e8100c8db6e0270147d2858cf4c4587afff140d37476",
+  "corpus_sha256": "05625e6ab153743634197e9a0a36790ee30fbffd832f3f00bd693ba3e1a03b87"
 }

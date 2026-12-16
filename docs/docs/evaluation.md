@@ -88,10 +88,9 @@ Frozen v0.0.5 readbench systems:
 - `hamt`: IPLD UnixFS with HAMT directory materialization
 
 `maltflat` identifies the frozen v0.0.5 evaluator's full-path flat-map baseline
-and remains the label in its historical result schemas. It is not a
-`malt-client` layout value and does not name the current runtime's `hybrid`
-materialization. Current runtime/product tests select `flat-v1`, `hybrid-v1`
-or `rooted-v1` and record that strategy instead of reusing this label.
+and remains the label in its historical result schemas. Current runtime
+and product tests record the selected UnixFS layout as `flat-v1` or
+`rooted-v1`.
 
 The read command selects systems with:
 

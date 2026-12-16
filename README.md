@@ -13,7 +13,7 @@ MALT is a general arc-granularity data-authentication system for graph-shaped
 relations. Vector-commitment backends authenticate arcs, immutable payloads
 remain in content-addressed storage (CAS), and untrusted execution components
 locate and serve proofs. UnixFS is one application model over that core. The
-user-controlled local runtime supports `flat-v1`, `hybrid-v1` and `rooted-v1`
+user-controlled local runtime supports `flat-v1` and `rooted-v1`
 UnixFS layouts. Layout selection and payload handling remain runtime
 application concerns.
 
@@ -32,8 +32,8 @@ copies WASM assets from the exact malt-ts commit pinned in `package-lock.json`.
 verifier asset-set digest, and the portable corpus digest. Run
 `npm run sync:verifier` after deliberately updating those pins; this website
 does not compile WASM or manage its own browser runtime. The current pin is
-SDK `0.0.3` at `735c894cb7dd4bbdfa7032c75f48f5f23820fd14`, bound to
-Core `v0.0.10` at `aaa78737c35f82fe91bb3f749cfddbcb7953ed2b`. The portable
+SDK `0.0.9-rc.6` at `d82609917289963015b091f6bef8e94e984ea52c`, bound to
+Core `v0.0.13-rc.2` at `913a2022849ba492cae89520f0349737875a3a6d`. The portable
 `authentication-v1.json` corpus is copied unchanged from that Core release.
 
 The Resolve tool calls the current Gateway typed query route. The Verify tool
