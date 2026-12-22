@@ -34,10 +34,10 @@ resolve the initial Root. Direct positional labels encode uint64 indices
 as eight unsigned big-endian bytes. A binding request additionally selects
 a nonempty `label`. A range request supplies `start` and optionally `end`,
 with an exclusive end. The
-[Core authentication contract](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/spec/authentication-contracts.md)
+[Core authentication contract](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-contracts.md)
 is normative for schemas and verification.
 
-The [Core batch specification](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/spec/authentication-batches.md)
+The [Core batch specification](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-batches.md)
 defines `malt.authentication/6` for complete candidates,
 `malt.authentication-batch/3` for batches and `malt.authentication-receipt/3`
 for receipts.

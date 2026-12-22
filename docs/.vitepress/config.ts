@@ -29,8 +29,8 @@ export default defineConfig({
       { text: 'Docs', link: '/docs/runtime' },
       { text: 'Service', link: '/service' },
       {
-        text: 'Core v0.0.13-rc.2',
-        link: 'https://github.com/DeWebProtocol/malt-core/releases/tag/v0.0.13-rc.2'
+        text: 'Core v0.0.13',
+        link: 'https://github.com/DeWebProtocol/malt-core/releases/tag/v0.0.13'
       }
     ],
     sidebar: [

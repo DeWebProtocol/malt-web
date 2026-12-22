@@ -14,8 +14,8 @@ narrow capabilities in `auth/arcset/materializer`. The old Map/List adapters,
 module-root facade, aggregate Store and Resolve/Read/client-root APIs are removed.
 Core does not own ArcTable persistence, CAS, HTTP, UnixFS or trust policy.
 
-Core `v0.0.13-rc.2` provides the optional [`sdk/object`
-API](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13-rc.2/docs/guides/objects.md).
+Core `v0.0.13` provides the optional [`sdk/object`
+API](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/guides/objects.md).
 Applications can compose Maps, Lists, immutable byte leaves and custom structs,
 commit their reachable references, then collect graph deltas for storage.
 These constructors use the Map and List authentication layouts.
@@ -31,8 +31,8 @@ The Root supplies the layout and VC profile for the entire tree.
 TypeScript/JavaScript API, browser Workers and reproducible WASM distribution.
 The [JavaScript SDK](/docs/sdk) includes Bucket sessions, data providers,
 key management, a local verifier and a writer. This site's verifier pins
-SDK `0.0.9-rc.6` at [commit d826099](https://github.com/DeWebProtocol/malt-ts/tree/d82609917289963015b091f6bef8e94e984ea52c),
-bound to published Core `v0.0.13-rc.2`.
+SDK `0.0.9-rc.7` at [commit e8a63e1](https://github.com/DeWebProtocol/malt-ts/tree/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf),
+bound to published Core `v0.0.13`.
 
 ## Gateway
 

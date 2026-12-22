@@ -5,7 +5,7 @@ sessions, key management and local authentication in one package.
 Install the exact revision used by this site to try the examples.
 
 ```sh
-npm install https://github.com/DeWebProtocol/malt-ts/archive/d82609917289963015b091f6bef8e94e984ea52c.tar.gz
+npm install https://github.com/DeWebProtocol/malt-ts/archive/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf.tar.gz
 ```
 
 ```ts
@@ -82,5 +82,5 @@ Gateway's current view. Verify evidence against a Root your application
 has selected before trusting it.
 
 Encrypted files stay in the extension's [file manager](/extension#manage-encrypted-files).
-See the [SDK reference](https://github.com/DeWebProtocol/malt-ts/tree/d82609917289963015b091f6bef8e94e984ea52c#application-modules)
+See the [SDK reference](https://github.com/DeWebProtocol/malt-ts/tree/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf#application-modules)
 for custom key adapters, host authorization and the daemon control API.

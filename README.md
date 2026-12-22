@@ -32,8 +32,8 @@ copies WASM assets from the exact malt-ts commit pinned in `package-lock.json`.
 verifier asset-set digest, and the portable corpus digest. Run
 `npm run sync:verifier` after deliberately updating those pins; this website
 does not compile WASM or manage its own browser runtime. The current pin is
-SDK `0.0.9-rc.6` at `d82609917289963015b091f6bef8e94e984ea52c`, bound to
-Core `v0.0.13-rc.2` at `913a2022849ba492cae89520f0349737875a3a6d`. The portable
+SDK `0.0.9-rc.7` at `e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf`, bound to
+Core `v0.0.13` at `913a2022849ba492cae89520f0349737875a3a6d`. The portable
 `authentication-v1.json` corpus is copied unchanged from that Core release.
 
 The Resolve tool calls the current Gateway typed query route. The Verify tool
