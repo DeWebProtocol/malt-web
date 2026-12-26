@@ -6,8 +6,8 @@ MALT Web hosts three independently built frontend projects.
 
 | Directory | Purpose | Delivery |
 | --- | --- | --- |
-| [docs/](docs/) | VitePress site, documentation and public proof tools | GitHub Pages |
-| [studio/](studio/) | Vue application for accounts, Buckets, files and Studio apps | Gateway serves the bundle alongside `/api` |
+| [site/](site/) and [docs/](docs/) | React website, Markdown documentation and public proof tools | GitHub Pages |
+| [studio/](studio/) | React application for accounts, Buckets, files and Studio apps | Gateway serves the bundle alongside `/api` |
 | [studio-apps/](studio-apps/) | App tools, templates, Todo and Counter | Verified catalog or standalone packages |
 
 Website: [dewebprotocol.github.io/malt-web](https://dewebprotocol.github.io/malt-web/).
@@ -36,6 +36,13 @@ and production build. The [app guide](studio-apps/README.md) covers local
 catalogs. Gateway pins a full malt-web commit for its own releases. A change
 to Studio alone does not publish the website or deploy a production service.
 
+## React migration
+
+The `vue` branch retains the comparison build. The `react` branch contains the
+React website and Studio. Switching branches does not change Gateway's pinned
+release. Keep the Vue and React router fixtures for third-party app compatibility.
+See [Studio runtime](studio/RUNTIME.md) for the SDK contract and capability checks.
+
 ## Website source and verifier pin
 
 Current source uses explicit typed authentication through
@@ -62,7 +69,7 @@ bytes. See [the tool documentation](docs/tools/verify.md).
 
 ## Prerequisites
 
-- Node.js 22 or newer
+- Node.js 24
 - npm (comes with Node.js)
 
 ## Development
@@ -78,6 +85,7 @@ The dev server starts at `http://127.0.0.1:5173`.
 
 ```sh
 npm run build
+npm run test:site-browser
 ```
 
 Preview the production build locally:
@@ -88,7 +96,7 @@ npm run preview
 
 ## Deployment
 
-GitHub Actions tests and builds website changes on pull requests and pushes to `main`. Main
+GitHub Actions checks pull requests and pushes to `main` and `react`. Main
 builds publish the static artifact to
 [GitHub Pages](https://dewebprotocol.github.io/malt-web/). Pages uses
 the Actions publishing source and the `github-pages` environment. The public

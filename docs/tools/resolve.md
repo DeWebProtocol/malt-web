@@ -2,13 +2,9 @@
 title: Resolve Tool
 ---
 
-<script setup>
-import MaltResolveTool from '../.vitepress/theme/components/MaltResolveTool.vue'
-</script>
-
 # Resolve Tool
 
-<MaltResolveTool />
+<!-- tool -->
 
 This public tool sends an explicit-root typed resolve request and verifies the
 returned authentication evidence locally. It intentionally does not request private

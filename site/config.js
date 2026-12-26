@@ -1,11 +1,8 @@
-import { defineConfig } from 'vitepress'
-
-export default defineConfig({
+export default {
   title: 'MALT',
   description: 'Arc-granularity data authentication for graph-shaped relations.',
   lang: 'en-US',
   cleanUrls: true,
-  base: process.env.BASE_PATH || '/',
   head: [
     ['meta', { name: 'theme-color', content: '#0f766e' }],
     ['meta', { property: 'og:type', content: 'website' }],
@@ -14,8 +11,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:description',
-        content:
-          'Arc-granularity data authentication for graph-shaped relations.'
+        content: 'Arc-granularity data authentication for graph-shaped relations.'
       }
     ]
   ],
@@ -106,4 +102,4 @@ export default defineConfig({
       text: 'Edit this page on GitHub'
     }
   }
-})
+}

@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { extname, resolve, sep } from 'node:path'
+import { pages } from '../site/content.mjs'
+
+const base = process.env.BASE_PATH || '/'
+const origin = 'https://site.example'
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png'
+}
+const browser = await chromium.launch(
+  process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' }
+)
+try {
+  const page = await browser.newPage()
+  // Serve the production artifacts with Pages-style clean URLs. The browser
+  // must not contact any real site or external verification service.
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin || !url.pathname.startsWith(base)) return route.abort()
+    let file = url.pathname.slice(base.length) || 'index'
+    if (!extname(file)) file += '.html'
+    const path = resolve('dist', file)
+    if (!path.startsWith(resolve('dist') + sep)) return route.abort()
+    try {
+      await route.fulfill({ body: await readFile(path), contentType: types[extname(file)] })
+    } catch {
+      await route.fulfill({ status: 404 })
+    }
+  })
+  const errors = []
+  const routes = pages()
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(response.url())
+  })
+  page.setDefaultTimeout(10000)
+  const visit = (path) => page.goto(origin + base + path)
+  for (const path of routes) {
+    await visit(path.slice(1))
+    const current = await page.evaluate(() => JSON.parse(document.getElementById('page-data').textContent).path)
+    assert.equal(current, path)
+    for (const link of await page.locator('a[href]').evaluateAll((nodes) => nodes.map((a) => a.href))) {
+      const url = new URL(link)
+      if (url.origin !== origin) continue
+      assert.ok(url.pathname.startsWith(base), link)
+      const target = '/' + url.pathname.slice(base.length)
+      if (!target.includes('.')) assert.ok(routes.includes(target), link)
+    }
+  }
+  await visit('')
+  await page.locator('button.scheme').click()
+  await page.getByRole('button', { name: 'Search documentation' }).click()
+  await page.getByRole('searchbox').fill('ProofLists')
+  await page.locator('.search-box a').first().click()
+  await page.getByRole('article').waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await visit('')
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('link', { name: 'Verify Result' }).click()
+  await page.getByRole('heading', { name: 'Verify', exact: true }).waitFor()
+  const corpus = JSON.parse(await readFile('dist/verifier/authentication-v1.json', 'utf8'))
+  const vector = corpus.vectors.find((item) => item.valid)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'proof.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ node: vector.verification }))
+  })
+  await page.waitForFunction(() => document.querySelector('textarea')?.value.length > 0)
+  const submit = page.getByRole('button', { name: 'Verify locally', exact: true })
+  assert.equal(await submit.isDisabled(), true)
+  await page.getByRole('checkbox').check()
+  await submit.click()
+  await page.waitForFunction(
+    () => document.querySelector('[role=status]').textContent !== 'idle' || document.querySelector('[role=alert]'),
+    null,
+    { timeout: 60000 }
+  )
+  assert.equal(
+    await page.locator('[role=status]').innerText(),
+    'selected query verified',
+    await page.locator('.malt-tool').innerText()
+  )
+  await page.locator('textarea').first().fill('{}')
+  assert.equal(await submit.isDisabled(), true)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Chrome checked',
+    routes.length,
+    'routes, local links, search, mobile navigation and proof verification.'
+  )
+} finally {
+  await browser.close()
+}

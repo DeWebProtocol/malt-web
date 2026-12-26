@@ -5,11 +5,17 @@ Keep hosted service policy, credentials and deployment configuration in the
 owning service repository. Never publish private review inputs.
 
 - Use Node 24 and npm. Keep each project’s package lock independent.
-- The VitePress site lives in `docs/`. From the root run `npm ci`, `npm test`
-  and `BASE_PATH=/malt-web/ npm run build`. Only the site goes to Pages.
+- The React site lives in `site/` and renders Markdown from `docs/`. From the root run `npm ci`, `npm test`
+  and `BASE_PATH=/malt-web/ npm run build`, then run
+  `BASE_PATH=/malt-web/ npm run test:site-browser`. Only main publishes to Pages.
+  Preserve the `vue` reference branch until the React replacement is accepted.
 - Edit the shared Go and Rust Gateway UI in `studio/`. From there run
   `npm ci`, `npm test`, `npm run build`, `npm run test:studio-browser`,
   `npm run test:verifier-wasm` and `npm run test:writer-wasm`.
+  Keep frame transport in `studio/src/apps/sandbox.js`. Route application
+  requests through the shared contract in `studio-apps/dev/runtime.js`.
+  Read `studio/RUNTIME.md` before changing app capabilities, port messages
+  or session policy. Run `npm --prefix ../studio-apps/dev test` for mock changes.
   Check its pinned browser SDK with `node ../scripts/check-console-malt-ts.mjs`.
 - For `studio-apps/` install Studio dependencies first, then run `npm run setup`,
   `npm test` and `npm run build` in `studio-apps/`. Keep upstream SDK archives

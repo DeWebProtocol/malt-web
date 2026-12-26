@@ -4,11 +4,7 @@ layout: page
 sidebar: false
 ---
 
-<script setup>
-import MaltVerifyTool from '../.vitepress/theme/components/MaltVerifyTool.vue'
-</script>
-
-<MaltVerifyTool />
+<!-- tool -->
 
 The local WebAssembly verifier from malt-ts checks `malt.authentication/5` requests
 and results. Enter the expected request and untrusted result separately, or

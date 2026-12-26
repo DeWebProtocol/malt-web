@@ -31,10 +31,6 @@ features:
     details: Gateways provide Bucket, CAS, proof generation, and managed execution, but cannot promote an observed head or bypass local verification.
 ---
 
-<script setup>
-import { withBase } from 'vitepress'
-</script>
-
 <section class="malt-band">
   <div class="malt-band-inner">
     <div>
@@ -58,7 +54,7 @@ import { withBase } from 'vitepress'
         accepted root.
       </p>
     </div>
-    <img class="malt-diagram" :src="withBase('/visuals/root-proof-flow.svg')" alt="Root-centric read and ProofList verification flow">
+    <img class="malt-diagram" src="/visuals/root-proof-flow.svg" alt="Root-centric read and ProofList verification flow">
   </div>
   <div class="malt-strips">
     <div class="malt-strip">
