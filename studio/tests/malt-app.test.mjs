@@ -4,7 +4,7 @@ import { CID } from 'multiformats/cid'
 import { isSnapshotRequest, snapshotRequest } from './helpers/snapshot-request.mjs'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as Digest from 'multiformats/hashes/digest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from './render.mjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Root computation is exercised against the real writer in tests/wasm/studio-release.mjs.
@@ -399,7 +399,7 @@ vi.mock('../src/lib/console-release.mjs', async (importOriginal) => {
   }
 })
 
-import MaltApp from '../src/components/MaltApp.vue'
+import MaltApp from '../src/components/MaltApp.jsx'
 import {
   GatewayAPIError,
   UnixFSWriteConflict,
@@ -814,7 +814,7 @@ describe('managed MALT app Bucket login', () => {
     const observer = gatewayState.headObserver
     const next = { ...original, revision: original.revision + 1, root: candidateCID, commit_id: 'new-head-commit' }
     heads[selected.id] = next
-    return { original, next, observer, state: wrapper.vm.$.setupState }
+    return { original, next, observer, state: wrapper.model }
   }
 
   it('keeps the previous directory visible until the signed update and proof pass, reusing the Writer', async () => {
@@ -864,7 +864,7 @@ describe('managed MALT app Bucket login', () => {
     await openBucket(wrapper, selected.id)
     const next = { ...populatedHead(selected.id), revision: 1 }
     await gatewayState.headObserver.onHead(next)
-    await vi.waitFor(() => expect(wrapper.vm.$.setupState.root).toBe(next.root))
+    await vi.waitFor(() => expect(wrapper.model.root).toBe(next.root))
   })
 
   it.each([[], [{ name: 'readme.txt', type: 'dir' }]].map(entries => ({ entries })))(
@@ -958,7 +958,7 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.get('.conflict-count').text()).toBe('1 conflict')
     expect(wrapper.get('.malt-app__folder-create input').element.value).toBe('draft')
     expect(gatewayState.directoryReads).toHaveLength(reads)
-    expect(wrapper.vm.$.setupState.localHead).toEqual(main)
+    expect(wrapper.model.localHead).toEqual(main)
     wrapper.unmount()
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
@@ -987,7 +987,7 @@ describe('managed MALT app Bucket login', () => {
     slow.resolve(jsonResponse(refsSnapshot(8, main)))
     await Promise.all([poll, ...events])
     expect(listRefs.mock.calls.map(([, since]) => since)).toEqual([0, 7, 8])
-    expect(wrapper.vm.$.setupState.bucketRefs.revision).toBe(9)
+    expect(wrapper.model.bucketRefs.revision).toBe(9)
   })
 
   it.each(['fast_forward', 'merged', 'branched'])('reuses the %s snapshot when the Push event arrives first', async status => {
@@ -998,7 +998,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     await openBucket(wrapper, selected.id)
-    const state = wrapper.vm.$.setupState
+    const state = wrapper.model
     const saved = deferred()
     const mergedRoot = typedRoot(0x300102, 48, 31)
     const proof = deferred()
@@ -1049,7 +1049,7 @@ describe('managed MALT app Bucket login', () => {
     gatewayState.pushResult = () => ({ status: 'branched', head, branch })
     dispatchFileDrop({ types: ['Files'], items: [], files: [new File(['hello'], 'new.txt')] })
     await vi.waitFor(() => expect(wrapper.text()).toContain('Could not refresh branches'))
-    expect(wrapper.vm.$.setupState.bucketRefs.revision).toBe(7)
+    expect(wrapper.model.bucketRefs.revision).toBe(7)
     expect(wrapper.text()).not.toContain('Retry push')
     refreshed = true
     await gatewayState.headObserver.read(gatewayState.headObserver.signal)
@@ -1068,7 +1068,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     await openBucket(wrapper, selected.id)
-    const state = wrapper.vm.$.setupState
+    const state = wrapper.model
     gatewayState.verifyCommit = vi.fn()
     gatewayState.pushResult = () => ({
       status: 'fast_forward', head, bucket_head: refsSnapshot(100, { ...head, commit_id: 'inconsistent' })
@@ -1100,16 +1100,16 @@ describe('managed MALT app Bucket login', () => {
     await openBucket(wrapper, one.id)
     const { read, signal } = gatewayState.headObserver
     const slow = read(signal)
-    await wrapper.vm.$.setupState.loadBranches(signal)
+    await wrapper.model.loadBranches(signal)
     older.resolve(jsonResponse(refsSnapshot(2, emptyHead(one.id))))
     await slow
-    expect(wrapper.vm.$.setupState.bucketRefs.revision).toBe(3)
+    expect(wrapper.model.bucketRefs.revision).toBe(3)
     const stale = read(signal)
     await openPicker(wrapper)
     await openBucket(wrapper, two.id)
     late.resolve(jsonResponse(refsSnapshot(4, emptyHead(one.id))))
     await expect(stale).rejects.toThrow()
-    expect(wrapper.vm.$.setupState.bucketRefs.branches).toEqual([emptyHead(two.id)])
+    expect(wrapper.model.bucketRefs.branches).toEqual([emptyHead(two.id)])
   })
 
   it.each(['old error', 'old success'])('ignores a stale refs read after a saved push (%s)', async scenario => {
@@ -1321,7 +1321,7 @@ describe('managed MALT app Bucket login', () => {
     installAccountGateway({ profileGate })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     const username = wrapper.get('input[autocomplete="username"]')
     const password = wrapper.get('input[autocomplete="current-password"]')
@@ -1342,7 +1342,7 @@ describe('managed MALT app Bucket login', () => {
     const requests = installAccountGateway({ profileGate })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     const username = wrapper.get('input[autocomplete="username"]')
     const password = wrapper.get('input[autocomplete="current-password"]')
@@ -1351,7 +1351,7 @@ describe('managed MALT app Bucket login', () => {
     expect(password.attributes('disabled')).toBeUndefined()
     expect(submit.attributes('disabled')).toBeUndefined()
 
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     setupState.loginInput = 'bernard'
     setupState.passwordInput = accountPassword
     await setupState.submitAccountLogin()
@@ -1377,7 +1377,7 @@ describe('managed MALT app Bucket login', () => {
     })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     await wrapper.get('input[autocomplete="username"]').setValue('bernard')
     await wrapper.get('input[autocomplete="current-password"]').setValue('wrong-password')
     await wrapper.get('.malt-app__auth-form').trigger('submit')
@@ -1398,7 +1398,7 @@ describe('managed MALT app Bucket login', () => {
     })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     await buttonByText(wrapper, 'Register').trigger('click')
     await wrapper.get('input[type="email"]').setValue('new@example.com')
     await wrapper.get('input[autocomplete="username"]').setValue('new-user')
@@ -1429,7 +1429,7 @@ describe('managed MALT app Bucket login', () => {
     })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     await buttonByText(wrapper, 'Sign in with a passkey').trigger('click')
     await flushPromises()
 
@@ -1449,7 +1449,7 @@ describe('managed MALT app Bucket login', () => {
     await wrapper.get('input[autocomplete="username"]').setValue('bernard')
     await wrapper.get('input[autocomplete="current-password"]').setValue(accountPassword)
     void wrapper.get('.malt-app__auth-form').trigger('submit')
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     const loginRequest = requests.find(({ url }) => url.pathname === '/api/v1/auth/login')
     expect(loginRequest).toBeDefined()
@@ -1488,8 +1488,8 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     await openBucket(wrapper, writable.id)
     const pair = { request: { profile: 'malt.authentication/5', root: rootCID, steps: [], operation: 'resolve' }, result: { profile: 'malt.authentication/5', resolved: rootCID } }
-    wrapper.vm.$.setupState.proofView = { authentication: { node: { ...pair, session: 'secret' }, account: 'private' } }
-    await wrapper.vm.$nextTick()
+    wrapper.model.proofView = { authentication: { node: { ...pair, session: 'secret' }, account: 'private' } }
+    await wrapper.settle()
     let saved
     const create = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { saved = blob; return 'blob:local-proof' })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -1593,7 +1593,7 @@ describe('managed MALT app Bucket login', () => {
 
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(
       requests.filter(
@@ -1636,7 +1636,7 @@ describe('managed MALT app Bucket login', () => {
     )
     expect(headRequest).toBeDefined()
     expect(headRequest.options.signal.aborted).toBe(false)
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
 
     wrapper.unmount()
     wrapper = undefined
@@ -1692,7 +1692,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(verificationSignal).toBeDefined()
     expect(verificationSignal.aborted).toBe(false)
@@ -1733,7 +1733,7 @@ describe('managed MALT app Bucket login', () => {
     })
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(assertCurrentConsoleRelease).not.toHaveBeenCalled()
     expect(createBrowserMaltWriter).not.toHaveBeenCalled()
@@ -1832,7 +1832,7 @@ describe('managed MALT app Bucket login', () => {
         items: [],
         files: [new File(['hello'], `${backend}.txt`, { type: 'text/plain' })]
       })
-      await wrapper.vm.$nextTick()
+      await wrapper.settle()
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       await vi.waitFor(() => expect(gatewayState.uploadCalls).toHaveLength(1))
@@ -1842,7 +1842,7 @@ describe('managed MALT app Bucket login', () => {
 			state: 'loading',
 			phase: 'fetching-wasm'
 		})
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 		expect(wrapper.text()).toContain(`Fetching the ${label} writer WASM…`)
 		expect(wrapper.text()).not.toContain(`Preparing ${label} writer…`)
 
@@ -1851,7 +1851,7 @@ describe('managed MALT app Bucket login', () => {
 			state: 'loading',
 			phase: 'compiling-wasm'
 		})
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 		expect(wrapper.text()).toContain(`Compiling the ${label} writer WASM…`)
 
 		writerState.runtimes[0].reportStatus({
@@ -1859,7 +1859,7 @@ describe('managed MALT app Bucket login', () => {
 			state: 'loading',
 			phase: 'starting-worker'
 		})
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 		expect(wrapper.text()).toContain(`Starting the ${label} writer Worker…`)
 
 		writerState.runtimes[0].reportStatus({
@@ -1867,7 +1867,7 @@ describe('managed MALT app Bucket login', () => {
 			state: 'loading',
 			phase: 'initializing-scheme'
 		})
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 		expect(wrapper.text()).toContain(`Initializing ${label} commitment parameters…`)
       expect(wrapper.text()).not.toContain('Uploading')
 
@@ -1926,7 +1926,7 @@ describe('managed MALT app Bucket login', () => {
 		}
 		await buttonByText(wrapper, 'Refresh files').trigger('click')
 
-		await vi.waitFor(() => expect(wrapper.vm.$.setupState.localHead.revision).toBe(4))
+		await vi.waitFor(() => expect(wrapper.model.localHead.revision).toBe(4))
 		expect(writerState.runtimes[0].closeAuthentication).not.toHaveBeenCalled()
 		expect(gatewayState.writerSessionPreloads).toHaveLength(1)
 		expect(gatewayState.writerSessionPreloads[0].writerSession).toBe(firstSession)
@@ -1946,7 +1946,7 @@ describe('managed MALT app Bucket login', () => {
 		await flushPromises()
 		await openBucket(wrapper, writable.id)
 		await vi.waitFor(() => expect(gatewayState.writerSessionPreloads).toHaveLength(1))
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 
 		expect(wrapper.find('.malt-app__path-activity').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('Fetching current root state')
@@ -1983,7 +1983,7 @@ describe('managed MALT app Bucket login', () => {
 		await flushPromises()
 		await openBucket(wrapper, writable.id)
 		await vi.waitFor(() => expect(writerSnapshotState.restoreCalls).toHaveLength(1))
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 
 		expect(writerSnapshotState.reads).toHaveLength(1)
 		expect(writerSnapshotState.reads[0]).toMatchObject({
@@ -2080,7 +2080,7 @@ describe('managed MALT app Bucket login', () => {
     await signIn(wrapper)
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(writerState.runtimes).toHaveLength(0)
 
@@ -2104,10 +2104,10 @@ describe('managed MALT app Bucket login', () => {
     installAccountGateway()
 
     wrapper = mount(MaltApp, { attachTo: document.body })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(loadBrowserVerifier).toHaveBeenCalledOnce()
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     expect(setupState.activeVerifierDemands.size).toBe(0)
 
     wrapper.unmount()
@@ -2186,10 +2186,10 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(loadBrowserVerifier).toHaveBeenCalledOnce()
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     expect(setupState.activeVerifierDemands.size).toBe(1)
     const accountMenu = wrapper.get('button[aria-label="Account menu"]')
     expect(accountMenu.attributes('disabled')).toBeUndefined()
@@ -2229,7 +2229,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     await wrapper.get('button[aria-label="Account menu"]').trigger('click')
     await buttonByText(wrapper, 'Sign out').trigger('click')
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(
       requests.filter(({ url }) => url.pathname === '/api/v1/auth/logout')
@@ -2302,7 +2302,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, remembered.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(buttonByText(wrapper, 'Buckets').attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('remembered-bucket.txt')
@@ -2310,7 +2310,7 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'Buckets').trigger('click')
     void bucketCard(wrapper, selected.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     expect(wrapper.text()).toContain('selected-bucket.txt')
 
     verifierGate.resolve({})
@@ -2318,7 +2318,7 @@ describe('managed MALT app Bucket login', () => {
 
     expect(wrapper.find('.malt-app__error').exists()).toBe(false)
     expect(window.location.pathname).toBe(`/${selected.id}`)
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     expect(setupState.root).toBe(candidateCID)
     expect(setupState.proofView?.authentication?.node?.result?.root).toBe(candidateCID)
     expect(Object.keys(setupState.verifiedPaths)).toEqual([`${candidateCID}\n`])
@@ -2359,7 +2359,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, remembered.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     verifierGate.resolve({})
     await flushPromises()
@@ -2367,7 +2367,7 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'Buckets').trigger('click')
     void bucketCard(wrapper, selected.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     expect(buttonByText(wrapper, 'Buckets').attributes('disabled')).toBeDefined()
     expect(wrapper.get('button[aria-label="Account menu"]').attributes('disabled')).toBeDefined()
 
@@ -2670,7 +2670,7 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(wrapper.find('.malt-app__auth-form').exists()).toBe(true)
     expect(wrapper.find('button[aria-label="Account menu"]').exists()).toBe(false)
@@ -2874,7 +2874,7 @@ describe('managed MALT app Bucket login', () => {
 
     expect(wrapper.text()).toContain(owned.id)
     expect(wrapper.find('.malt-app__bucket-editor').exists()).toBe(false)
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     expect(setupState.bucketCreateOpen).toBe(false)
     expect(setupState.bucketNameDraft).toBe('')
     expect(setupState.bucketQuotaDraft).toBe(0)
@@ -2895,7 +2895,7 @@ describe('managed MALT app Bucket login', () => {
     const editor = wrapper.get('.malt-app__bucket-editor')
     expect(wrapper.text()).toContain('Bucket capacity')
 
-    const setupState = wrapper.vm.$.setupState
+    const setupState = wrapper.model
     setupState.buckets[0].role = 'reader'
     await editor.trigger('submit')
     await flushPromises()
@@ -3140,7 +3140,7 @@ describe('managed MALT app Bucket login', () => {
     const second = mount(MaltApp, { attachTo: document.body })
     try {
       await flushPromises()
-      expect(second.vm.$.setupState.bucketID).toBe(writable.id)
+      expect(second.model.bucketID).toBe(writable.id)
       expect(second.text()).not.toContain('Retry push')
       expect(gatewayState.materializeCalls).toHaveLength(1)
       expect(gatewayState.pushCalls).toHaveLength(0)
@@ -3179,7 +3179,7 @@ describe('managed MALT app Bucket login', () => {
     const second = mount(MaltApp, { attachTo: document.body })
     try {
       await flushPromises()
-      expect(second.vm.$.setupState.bucketID).toBe(writable.id)
+      expect(second.model.bucketID).toBe(writable.id)
       expect(second.text()).not.toContain('Retry push')
     } finally {
       second.unmount()
@@ -3190,7 +3190,7 @@ describe('managed MALT app Bucket login', () => {
     heads[writable.id] = populatedHead(writable.id)
     await openPicker(wrapper)
     await openBucket(wrapper, writable.id)
-    expect(wrapper.vm.$.setupState.bucketHead.root).toBe(heads[writable.id].root)
+    expect(wrapper.model.bucketHead.root).toBe(heads[writable.id].root)
     expect(gatewayState.pushCalls).toHaveLength(1)
     gatewayState.pushStatus = 'branched'
     await buttonByText(wrapper, 'Retry push').trigger('click')
@@ -3385,7 +3385,7 @@ describe('managed MALT app Bucket login', () => {
 		expect(dismissUploadSuccess).toBeTypeOf('function')
 		dismissUploadSuccess()
 		timeoutSpy.mockRestore()
-		await wrapper.vm.$nextTick()
+		await wrapper.settle()
 		expect(wrapper.find('.malt-app__success-toast').exists()).toBe(false)
   })
 
@@ -3423,7 +3423,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     await openBucket(wrapper, writable.id)
-    const setup = wrapper.vm.$.setupState
+    const setup = wrapper.model
     const scope = setup.currentBucketScope()
     const context = setup.writeUploadContextForHead(scope, head)
     const accountFetch = globalThis.fetch
@@ -3689,7 +3689,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     await openBucket(wrapper, writable.id)
-    const app = wrapper.vm.$.setupState
+    const app = wrapper.model
     const context = app.writeUploadContextForHead(app.currentBucketScope(), head)
     await app.enqueueBucketWriteIntents(context, [{ kind: 'delete-path', path: 'keep.txt', expectedKind: 'file' }])
     await flushPromises()
@@ -3900,7 +3900,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(wrapper.text()).toContain('visible-while-verifying.txt')
     const pathActivity = wrapper.get('.malt-app__path-activity.is-verification')
@@ -3934,9 +3934,9 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     void bucketCard(wrapper, writable.id).trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
-    expect(wrapper.vm.$.setupState.directoryVerification).toBeTruthy()
+    expect(wrapper.model.directoryVerification).toBeTruthy()
     expect(buttonByText(wrapper, 'Buckets').attributes('disabled')).toBeUndefined()
     const accountMenu = wrapper.get('button[aria-label="Account menu"]')
     expect(accountMenu.attributes('disabled')).toBeUndefined()
@@ -4276,7 +4276,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     await openBucket(wrapper, selected.id)
-    return wrapper.vm.$.setupState
+    return wrapper.model
   }
 
   it('keeps the app mounted if the user cancels leaving an unsaved draft', async () => {
@@ -4387,7 +4387,7 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.pushCalls).toHaveLength(0)
     vi.stubGlobal('confirm', vi.fn().mockReturnValueOnce(true))
     await buttonByText(wrapper, 'Enable edits').trigger('click')
-    expect(wrapper.getComponent({ name: 'AppHost' }).props('writable')).toBe(false)
+    expect(wrapper.model.sessionWritable).toBe(false)
     expect(gatewayState.pushCalls).toHaveLength(0)
     await buttonByText(wrapper, 'Initialize test data').trigger('click')
     await vi.waitFor(() => expect(gatewayState.materializeCalls).toHaveLength(1))
@@ -4572,9 +4572,9 @@ describe('managed MALT app Bucket login', () => {
       )
     ).toHaveLength(1)
     expect(wrapper.text()).not.toContain('Your Buckets')
-    expect(wrapper.vm.$.setupState.bucketID).toBe(writable.id)
-    expect(wrapper.vm.$.setupState.root).toBe(rootCID)
-    expect(wrapper.vm.$.setupState.currentPath).toBe('folder')
+    expect(wrapper.model.bucketID).toBe(writable.id)
+    expect(wrapper.model.root).toBe(rootCID)
+    expect(wrapper.model.currentPath).toBe('folder')
     expect(window.location.pathname).toBe(`/${writable.id}/folder`)
     expect(window.location.pathname).not.toContain(rootCID)
     expect(window.history.state).toEqual({
@@ -4615,27 +4615,27 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(gatewayState.requestStarts).toEqual([{ kind: 'target', path: deepPath }])
     expect(gatewayState.contentReads.map(({ path }) => path)).toEqual([deepPath])
     expect(gatewayState.routeReads).toHaveLength(0)
-    expect(wrapper.vm.$.setupState.currentPath).toBe('')
+    expect(wrapper.model.currentPath).toBe('')
 
     contentGate.resolve()
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(gatewayState.requestStarts).toEqual([{ kind: 'target', path: deepPath }])
     expect(gatewayState.routeReads).toHaveLength(0)
-    expect(wrapper.vm.$.setupState.currentPath).toBe(deepPath)
+    expect(wrapper.model.currentPath).toBe(deepPath)
     expect(wrapper.text()).toContain('index.md')
     expect(wrapper.get('.malt-app__path-activity.is-verification').attributes('title'))
       .toContain('Verifying the current path locally')
     expect(buttonByText(wrapper, 'index.md').attributes('disabled')).toBeDefined()
     expect(buttonByText(wrapper, 'Buckets').attributes('disabled')).toBeUndefined()
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories[deepPath]).toBeUndefined()
-    expect(Object.keys(wrapper.vm.$.setupState.loadedTreeDirectories)).toEqual([])
+    expect(wrapper.model.loadedTreeDirectories[deepPath]).toBeUndefined()
+    expect(Object.keys(wrapper.model.loadedTreeDirectories)).toEqual([])
 
     verificationGate.resolve()
     await flushPromises()
@@ -4648,7 +4648,7 @@ describe('managed MALT app Bucket login', () => {
       { kind: 'explorer', path: 'one/two/three' }
     ])
     expect(gatewayState.routeReads).toHaveLength(0)
-    expect(wrapper.vm.$.setupState.currentPath).toBe(deepPath)
+    expect(wrapper.model.currentPath).toBe(deepPath)
     expect(gatewayState.directoryReads.map(({ path }) => path)).toEqual([
       '',
       'one',
@@ -4656,21 +4656,21 @@ describe('managed MALT app Bucket login', () => {
       'one/two/three'
     ])
     expect(buttonByText(wrapper, 'index.md').attributes('disabled')).toBeUndefined()
-    expect(Object.keys(wrapper.vm.$.setupState.loadedTreeDirectories)).toEqual([
+    expect(Object.keys(wrapper.model.loadedTreeDirectories)).toEqual([
       deepPath,
       '',
       'one',
       'one/two',
       'one/two/three'
     ])
-    expect(wrapper.vm.$.setupState.treeRows.map(({ entry }) => entry.path)).toEqual([
+    expect(wrapper.model.treeRows.map(({ entry }) => entry.path)).toEqual([
       'one',
       'one/two',
       'one/two/three',
       deepPath,
       `${deepPath}/index.md`
     ])
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
+    expect(wrapper.model.pathValidation).toBeNull()
 		const timingCall = verifierLog.mock.calls.find(
 			([message, details]) =>
 				message.includes(`[MALT verifier] /${deepPath} verified`) && details?.path === deepPath
@@ -4714,8 +4714,8 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.text()).not.toContain('untrusted.md')
     expect(wrapper.text()).toContain('current directory proof failed')
     expect(gatewayState.routeReads).toHaveLength(0)
-    expect(wrapper.vm.$.setupState.pathValidation.status).toBe('failed')
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories['test/docs']).toBeUndefined()
+    expect(wrapper.model.pathValidation.status).toBe('failed')
+    expect(wrapper.model.loadedTreeDirectories['test/docs']).toBeUndefined()
     expect(buttonByText(wrapper, 'New folder').attributes('disabled')).toBeDefined()
     expect(buttonByText(wrapper, 'Buckets').attributes('disabled')).toBeUndefined()
     expect(window.location.pathname).toBe(`/${writable.id}/test/docs`)
@@ -4740,7 +4740,7 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.contentReads.map(({ path }) => path)).toEqual(['test/docs'])
     expect(gatewayState.routeReads).toHaveLength(0)
     expect(wrapper.text()).toContain('escaped.md')
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
+    expect(wrapper.model.pathValidation).toBeNull()
     expect(buttonByText(wrapper, 'New folder').attributes('disabled')).toBeUndefined()
   })
 
@@ -4762,32 +4762,32 @@ describe('managed MALT app Bucket login', () => {
 
     await buttonByText(wrapper, 'foo').trigger('click')
     await flushPromises()
-    expect(wrapper.vm.$.setupState.currentPath).toBe('foo')
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories['']).toBe(true)
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories.foo).toBe(true)
+    expect(wrapper.model.currentPath).toBe('foo')
+    expect(wrapper.model.loadedTreeDirectories['']).toBe(true)
+    expect(wrapper.model.loadedTreeDirectories.foo).toBe(true)
 
     const readsBeforeTarget = gatewayState.directoryReads.length
-    await wrapper.vm.$.setupState.loadRoot('foo/missing')
+    await wrapper.model.loadRoot('foo/missing')
     await flushPromises()
 
     expect(gatewayState.directoryReads.slice(readsBeforeTarget).map(({ path }) => path))
       .toEqual(['foo/missing'])
     expect(wrapper.text()).toContain('escaped.md')
     expect(wrapper.text()).not.toContain('is absent from foo')
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories['foo/missing']).toBe(true)
-    expect(wrapper.vm.$.setupState.directoryCache['foo/missing'].map(({ name }) => name))
+    expect(wrapper.model.pathValidation).toBeNull()
+    expect(wrapper.model.loadedTreeDirectories['foo/missing']).toBe(true)
+    expect(wrapper.model.directoryCache['foo/missing'].map(({ name }) => name))
       .toEqual(['escaped.md'])
 
 		const verifierLog = vi.spyOn(console, 'info').mockImplementation(() => {})
     await wrapper.get('.malt-app__breadcrumb button').trigger('click')
     await flushPromises()
 
-    expect(wrapper.vm.$.setupState.currentPath).toBe('')
-    expect(wrapper.vm.$.setupState.directoryCache['foo/missing'].map(({ name }) => name))
+    expect(wrapper.model.currentPath).toBe('')
+    expect(wrapper.model.directoryCache['foo/missing'].map(({ name }) => name))
       .toEqual(['escaped.md'])
-    expect(wrapper.vm.$.setupState.treeRows.map(({ entry }) => entry.path)).toEqual(['foo'])
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
+    expect(wrapper.model.treeRows.map(({ entry }) => entry.path)).toEqual(['foo'])
+    expect(wrapper.model.pathValidation).toBeNull()
 		const timingCall = verifierLog.mock.calls.find(
 			([message, details]) =>
 				message.includes('[MALT verifier] / verified') && details?.source === 'directory-request'
@@ -4846,15 +4846,15 @@ describe('managed MALT app Bucket login', () => {
         { kind: 'ancestor', path: '' }
       ])
     })
-    expect(wrapper.vm.$.setupState.previewView).toBe(false)
-    expect(wrapper.vm.$.setupState.pathValidation.status).toBe('pending')
+    expect(wrapper.model.previewView).toBe(false)
+    expect(wrapper.model.pathValidation.status).toBe('pending')
     expect(verifiedPaths).toEqual([])
 
     rootGate.resolve()
     await vi.waitFor(() => {
       expect(gatewayState.routeReads.map(({ path }) => path)).toEqual(['', 'protocol'])
     })
-    expect(wrapper.vm.$.setupState.previewView).toBe(false)
+    expect(wrapper.model.previewView).toBe(false)
     expect(verifiedPaths).toEqual([''])
 
     protocolGate.resolve()
@@ -4863,23 +4863,23 @@ describe('managed MALT app Bucket login', () => {
         '', 'protocol', 'protocol/schemas'
       ])
     })
-    expect(wrapper.vm.$.setupState.previewView).toBe(false)
+    expect(wrapper.model.previewView).toBe(false)
     expect(verifiedPaths).toEqual(['', 'protocol'])
 
     schemasGate.resolve()
     await vi.waitFor(() => {
-      expect(wrapper.vm.$.setupState.previewView).toBe(true)
-      expect(wrapper.vm.$.setupState.interactionBusy).toBe(false)
+      expect(wrapper.model.previewView).toBe(true)
+      expect(wrapper.model.interactionBusy).toBe(false)
     })
     expect(wrapper.get('.malt-app__preview').text()).toContain('test file')
-    expect(wrapper.vm.$.setupState.currentPath).toBe('protocol/schemas')
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
+    expect(wrapper.model.currentPath).toBe('protocol/schemas')
+    expect(wrapper.model.pathValidation).toBeNull()
     expect(gatewayState.contentReads.map(({ path }) => path)).toEqual([filePath])
     expect(gatewayState.directoryReads).toHaveLength(0)
     expect(verifiedPaths).toEqual(expect.arrayContaining([
       '', 'protocol', 'protocol/schemas', filePath
     ]))
-    expect(wrapper.vm.$.setupState.treeRows.map(({ entry }) => entry.path)).toEqual([
+    expect(wrapper.model.treeRows.map(({ entry }) => entry.path)).toEqual([
       'docs',
       'protocol',
       'protocol/assets',
@@ -4888,7 +4888,7 @@ describe('managed MALT app Bucket login', () => {
       'protocol/schemas/prooflist.schema.json',
       'README.md'
     ])
-    expect(wrapper.vm.$.setupState.treeDirectoryErrors).toEqual({})
+    expect(wrapper.model.treeDirectoryErrors).toEqual({})
     expect(window.location.pathname).toBe(`/${writable.id}/${filePath}`)
   })
 
@@ -4925,7 +4925,7 @@ describe('managed MALT app Bucket login', () => {
       .findAll('.malt-app__tree-row')
       .find((candidate) => candidate.text().trim() === 'ancestor')
     expect(ancestorRow.attributes('aria-busy')).toBe('true')
-    expect(wrapper.vm.$.setupState.interactionBusy).toBe(false)
+    expect(wrapper.model.interactionBusy).toBe(false)
 
     await ancestorRow.get('.malt-app__tree-link').trigger('click')
     await vi.waitFor(() => {
@@ -4935,17 +4935,17 @@ describe('managed MALT app Bucket login', () => {
       })
     })
 
-    expect(wrapper.vm.$.setupState.currentPath).toBe('ancestor')
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
-    expect(wrapper.vm.$.setupState.interactionBusy).toBe(false)
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories.ancestor).toBe(true)
+    expect(wrapper.model.currentPath).toBe('ancestor')
+    expect(wrapper.model.pathValidation).toBeNull()
+    expect(wrapper.model.interactionBusy).toBe(false)
+    expect(wrapper.model.loadedTreeDirectories.ancestor).toBe(true)
     expect(loadBrowserVerifier.mock.calls.map(([options]) => options.channel || 'default'))
       .toContain('explorer')
 
     explorerAncestorGate.resolve()
     await flushPromises()
-    expect(wrapper.vm.$.setupState.currentPath).toBe('ancestor')
-    expect(wrapper.vm.$.setupState.treeDirectoryErrors).toEqual({})
+    expect(wrapper.model.currentPath).toBe('ancestor')
+    expect(wrapper.model.treeDirectoryErrors).toEqual({})
   })
 
   it('isolates Explorer ancestor failures from verified content and resumes hydration on retry', async () => {
@@ -4974,16 +4974,16 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await vi.waitFor(() => {
-      expect(wrapper.vm.$.setupState.treeDirectoryErrors.protocol)
+      expect(wrapper.model.treeDirectoryErrors.protocol)
         .toContain('protocol Explorer hydration failed')
     })
 
-    expect(wrapper.vm.$.setupState.currentPath).toBe(directoryPath)
-    expect(wrapper.vm.$.setupState.previewView).toBe(false)
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
-    expect(wrapper.vm.$.setupState.error).toBe('')
-    expect(wrapper.vm.$.setupState.interactionBusy).toBe(false)
-    expect(wrapper.vm.$.setupState.directoryCache[''].map(({ name }) => name)).toEqual([
+    expect(wrapper.model.currentPath).toBe(directoryPath)
+    expect(wrapper.model.previewView).toBe(false)
+    expect(wrapper.model.pathValidation).toBeNull()
+    expect(wrapper.model.error).toBe('')
+    expect(wrapper.model.interactionBusy).toBe(false)
+    expect(wrapper.model.directoryCache[''].map(({ name }) => name)).toEqual([
       'docs',
       'protocol'
     ])
@@ -4998,12 +4998,12 @@ describe('managed MALT app Bucket login', () => {
     failProtocol = false
     await failedProtocolRow.get('.malt-app__tree-toggle').trigger('click')
     await vi.waitFor(() => {
-      expect(wrapper.vm.$.setupState.loadedTreeDirectories.protocol).toBe(true)
-      expect(wrapper.vm.$.setupState.treeDirectoryLoading.protocol).toBeUndefined()
+      expect(wrapper.model.loadedTreeDirectories.protocol).toBe(true)
+      expect(wrapper.model.treeDirectoryLoading.protocol).toBeUndefined()
     })
 
-    expect(wrapper.vm.$.setupState.treeDirectoryErrors).toEqual({})
-    expect(wrapper.vm.$.setupState.treeRows.map(({ entry }) => entry.path)).toEqual([
+    expect(wrapper.model.treeDirectoryErrors).toEqual({})
+    expect(wrapper.model.treeRows.map(({ entry }) => entry.path)).toEqual([
       'docs',
       'protocol',
       'protocol/schemas',
@@ -5043,25 +5043,25 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => {
       expect(rootRequestCount).toBe(1)
     })
-    expect(wrapper.vm.$.setupState.currentPath).toBe(directoryPath)
-    expect(wrapper.vm.$.setupState.previewView).toBe(false)
+    expect(wrapper.model.currentPath).toBe(directoryPath)
+    expect(wrapper.model.previewView).toBe(false)
 
-    await wrapper.vm.$.setupState.loadRoot('', { syncURL: false })
+    await wrapper.model.loadRoot('', { syncURL: false })
 
     expect(rootRequestCount).toBe(2)
-    expect(wrapper.vm.$.setupState.currentPath).toBe('')
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories['']).toBe(true)
-    expect(wrapper.vm.$.setupState.treeDirectoryLoading['']).toBeUndefined()
+    expect(wrapper.model.currentPath).toBe('')
+    expect(wrapper.model.loadedTreeDirectories['']).toBe(true)
+    expect(wrapper.model.treeDirectoryLoading['']).toBeUndefined()
     expect(wrapper.get('.malt-app__sidebar-root').attributes('aria-busy')).toBe('false')
 
     staleRootGate.resolve()
     await flushPromises()
 
-    expect(wrapper.vm.$.setupState.loadedTreeDirectories['']).toBe(true)
-    expect(wrapper.vm.$.setupState.directoryCache[''].map(({ name }) => name))
+    expect(wrapper.model.loadedTreeDirectories['']).toBe(true)
+    expect(wrapper.model.directoryCache[''].map(({ name }) => name))
       .toEqual(['replacement'])
-    expect(wrapper.vm.$.setupState.treeDirectoryLoading).toEqual({})
-    expect(wrapper.vm.$.setupState.treeDirectoryErrors['']).toBeUndefined()
+    expect(wrapper.model.treeDirectoryLoading).toEqual({})
+    expect(wrapper.model.treeDirectoryErrors['']).toBeUndefined()
     expect(wrapper.get('.malt-app__sidebar-root').attributes('aria-busy')).toBe('false')
   })
 
@@ -5082,10 +5082,10 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.contentReads.map(({ path }) => path)).toEqual(['report.txt'])
     expect(gatewayState.routeReads.map(({ path }) => path)).toEqual([''])
     expect(gatewayState.directoryReads).toHaveLength(0)
-    expect(wrapper.vm.$.setupState.currentPath).toBe('')
-    expect(wrapper.vm.$.setupState.previewView).toBe(true)
+    expect(wrapper.model.currentPath).toBe('')
+    expect(wrapper.model.previewView).toBe(true)
     expect(wrapper.get('.malt-app__preview').text()).toContain('test file')
-    expect(wrapper.vm.$.setupState.pathValidation).toBeNull()
+    expect(wrapper.model.pathValidation).toBeNull()
     expect(window.location.pathname).toBe(`/${writable.id}/report.txt`)
   })
 
@@ -5121,7 +5121,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
 
     expect(window.location.pathname).toBe(`/${writable.id}/folder`)
-    expect(wrapper.vm.$.setupState.currentPath).toBe('folder')
+    expect(wrapper.model.currentPath).toBe('folder')
     expect(filesButton.attributes('aria-current')).toBeUndefined()
 
     const readsBeforeCurrentPathClick = {
@@ -5154,7 +5154,7 @@ describe('managed MALT app Bucket login', () => {
       root: rootCID,
       path: ''
     })
-    expect(wrapper.vm.$.setupState.currentPath).toBe('folder')
+    expect(wrapper.model.currentPath).toBe('folder')
     expect(window.location.pathname).toBe(`/${writable.id}/folder`)
 
     wrapper.unmount()
@@ -5162,13 +5162,13 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
 
-    expect(wrapper.vm.$.setupState.currentPath).toBe('folder')
+    expect(wrapper.model.currentPath).toBe('folder')
     expect(window.location.pathname).toBe(`/${writable.id}/folder`)
 
     await buttonByText(wrapper, 'Files').trigger('click')
     await flushPromises()
 
-    expect(wrapper.vm.$.setupState.currentPath).toBe('')
+    expect(wrapper.model.currentPath).toBe('')
     expect(window.location.pathname).toBe(`/${writable.id}`)
     expect(buttonByText(wrapper, 'Files').attributes('aria-current')).toBe('page')
   })
@@ -5199,23 +5199,23 @@ describe('managed MALT app Bucket login', () => {
     void folderToggle.trigger('click')
     await vi.waitFor(() => {
       expect(gatewayState.directoryReads.map(({ path }) => path)).toContain('folder')
-      expect(wrapper.vm.$.setupState.treeDirectoryLoading.folder).toBeTruthy()
+      expect(wrapper.model.treeDirectoryLoading.folder).toBeTruthy()
     })
-    expect(wrapper.vm.$.setupState.treeExpanded.folder).toBe(true)
+    expect(wrapper.model.treeExpanded.folder).toBe(true)
 
     await folderToggle.trigger('click')
-    expect(wrapper.vm.$.setupState.treeExpanded.folder).toBe(false)
+    expect(wrapper.model.treeExpanded.folder).toBe(false)
 
     folderGate.resolve()
     await vi.waitFor(() => {
-      expect(wrapper.vm.$.setupState.loadedTreeDirectories.folder).toBe(true)
-      expect(wrapper.vm.$.setupState.treeDirectoryLoading.folder).toBeUndefined()
+      expect(wrapper.model.loadedTreeDirectories.folder).toBe(true)
+      expect(wrapper.model.treeDirectoryLoading.folder).toBeUndefined()
     })
 
-    expect(wrapper.vm.$.setupState.treeExpanded.folder).toBe(false)
-    expect(wrapper.vm.$.setupState.directoryCache.folder.map(({ path }) => path))
+    expect(wrapper.model.treeExpanded.folder).toBe(false)
+    expect(wrapper.model.directoryCache.folder.map(({ path }) => path))
       .toEqual(['folder/child.txt'])
-    expect(wrapper.vm.$.setupState.treeRows.map(({ entry }) => entry.path))
+    expect(wrapper.model.treeRows.map(({ entry }) => entry.path))
       .toEqual(['folder'])
   })
 
@@ -5264,34 +5264,34 @@ describe('managed MALT app Bucket login', () => {
     await signIn(wrapper)
     await openBucket(wrapper, writable.id)
 
-    const unknownEntry = wrapper.vm.$.setupState.treeRows
+    const unknownEntry = wrapper.model.treeRows
       .find(({ entry }) => entry.path === 'mystery').entry
-    const pendingStat = wrapper.vm.$.setupState.toggleTreeDirectory(unknownEntry)
+    const pendingStat = wrapper.model.toggleTreeDirectory(unknownEntry)
     await vi.waitFor(() => {
       expect(gatewayState.statReads).toHaveLength(1)
     })
 
-    expect(wrapper.vm.$.setupState.interactionBusy).toBe(false)
-    expect(wrapper.vm.$.setupState.error).toBe('')
-    expect(wrapper.vm.$.setupState.treeDirectoryLoading.mystery).toBeTruthy()
+    expect(wrapper.model.interactionBusy).toBe(false)
+    expect(wrapper.model.error).toBe('')
+    expect(wrapper.model.treeDirectoryLoading.mystery).toBeTruthy()
     const mysteryRow = wrapper
       .findAll('.malt-app__tree-row')
       .find((candidate) => candidate.text().trim() === 'mystery')
     expect(mysteryRow.attributes('aria-busy')).toBe('true')
 
-    await wrapper.vm.$.setupState.loadRoot('replacement', { syncURL: false })
-    expect(wrapper.vm.$.setupState.currentPath).toBe('replacement')
-    expect(wrapper.vm.$.setupState.treeDirectoryLoading).toEqual({})
+    await wrapper.model.loadRoot('replacement', { syncURL: false })
+    expect(wrapper.model.currentPath).toBe('replacement')
+    expect(wrapper.model.treeDirectoryLoading).toEqual({})
 
     statGate.resolve()
     await pendingStat
     await flushPromises()
 
-    expect(wrapper.vm.$.setupState.directoryCache['']
+    expect(wrapper.model.directoryCache['']
       .find(({ path }) => path === 'mystery').kind).toBe('unknown')
-    expect(wrapper.vm.$.setupState.treeDirectoryLoading).toEqual({})
-    expect(wrapper.vm.$.setupState.treeDirectoryErrors).toEqual({})
-    expect(wrapper.vm.$.setupState.error).toBe('')
+    expect(wrapper.model.treeDirectoryLoading).toEqual({})
+    expect(wrapper.model.treeDirectoryErrors).toEqual({})
+    expect(wrapper.model.error).toBe('')
   })
 
   it('opens an unresolved cached child with one authenticated content read and no stat request', async () => {
@@ -5365,7 +5365,7 @@ describe('managed MALT app Bucket login', () => {
     await openBucket(wrapper, writer.id)
     expect(buttonByText(wrapper, 'New folder').attributes('disabled')).toBeUndefined()
     expect(dispatchFileDrag('dragenter').dropEffect).toBe('copy')
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
     expect(wrapper.get('.malt-app__dropzone').attributes('style') || '').not.toContain(
       'display: none'
     )
@@ -5408,7 +5408,7 @@ describe('managed MALT app Bucket login', () => {
       files: [],
       items: [{ webkitGetAsEntry: () => directory }]
     })
-    await wrapper.vm.$nextTick()
+    await wrapper.settle()
 
     expect(finishEnumeration).toBeTypeOf('function')
 		expect(wrapper.text()).toContain('Scanning dropped files…')

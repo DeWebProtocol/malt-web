@@ -1,0 +1,19 @@
+.bucket-icon[data-bucketicon] {
+  --folder-lit: #dcff88;
+  --folder-edge: #b5ea48;
+  --folder-back: #709b24;
+  --folder-ink: #253109;
+  filter: drop-shadow(0 3px 2px #20291214);
+}
+.encrypted[data-bucketicon] {
+  --folder-lit: #41464d;
+  --folder-edge: #1b1d22;
+  --folder-back: #15161a;
+  --folder-ink: #cdff62;
+}
+.archived[data-bucketicon] {
+  --folder-lit: #e4e7ec;
+  --folder-edge: #c9ced3;
+  --folder-back: #949b9e;
+  --folder-ink: #686f77;
+}

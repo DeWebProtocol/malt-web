@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import ObsidianWorkspace from '../src/components/ObsidianWorkspace.vue'
+import { mount, flushPromises } from './render.mjs'
+import ObsidianWorkspace from '../src/components/ObsidianWorkspace.jsx'
 
 let wrapper
 afterEach(() => {

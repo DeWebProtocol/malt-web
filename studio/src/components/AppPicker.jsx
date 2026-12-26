@@ -1,0 +1,145 @@
+import React from 'react'
+import { observer } from 'mobx-react-lite'
+import AppReview from './AppReview.jsx'
+import ConsoleIcon from './ConsoleIcon.jsx'
+import './AppPicker.css'
+import { useModel } from '../state/store.js'
+import { createAppPickerModel } from './AppPickerModel.js'
+
+export default observer(function AppPicker(props) {
+  const model = useModel(createAppPickerModel, props)
+  return (
+    <>
+      <div data-apppicker="" className="app-picker">
+        <div data-apppicker="" className="source">
+          <strong data-apppicker="">
+            {props.localOnly ? 'Development' : props.current ? 'Versions' : 'App Store'}
+          </strong>
+          <input
+            data-apppicker=""
+            ref={model.inputRef}
+            type="file"
+            accept=".studio.json,.json"
+            hidden
+            aria-label="App package"
+            onChange={model.importFile}
+          />
+          <button
+            data-apppicker=""
+            type="button"
+            disabled={props.disabled || model.loadingPackage}
+            onClick={(event) => {
+              model.input.click()
+            }}
+          >
+            <ConsoleIcon name="upload" size={15} />
+            {'Local preview '}
+          </button>
+        </div>
+        {model.catalog.length && !props.current ? (
+          <div data-apppicker="" className="filters">
+            <input
+              data-apppicker=""
+              aria-label="Search apps"
+              type="search"
+              placeholder="Search apps or tags"
+              disabled={props.disabled || model.loadingPackage}
+              value={model.query}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+              }}
+              onInput={(event) => {
+                model.selection = null
+              }}
+              onChange={(event) => {
+                model.query = event.currentTarget.value
+              }}
+            />
+            <select
+              data-apppicker=""
+              aria-label="Filter by tag"
+              disabled={props.disabled || model.loadingPackage}
+              value={model.tag}
+              onChange={(event) => {
+                model.tag = event.currentTarget.value
+                model.selection = null
+              }}
+            >
+              <option data-apppicker="" value="">
+                All tags
+              </option>
+              {model.tags.map((key) => (
+                <option data-apppicker="" key={key} value={key}>
+                  {key}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+        {model.loadingPackage || model.loading ? (
+          <small data-apppicker="" role="status">
+            {model.loadingPackage ? 'Checking package…' : 'Loading catalog…'}
+          </small>
+        ) : !props.localOnly && !model.results.length && !model.failure ? (
+          <small data-apppicker="">No matching releases</small>
+        ) : null}
+        {model.results.length ? (
+          <div data-apppicker="" className="choices">
+            {model.results.map((item) => (
+              <button
+                data-apppicker=""
+                key={item.root}
+                type="button"
+                disabled={props.disabled || model.loadingPackage || props.current?.release === item.root}
+                aria-pressed={model.selection?.source === 'store' && model.selection.release === item.root}
+                onClick={(event) => {
+                  model.select(() => model.getPackage(item, model.controller.signal))
+                }}
+              >
+                <span data-apppicker="" className="initial">
+                  {item.manifest.name.slice(0, 1)}
+                </span>
+                <span data-apppicker="" className="app-name">
+                  {item.manifest.name}
+                  <small data-apppicker="">{item.tagIds.join(' · ') || item.manifest.id}</small>
+                </span>
+                <small data-apppicker="">
+                  {item.manifest.version}
+                  {props.current?.release === item.root ? ' · Installed' : ''}
+                </small>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {model.failure ? (
+          <p data-apppicker="" role="alert" className="malt-app__error">
+            {model.failure}
+          </p>
+        ) : null}
+        {model.selection ? <AppReview release={model.selection} /> : null}
+        {model.selection?.source === 'store' &&
+        props.current &&
+        model.selection.pkg.manifest.dataVersion !== props.current.pkg.manifest.dataVersion ? (
+          <small data-apppicker="">
+            {' Review data upgrade from format '}
+            {props.current.pkg.manifest.dataVersion}
+            {' to '}
+            {model.selection.pkg.manifest.dataVersion}
+            {
+              ". The selected release will receive a temporary copy of this Bucket's records. Confirm the result before saving. "
+            }
+          </small>
+        ) : model.selection?.source === 'store' && props.current ? (
+          <small data-apppicker="">
+            Only the release binding will change. Existing data stays in this Bucket.
+          </small>
+        ) : props.localOnly || model.selection?.source === 'local' ? (
+          <small data-apppicker="">
+            Read-only preview in this tab. Editing needs your confirmation. No code is installed.
+          </small>
+        ) : null}
+      </div>
+    </>
+  )
+})

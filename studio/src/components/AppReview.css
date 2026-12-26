@@ -1,0 +1,42 @@
+.app-review[data-appreview] {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #cbd8b4;
+  background: #f7fbee;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+header[data-appreview] {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+strong[data-appreview] {
+  font-size: 16px;
+}
+header span[data-appreview],
+small[data-appreview],
+summary[data-appreview],
+p[data-appreview] {
+  color: #596463;
+}
+summary[data-appreview] {
+  cursor: pointer;
+}
+code[data-appreview] {
+  word-break: break-all;
+}
+p[data-appreview] {
+  margin: 0;
+  font-size: 12px;
+}
+
+.app-permissions {
+  border-block: 1px solid #dce5ca;
+  padding-block: 10px;
+  margin-block: 4px;
+}
+.app-permissions ul { margin: 6px 0; padding-inline-start: 20px; }

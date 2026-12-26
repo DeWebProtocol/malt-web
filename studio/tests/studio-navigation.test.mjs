@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { mount } from './render.mjs'
+import { flushPromises as settle } from './render.mjs'
 import { afterEach, expect, it, vi } from 'vitest'
-import AppHost from '../src/components/AppHost.vue'
+import AppHost from '../src/components/AppHost.jsx'
 
 let wrapper
 afterEach(() => {
@@ -24,7 +24,7 @@ function launch() {
   wrapper = mount(AppHost, {
     attachTo: document.body,
     props: {
-      session: { pkg: { manifest: { name: 'Test' }, html: '<main>Hi</main>' }, root: 'root', records: {} },
+      session: { approved: true, source: 'store', pkg: { manifest: { name: 'Test' }, html: '<main>Hi</main>' }, root: 'root', records: {} },
       commit: vi.fn()
     }
   })
@@ -38,7 +38,7 @@ function launch() {
   vi.stubGlobal('navigator', { userActivation: active })
   vi.spyOn(document, 'activeElement', 'get').mockReturnValue(iframe)
   const open = vi.spyOn(window, 'open').mockReturnValue(null)
-  const request = (url, id = '1') => port.onmessage({ data: { type: 'openExternal', id, url } })
+  const request = (url, id = '1') => { void port.onmessage({ data: { type: 'openExternal', id, url } }); return settle() }
   return { port, active, request, open }
 }
 
@@ -74,7 +74,7 @@ it('drops the session and pending confirmation after a blocked navigation until 
   violation('connect-src')
   expect(port.close).not.toHaveBeenCalled()
   violation('frame-src')
-  await nextTick()
+  await settle()
   expect(port.close).toHaveBeenCalledOnce()
   expect(open).not.toHaveBeenCalled()
   expect(wrapper.find('dialog').exists()).toBe(false)

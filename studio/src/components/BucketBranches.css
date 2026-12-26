@@ -1,0 +1,348 @@
+.branches-trigger .conflict-count[data-bucketbranches] {
+  color: #854000;
+  background: #fff1d9;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  padding: 0 6px;
+  border-radius: 9px;
+}
+.branch-dialog[data-bucketbranches] {
+  --line: #e3e6e7;
+  --muted: #60666d;
+  color: #171a1d;
+  background: white;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 20px 90px #11121533;
+  padding: 0;
+  width: min(880px, 94vw);
+  height: min(690px, 86dvh);
+  max-height: 94dvh;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
+.branch-dialog[data-bucketbranches]::backdrop {
+  background: #11121559;
+}
+.branch-dialog[open][data-bucketbranches] {
+  display: flex;
+  flex-direction: column;
+}
+header[data-bucketbranches],
+.branch-title[data-bucketbranches],
+.changes-heading[data-bucketbranches],
+form[data-bucketbranches],
+summary[data-bucketbranches],
+.branch-dialog label[data-bucketbranches] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header[data-bucketbranches] {
+  padding: 14px 18px 14px 24px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+h2[data-bucketbranches],
+h3[data-bucketbranches],
+h4[data-bucketbranches] {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+h2[data-bucketbranches] {
+  margin-right: auto;
+  font-size: 18px;
+}
+h3[data-bucketbranches] {
+  font-size: 21px;
+  line-height: 1.3;
+}
+h4[data-bucketbranches] {
+  font-size: 16px;
+}
+header button.icon[data-bucketbranches] {
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+  border-color: transparent;
+}
+.branch-body[data-bucketbranches] {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+}
+nav[data-bucketbranches],
+section[data-bucketbranches] {
+  overflow: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+nav[data-bucketbranches] {
+  padding: 12px;
+  border-right: 1px solid var(--line);
+  background: #f8f9f8;
+}
+nav button[data-bucketbranches] {
+  display: block;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: none;
+  font-size: 14px;
+}
+nav button[data-bucketbranches]:hover:not(:disabled) {
+  background: #ecefed;
+}
+nav button[aria-pressed='true'][data-bucketbranches],
+nav button[aria-pressed='true'][data-bucketbranches]:hover:not(:disabled) {
+  background: #e7f9c4;
+  color: #171a1d;
+}
+nav small[data-bucketbranches] {
+  margin-top: 2px;
+}
+nav small b[data-bucketbranches] {
+  color: #864205;
+}
+.branch-switch[data-bucketbranches] {
+  display: none;
+}
+section[data-bucketbranches] {
+  padding: 24px 28px;
+}
+.branch-title[data-bucketbranches] {
+  flex-wrap: wrap;
+}
+.branch-title span[data-bucketbranches],
+h4 span[data-bucketbranches] {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #eff1f2;
+}
+.branch-title span[data-bucketbranches] {
+  background: #ceff62;
+}
+.branch-dialog p[data-bucketbranches] {
+  margin: 12px 0;
+}
+.branch-dialog .commit-message[data-bucketbranches] {
+  margin: 8px 0 0;
+}
+small[data-bucketbranches],
+code[data-bucketbranches] {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+summary[data-bucketbranches] {
+  cursor: pointer;
+  list-style: none;
+}
+summary[data-bucketbranches]::-webkit-details-marker {
+  display: none;
+}
+summary[data-bucketbranches]::after {
+  content: '';
+  flex: none;
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+}
+details[open] > summary[data-bucketbranches]::after {
+  transform: rotate(225deg);
+}
+.signature summary[data-bucketbranches] {
+  gap: 6px;
+  font-size: 13px;
+  padding: 7px 5px 7px 0;
+  color: #326045;
+}
+.signature code[data-bucketbranches],
+.change code[data-bucketbranches] {
+  white-space: normal;
+}
+.signature summary code[data-bucketbranches] {
+  margin-left: auto;
+}
+.signature summary[data-bucketbranches]::after {
+  margin-left: 6px;
+}
+.signing-device[data-bucketbranches] {
+  background: #f6f7f8;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+}
+.signing-device code[data-bucketbranches] {
+  margin: 4px 0;
+}
+form[data-bucketbranches] {
+  margin-top: 16px;
+}
+.branch-dialog input[data-bucketbranches],
+.branch-dialog select[data-bucketbranches] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 8px 11px;
+  border-color: var(--line);
+  border-radius: 8px;
+}
+form button[type='submit'][data-bucketbranches] {
+  min-height: 39px;
+  flex-shrink: 0;
+}
+form button[type='submit'][data-bucketbranches]:not(:disabled) {
+  background: #171a1d;
+  border-color: #171a1d;
+  color: white;
+}
+form button[type='submit'][data-bucketbranches]:hover:not(:disabled) {
+  background: #373c40;
+}
+[role='alert'][data-bucketbranches],
+.success[data-bucketbranches],
+.notice[data-bucketbranches] {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+[role='alert'][data-bucketbranches] {
+  background: #fff0f0;
+  color: #ae2626;
+}
+.success[data-bucketbranches] {
+  background: #edf9ed;
+  color: #245a33;
+}
+.notice[data-bucketbranches] {
+  background: #fff5df;
+  color: #773e0f;
+}
+.changes-heading[data-bucketbranches] {
+  margin-top: 20px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.changes-heading h4 span[data-bucketbranches] {
+  vertical-align: middle;
+}
+.changes-heading label[data-bucketbranches] {
+  font-weight: 500;
+  cursor: pointer;
+  gap: 6px;
+}
+.changes-heading input[data-bucketbranches] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: #171a1d;
+}
+.changes-heading + small[data-bucketbranches] {
+  margin: 2px 0 12px;
+}
+.path-search[data-bucketbranches] {
+  margin-bottom: 10px;
+}
+.change[data-bucketbranches] {
+  border-bottom: 1px solid var(--line);
+}
+.change summary[data-bucketbranches] {
+  padding: 10px 5px 10px 0;
+  font-size: 13px;
+}
+.change b[data-bucketbranches] {
+  flex: 0 0 64px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 5px;
+  padding: 3px;
+  background: #eaf1ff;
+  color: #2855a2;
+}
+.change .Added[data-bucketbranches] {
+  background: #e3f6e8;
+  color: #206339;
+}
+.change .Deleted[data-bucketbranches] {
+  background: #fce9e7;
+  color: #a7302a;
+}
+.change code[data-bucketbranches] {
+  padding-bottom: 10px;
+}
+.more[data-bucketbranches] {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .branch-dialog[data-bucketbranches] {
+    width: 94vw;
+    max-width: 94vw;
+    height: 92dvh;
+  }
+  header[data-bucketbranches] {
+    padding: 10px 12px 10px 16px;
+  }
+  header button.icon[data-bucketbranches] {
+    width: 40px;
+    min-height: 40px;
+  }
+  .branch-body[data-bucketbranches] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  nav[data-bucketbranches] {
+    display: none;
+  }
+  .branch-dialog select.branch-switch[data-bucketbranches] {
+    display: block;
+    margin: 16px 16px 0;
+    width: calc(100% - 32px);
+  }
+  section[data-bucketbranches] {
+    padding: 16px;
+    grid-row: 2;
+  }
+  h3[data-bucketbranches] {
+    font-size: 18px;
+  }
+  .branch-dialog input[data-bucketbranches],
+  .branch-dialog select[data-bucketbranches] {
+    font-size: 16px;
+  }
+  form[data-bucketbranches] {
+    flex-wrap: wrap;
+  }
+  form button[type='submit'][data-bucketbranches] {
+    width: 100%;
+  }
+  .change summary[data-bucketbranches] {
+    min-height: 46px;
+  }
+}

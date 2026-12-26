@@ -37,3 +37,24 @@ document.querySelector('#help').onclick = async () => {
   document.querySelector('output').textContent = String(await studio.openExternal('https://external.example/help'))
 }
 studio.subscribe(state => { document.querySelector('#name').textContent = state.name })
+
+document.querySelector('#records').onclick = async () => {
+  const result = document.querySelector('#roundtrip')
+  try {
+    await studio.ready
+    const waitFor = check => new Promise(resolve => {
+      const off = studio.subscribe(s => { if (check(s)) { resolve(s); queueMicrotask(() => off()) } })
+    })
+    const written = waitFor(() => studio.data.getCached('notes/a.json')?.title === 'hello')
+    await studio.data.put('notes/a.json', { title: 'hello' })
+    const saved = await written
+    const { items, root } = await studio.data.list('notes/')
+    if (root !== saved.root || items[0]?.value.title !== 'hello') throw new Error('Unexpected page')
+    const removed = waitFor(() => studio.data.getCached('notes/a.json') === undefined)
+    await studio.data.remove('notes/a.json')
+    const final = await removed
+    result.textContent = final.root !== saved.root ? 'Round trip complete' : 'Unchanged root'
+  } catch (err) {
+    result.textContent = String(err)
+  }
+}

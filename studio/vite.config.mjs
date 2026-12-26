@@ -1,4 +1,3 @@
-import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { readFile } from 'node:fs/promises'
 import {
@@ -9,7 +8,6 @@ import {
 export default defineConfig({
   publicDir: maltWasmAssetsDirectory(),
   plugins: [
-    vue(),
     {
       // Serve independently built developer packages without including
       // their code or a catalog in the production Console bundle.

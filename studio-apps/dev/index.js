@@ -5,6 +5,8 @@ import { join } from 'node:path'
 const prefix = '/__studio/'
 const routes = new Map([
   [prefix, ['host.html', 'text/html']],
+  [prefix + 'runtime.js', ['runtime.js', 'text/javascript']],
+  [prefix + 'records.js', ['records.js', 'text/javascript']],
   [prefix + 'mock.js', ['mock.js', 'text/javascript']],
   [prefix + 'host.js', ['host.js', 'text/javascript']]
 ])

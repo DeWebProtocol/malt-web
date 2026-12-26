@@ -1,0 +1,28 @@
+.studio-app-frame {
+  width: 100%;
+  min-height: 350px;
+  flex: 1 0 0;
+  border: 0;
+}
+.external-link {
+  width: min(28rem, 90vw);
+  border: 0;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.external-link::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+.external-link code {
+  display: block;
+  max-height: 35vh;
+  overflow: auto;
+  padding: 12px;
+  background: #8882;
+}
+.external-link footer {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+  margin: 16px 0 8px;
+}

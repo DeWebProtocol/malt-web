@@ -1,12 +1,12 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from './render.mjs'
 import { afterEach, expect, it, vi } from 'vitest'
-import KeyProviderPicker from '../src/components/KeyProviderPicker.vue'
+import KeyProviderPicker from '../src/components/KeyProviderPicker.jsx'
 
 let picker
 const extension = () => picker.get('[aria-label="Use MALT Extension"]')
 const builtin = () => picker.get('[aria-label="Use built-in provider"]')
 const check = () => picker.get('.availability button')
-const changes = () => picker.emitted('update:modelValue')
+const changes = () => picker.updates.length ? picker.updates : undefined
 
 afterEach(() => picker?.unmount())
 

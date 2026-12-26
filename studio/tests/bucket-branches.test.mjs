@@ -1,6 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from './render.mjs'
 import { expect, it, vi } from 'vitest'
-import BucketBranches from '../src/components/BucketBranches.vue'
+import BucketBranches from '../src/components/BucketBranches.jsx'
 import { createBucketBranch } from '../src/lib/malt-client.mjs'
 import { branchChanges } from '../src/lib/branch-changes.mjs'
 

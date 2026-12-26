@@ -7,7 +7,7 @@
     ".": "./index.js",
     "./mock": "./mock.js"
   },
-  "files": ["index.js", "mock.js", "host.js", "host.html", "skin.css"],
+  "files": ["index.js", "mock.js", "runtime.js", "runtime.d.ts", "records.js", "host.js", "host.html", "skin.css"],
   "scripts": { "test": "node --test" },
   "engines": { "node": ">=22.12.0" }
 }

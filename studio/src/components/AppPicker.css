@@ -1,0 +1,90 @@
+.app-picker[data-apppicker] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.source[data-apppicker],
+.choices button[data-apppicker] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.source[data-apppicker] {
+  font-size: 14px;
+}
+.source input[hidden][data-apppicker] {
+  display: none;
+}
+.choices[data-apppicker] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: 190px;
+  overflow: auto;
+}
+.choices button[data-apppicker] {
+  min-width: 0;
+  padding: 12px;
+  height: auto;
+}
+.choices button[aria-pressed='true'][data-apppicker] {
+  background: #f0fadc;
+  border-color: #89ad38;
+}
+.initial[data-apppicker] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #cdfc5f;
+  font-weight: 700;
+}
+.app-name[data-apppicker] {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+small[data-apppicker] {
+  font-size: 12px;
+  color: #59686d;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.filters[data-apppicker] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(124px, 34%);
+  gap: 8px;
+}
+.filters input[data-apppicker],
+.filters select[data-apppicker] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d5dadd;
+  background: white;
+  color: #20282c;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 9px;
+}
+@media (max-width: 365px) {
+  .filters[data-apppicker] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .source[data-apppicker] {
+    flex-wrap: wrap;
+  }
+}
+.app-name small[data-apppicker] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choices button:nth-child(even) .initial[data-apppicker] {
+  background: #d7ebff;
+}

@@ -189,6 +189,9 @@ whitespace or U+FEFF.
 
 ## Studio apps
 
+See [the Studio runtime guide](RUNTIME.md) for the sandbox, SDK interface,
+permission checks, storage adapters and compatibility tests.
+
 **Create Bucket → Apps → Obsidian** opens a built-in desktop handoff in
 a separate tab. The desktop companion owns creation of a dedicated encrypted
 Bucket and serves this same Console build at `/?app=obsidian`. No account

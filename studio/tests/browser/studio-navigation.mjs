@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import vue from '@vitejs/plugin-vue'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
 async function bundle(entry) {
   const result = await build({
-    configFile: false, plugins: [vue()], logLevel: 'error',
+    configFile: false, logLevel: 'error',
     define: { 'process.env.NODE_ENV': '"production"' },
     build: { write: false, lib: { entry: 'tests/browser/' + entry, formats: ['es'] } }
   })
@@ -33,6 +32,7 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     const errors = []
     const fixture = `<body data-mode="${mode}">
       <span id="name"></span><input><button id="save">Mark draft</button>
+      <button id="records">Edit records</button><span id="roundtrip"></span>
       <div id="router"></div><a href="#details">Details</a>
       <div id="nested"><a href="#settings">Settings</a></div>
       <button id="external">Leave</button><button id="help">Help</button><output></output>
@@ -69,6 +69,13 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     }
     return { page, ui, frame, requests, checkDraft }
   }
+
+  await t.test('the published SDK reads, writes, lists and removes records across host snapshot changes', async t => {
+    const { ui, checkDraft } = await launch(t, 'native')
+    await ui.getByText('Edit records').click()
+    await ui.getByText('Round trip complete').waitFor()
+    await checkDraft()
+  })
 
   for (const mode of ['vue', 'react']) {
     await t.test(mode + ' hash router keeps its session across back and forward', async t => {
