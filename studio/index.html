@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Enforce this on the embedding document, including later iframe navigations.
+         Studio apps and migrations use srcdoc. Allow blob URLs for local PDF previews only. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src blob:; object-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="same-origin" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/favicon.svg" />
+    <title>MALT Console</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "malt-studio",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "vitest run",
+    "test:studio-browser": "node --test tests/browser/studio-navigation.mjs",
+    "test:verifier-wasm": "node tests/wasm/core-verifier.mjs",
+    "test:writer-wasm": "node tests/wasm/unixfs-writer-reuse.mjs kzg && node tests/wasm/unixfs-writer-reuse.mjs ipa"
+  },
+  "dependencies": {
+    "@dewebprotocol/malt": "https://github.com/DeWebProtocol/malt-ts/archive/169cdb862ebc955568f6e2bb3ff345a3e63d12e5.tar.gz",
+    "markdown-it": "^14.2.0",
+    "multiformats": "13.4.1",
+    "shiki": "^2.5.0",
+    "vue": "3.5.34"
+  },
+  "devDependencies": {
+    "@dewebprotocol/studio-sdk": "file:../studio-apps/vendor/dewebprotocol-studio-sdk-0.0.4.tgz",
+    "@vitejs/plugin-vue": "6.0.8",
+    "@vue/test-utils": "2.4.11",
+    "happy-dom": "20.11.1",
+    "playwright-core": "1.66.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-router": "7.18.8",
+    "vite": "8.1.5",
+    "vitest": "4.1.10",
+    "vue-router": "4.6.5"
+  }
+}

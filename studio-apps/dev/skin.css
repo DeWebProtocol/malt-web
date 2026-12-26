@@ -1,0 +1,48 @@
+/* Load first. Unlayered application styles override every Studio default. */
+@layer studio {
+  :where(button, input, select, textarea, a):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    accent-color: var(--studio-accent, #508515);
+    font: inherit;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  :where(button, input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), select, textarea):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    border: 1px solid var(--studio-border, #cad4cd);
+    border-radius: var(--studio-radius, .65rem);
+    background: var(--studio-surface, #fff);
+    color: var(--studio-ink, #18221c);
+    padding: .55em .85em;
+    line-height: 1.4;
+    min-height: 2.4em;
+  }
+  :where(a):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    color: var(--studio-link, #207056);
+    text-underline-offset: .2em;
+  }
+  :where(button, select, [type=button], [type=submit], [type=checkbox], [type=radio]):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    cursor: pointer;
+  }
+  :where(button:hover, input[type=submit]:hover):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *, :disabled)) {
+    border-color: var(--studio-accent, #669d24);
+    background: var(--studio-hover, #f0f9e6);
+  }
+  :where(a, button, input, textarea, select):where(:focus-visible):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    outline: 2px solid var(--studio-accent, #528315);
+    outline-offset: 3px;
+  }
+  :where(button, input, select, textarea):where(:disabled):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+    cursor: not-allowed;
+    opacity: .58;
+  }
+  @media (prefers-color-scheme: dark) {
+    :where(button, input, select, textarea, a):not(:where([data-studio-skin="custom"], [data-studio-skin="custom"] *)) {
+      color-scheme: dark;
+      --studio-ink: #e9efe8;
+      --studio-surface: #242d29;
+      --studio-border: #546058;
+      --studio-hover: #34432f;
+      --studio-link: #91dbb0;
+      --studio-accent: #bcf16c;
+    }
+  }
+}

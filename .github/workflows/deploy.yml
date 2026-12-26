@@ -3,8 +3,20 @@ name: Build and deploy VitePress site
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'studio/**'
+      - 'studio-apps/**'
+      - 'scripts/studio-catalog*.mjs'
+      - 'scripts/check-console-malt-ts.mjs'
+      - '.github/workflows/studio-apps.yml'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'studio/**'
+      - 'studio-apps/**'
+      - 'scripts/studio-catalog*.mjs'
+      - 'scripts/check-console-malt-ts.mjs'
+      - '.github/workflows/studio-apps.yml'
   workflow_dispatch:
 
 permissions:

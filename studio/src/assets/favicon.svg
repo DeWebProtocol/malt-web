@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="MALT">
+  <title>MALT</title>
+  <rect width="16" height="16" rx="3" fill="#CDFC5F"/>
+  <g transform="translate(0)">
+    <path d="M2 5H5V13H2ZM5 3H7V5H5ZM7 5H9V11H7ZM9 3H11V5H9ZM11 5H14V13H11Z" fill="#111215"/>
+  </g>
+</svg>

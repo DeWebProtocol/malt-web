@@ -1,0 +1,222 @@
+# Studio app developer guide
+
+[简体中文](docs/zh-CN.md) · [Starters](templates/README.md) · [SDK](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) · [Release review](review/README.md)
+
+One user Bucket holds one application instance. A new store install writes
+`app.json` with `id`, `version` and the release directory `root`, plus any
+initial records under `data/`. The store hosts the shared HTML, JS, CSS and
+manifest. The release Root identifies those files. The user's Bucket Root
+changes as their records change. Publishing a release leaves installed
+instances pinned until their users choose another version.
+
+## Build your first app
+
+Use Node 24 as in [CI](../.github/workflows/studio-apps.yml) and npm. From
+the malt-web checkout, install the Console's locked MALT Writer first.
+The packager uses it to compute release Roots. Each app installs its own
+bundler through npm.
+
+```sh
+cd studio
+npm ci --include=dev
+cd ../studio-apps
+npm run setup
+npm test
+npm run build
+```
+
+This builds [Todo](todo/) and [Counter](examples/counter/) from the
+`studioApps` list in [package.json](package.json). The output in `dist/`
+contains `catalog.json` and immutable `<root>.studio.json` files.
+Use `STUDIO_APPS_OUTPUT_DIR` to choose another catalog directory.
+Use a fresh development output directory for different builds of the
+same version. Published versions cannot be overwritten.
+
+For a new project, run these commands from `studio-apps/`. Replace `vue`
+with `js`, `ts` or `react` for a different [starter](templates/README.md).
+
+```sh
+node templates/create.mjs reading vue
+cd reading
+npm install
+npm test
+npm run dev
+```
+
+Open `/__studio/` on the printed Vite origin. The generated project
+includes local SDK and development packages under `vendor/`. Keep them
+and the generated `package-lock.json` in source control. Use
+`npm ci --include=dev` on subsequent installs. To try the existing Todo
+app, run `npm --prefix todo run dev` from `studio-apps/` after setup.
+
+The [development host](dev/) uses local mock data in IndexedDB. Open two
+tabs on the same origin to test subscriptions or add `?mode=preview` for a
+read-only session. This environment has no Gateway, signing or live user
+data. Check the final build in Studio to exercise real Bucket operations.
+
+## Manifest and permissions
+
+Keep these fields in the project root's `manifest.json`.
+
+```json
+{
+  "id": "alice.reading",
+  "version": "0.0.1",
+  "name": "Reading",
+  "description": "Keep a reading log.",
+  "entry": "index.html",
+  "api": 1,
+  "dataVersion": 1
+}
+```
+
+Use a stable, lowercase, dot-separated ID and three decimal version
+components without leading zeroes. Keep `dataVersion` unchanged for
+compatible releases. An optional `initial.json` maps paths to initial
+JSON values, for example `{"books/first.json":{"title":"Emma"}}`.
+Switching between releases of the same format preserves existing records.
+
+Studio runs the app in a sandboxed iframe. The SDK exposes records
+relative to `data/` in this instance. The host handles verification and
+signing. The application cannot use the SDK to change `app.json`, get
+credentials or open another Bucket. Omit permission fields. Check the
+host's `writable` and `busy` signals before enabling edits.
+
+Use [hash routes](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#route-between-views) or in-memory navigation.
+Studio blocks network frame requests in the
+embedding page, including direct navigation away from the app. For an external
+HTTPS destination, call [studio.openExternal](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#open-a-link-outside-studio)
+from a click handler. Studio requires confirmation before opening a separate tab.
+
+## SDK reference
+
+Bundle [@dewebprotocol/studio-sdk](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) with your app. Studio
+supplies the communication channel. To read every record in the current
+snapshot, request the maximum page size explicitly.
+
+```js
+import { studio } from '@dewebprotocol/studio-sdk'
+
+await studio.ready
+const { items } = await studio.data.list('', { limit: 512 })
+const records = Object.fromEntries(items.map(({ path, value }) => [path, value]))
+console.log(records)
+```
+
+Use `studio.subscribe` for snapshots and status changes. A fulfilled
+`studio.data.put` or `commit` means the host accepted a request. Check
+the resulting snapshot to confirm persistence. A snapshot holds up to
+512 JSON records, each at most 64 KiB, totaling at most 4 MiB. Pages
+are local slices of this snapshot. See the [typed API](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)
+for cursors, drafts, theme preferences and subscriptions.
+
+Native buttons, inputs, selects, text areas and links receive default
+styles. Override them in app CSS or set `data-studio-skin="custom"` on a
+control or container to opt out.
+
+## Debug a build
+
+From the new `reading/` project, stop the dev server, then run the following.
+
+```sh
+npm run build
+cd ..
+node tools/pack.mjs reading reading.studio.json
+```
+
+The [packager](tools/pack.mjs) reads project metadata and the finished
+`reading/dist/`. Without an output argument it writes
+`<project>/<id>.studio.json`. It does not run the build or publish an app.
+
+- Emit one `dist/index.html` with UTF-8 `.js`, `.mjs` and `.css` files.
+  Set Vite's `base` to `'./'` and quote relative script and stylesheet URLs.
+  Bundle dependencies, inline media and CSS imports, and avoid split
+  chunks, remote assets, source maps or additional HTML pages.
+- The directory allows 128 files and 8 MiB in total including the
+  manifest and optional initial data. The JSON transport limit is 16 MiB.
+- In an empty writable test Bucket choose **Install app** and select the
+  local file. For a Bucket containing only `data/` use **Local preview**.
+  For a store instance use **Versions** or the update button. The local
+  build must match its ID and data version.
+- Local preview starts read-only in this tab. **Enable edits** requires
+  confirmation. **Initialize test data** is available on an empty Bucket
+  with initial records after enabling edits. Writes persist and sync even
+  after **Close preview**. Local preview never installs code or changes
+  the release binding.
+
+## Publish an update
+
+Include a separate `listing.json` for review. For example, use
+`{"tagIds":["productivity"],"releaseNotes":"Add reading goals."}`.
+The catalog accepts up to 12 distinct tag IDs per release. Users can
+search by app name, ID, description or tag and filter by tag.
+
+Third-party publishers supply a source directory and listing to the
+[operator review process](review/README.md). The operator records the
+verified publisher and terms, checks ownership and allowed tags, builds
+a candidate, reviews its exact bytes, then approves or rejects it.
+Static projects can be processed directly. npm projects require a
+lockfile, a build script producing `dist/` and a pinned offline Docker
+builder. The separate publish command releases only approved bytes.
+Keep third-party intake outside the trusted repository build list.
+
+Each published ID belongs to one publisher. Increase `version` for each
+release. Studio checks for newer compatible releases when opening a
+store instance. Selecting a release with the same publisher, ID and
+`dataVersion` changes only `app.json`. The picker lists `published`
+releases. An `unlisted`
+release can still open by binding. A `revoked` release cannot run.
+Existing self-contained installations remain readable through their
+original binding.
+
+### Upgrade stored data
+
+Use **Versions** to select a release with a new data format. Omitted
+`dataVersion` in a source manifest defaults to 1. Ship self-contained
+classic scripts under `dist/migrations/`, for example `1-2.js`.
+
+```js
+function migrate(draft, from, to) {
+  for (const [path, task] of Object.entries(draft)) {
+    if (path.startsWith('tasks/') && task.status === undefined) {
+      task.status = task.completed ? 'done' : 'todo'
+    }
+  }
+}
+```
+
+Each step runs in its own isolated Worker. Modify the draft in place.
+Use no imports, module exports, SDK, network or external effects.
+Studio prefers a direct transition such as `1-3.js`, otherwise it needs
+every adjacent step. Each step must finish within ten seconds and produce
+valid records. The combined edit is limited to 512 changed paths.
+Test all supported inputs, retain unknown fields and validate application
+invariants in the script. Failed drafts may run again. After user
+confirmation, Studio submits one change containing the binding and the
+data. A fresh install skips migrations. Downgrades of data formats and
+migrations in local previews are blocked. Keep a backup before upgrading.
+
+### Configure catalog delivery
+
+The default Console catalog URL is `/studio-apps/catalog.json`. To
+deploy independently, set `VITE_STUDIO_APP_CATALOG` to the HTTPS index
+URL when building Console. Serve the index and its sibling release files
+without credentials or redirects. Allow the Studio origin via CORS for
+cross-origin hosting. HTTP is supported on loopback for development.
+Studio checks the catalog digest for each transport and recomputes the
+directory Root. Keep older releases available. The index supports up to
+128 releases and 256 KiB.
+
+The [Studio apps workflow](../.github/workflows/studio-apps.yml) verifies
+the workspace catalog and uploads a build artifact. Production publication
+is a separate operator action. Keep credentials and deployment-specific
+configuration outside the public build. The Gateway operator can publish
+a reviewed catalog to a dedicated S3 prefix using the publisher below.
+
+Grant `s3:GetObject` and `s3:PutObject` on the destination prefix only.
+For first publication, pre-create `catalog.json` with
+`{"api":1,"apps":[]}` or allow `s3:ListBucket` for that prefix so a
+missing index is distinguishable from access denied. The
+[publisher](../scripts/studio-catalog.mjs) writes immutable releases
+before conditionally advancing the catalog. Keep the public destination
+separate from private source and review storage.

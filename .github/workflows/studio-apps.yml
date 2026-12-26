@@ -1,0 +1,71 @@
+name: Studio and apps
+
+on:
+  pull_request:
+    paths:
+      - 'studio-apps/**'
+      - 'studio/**'
+      - 'scripts/check-console-malt-ts.mjs'
+      - 'docs/public/verifier/authentication-v1.json'
+      - 'scripts/studio-catalog*.mjs'
+      - '.github/workflows/studio-apps.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'studio-apps/**'
+      - 'studio/**'
+      - 'scripts/check-console-malt-ts.mjs'
+      - 'docs/public/verifier/authentication-v1.json'
+      - 'scripts/studio-catalog*.mjs'
+      - '.github/workflows/studio-apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-apps-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: studio-apps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            studio/package-lock.json
+            studio-apps/**/package-lock.json
+      - name: Install the pinned MALT writer
+        working-directory: studio
+        run: |
+          npm ci --include=dev
+          node ../scripts/check-console-malt-ts.mjs
+          node tests/wasm/studio-release.mjs
+      - name: Check Studio and the pinned WASM assets
+        working-directory: studio
+        run: |
+          npm test
+          npm run build
+          npm run test:studio-browser
+          npm run test:verifier-wasm
+          npm run test:writer-wasm
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - name: Recompute directory Roots and stage only verified catalog entries
+        run: node ../scripts/studio-catalog.mjs dist "$RUNNER_TEMP/verified-apps"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-apps
+          path: ${{ runner.temp }}/verified-apps
+          if-no-files-found: error

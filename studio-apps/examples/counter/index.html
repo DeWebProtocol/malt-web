@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter</title>
+  <style>
+    body { display: grid; place-items: center; min-height: 90vh; margin: 0; background: #f6f8f9; color: #191d20; font: 16px system-ui }
+    main { text-align: center; width: min(80vw, 380px); padding: 32px 12px; border: 1px solid #e1e5e8; border-radius: 20px; background: white }
+    h1 { margin: 0; font-size: 18px; overflow-wrap: anywhere }
+    output { display: block; margin: 24px 0; font: 600 64px/1 system-ui; overflow-wrap: anywhere }
+    #add { background: #cdfc5f; color: #191d20 }
+    button:disabled { opacity: .5; cursor: default }
+    p { min-height: 1.5em; margin: 18px 0 0; color: #54636c; font-size: 14px }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Counter</h1>
+    <output>0</output>
+    <button id="reset" disabled>Reset</button>
+    <button id="add" disabled>+1</button>
+    <p role="status">Connecting to Studio…</p>
+  </main>
+  <script type="module">
+    /* @studio-sdk */
+
+    const count = document.querySelector('output')
+    const message = document.querySelector('p')
+    const add = document.querySelector('#add')
+    const reset = document.querySelector('#reset')
+
+    function render(value, disabled, status) {
+      count.value = String(value)
+      add.disabled = disabled
+      reset.disabled = disabled || value === 0
+      message.textContent = status
+    }
+
+    const preview = window.parent === window
+    if (preview) {
+      render(0, false, 'Preview · changes last until reload')
+    } else {
+      studio.subscribe(({ name, busy, writable, status }) => {
+        document.querySelector('h1').textContent = name
+        const value = studio.data.getCached('count.json')
+        if (!Number.isSafeInteger(value)) return render('—', true, 'Invalid counter data')
+        render(value, busy || !writable, status || (writable ? '' : 'Read only'))
+      })
+    }
+
+    async function save(value) {
+      if (preview) return render(value, false, 'Preview · changes last until reload')
+      try {
+        await studio.data.put('count.json', value)
+        // Only the next verified snapshot may change the displayed count.
+      } catch (error) {
+        message.textContent = error.message
+      }
+    }
+
+    add.onclick = () => save(Number(count.value) + 1)
+    reset.onclick = () => save(0)
+  </script>
+</body>
+</html>

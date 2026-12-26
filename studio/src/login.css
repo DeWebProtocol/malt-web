@@ -1,0 +1,186 @@
+.malt-app__login {
+  --login-ink: #171a1d;
+  --login-accent: #ceff62;
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  flex: 1;
+  width: 100%;
+  overflow-y: auto;
+  background: #fff;
+  color: var(--login-ink);
+  color-scheme: light;
+}
+
+.malt-app__login-brand {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 96px 0;
+  background-color: var(--login-accent);
+  background-image: radial-gradient(#11121529 0.85px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.malt-app__login-name {
+  position: absolute;
+  top: clamp(32px, 5vw, 60px);
+  left: clamp(32px, 5vw, 60px);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.malt-app__login-name span {
+  border-left: 1px solid #11121566;
+  padding-left: 15px;
+}
+
+.malt-app__login-art {
+  width: min(78%, 58vh, 560px);
+}
+
+.malt-app__login-panel {
+  align-self: center;
+  width: min(390px, 100% - 64px);
+  margin: 0 auto;
+  padding: 48px 0;
+}
+
+.malt-app__login h1 {
+  margin: 0;
+  font-size: clamp(30px, 3vw, 36px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.malt-app__login-switch {
+  margin: 6px 0 28px;
+  color: #555c60;
+  font-size: 15px;
+}
+
+.malt-app__login .malt-app__login-switch button {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 2px;
+  color: var(--login-ink);
+  background: transparent;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.malt-app__login .malt-app__login-switch button:hover:not(:disabled) {
+  text-decoration-color: var(--login-accent);
+  text-decoration-thickness: 4px;
+}
+
+.malt-app__login .malt-app__auth-form {
+  display: grid;
+  gap: 20px;
+}
+
+.malt-app__login label {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+}
+
+.malt-app__login small {
+  color: #555c60;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.malt-app__login input,
+.malt-app__login .malt-app__auth-form button {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #bdc4c7;
+  border-radius: 9px;
+  color: var(--login-ink);
+  background: white;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.malt-app__login :is(input, button):focus-visible {
+  border-color: var(--login-ink);
+  outline: 2px solid var(--login-ink);
+  outline-offset: 2px;
+}
+
+.malt-app__login .malt-app__auth-form button {
+  gap: 9px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.malt-app__login .malt-app__auth-form button[type='submit'] {
+  margin-top: 6px;
+  background: var(--login-ink);
+  border-color: var(--login-ink);
+  color: #fff;
+}
+
+.malt-app__login .malt-app__auth-form button[type='submit']:hover:not(:disabled) {
+  background: #313639;
+  color: var(--login-accent);
+}
+
+.malt-app__login .malt-app__auth-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.malt-app__login-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #61686c;
+}
+
+.malt-app__login-divider::before,
+.malt-app__login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e3e6e7;
+}
+
+.malt-app__login .malt-app__error {
+  margin: 18px 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .malt-app__login {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .malt-app__login-brand {
+    padding: 22px 24px;
+    justify-content: start;
+    background-image: none;
+  }
+
+  .malt-app__login-name {
+    position: static;
+  }
+
+  .malt-app__login-art {
+    display: none;
+  }
+
+  .malt-app__login-panel {
+    width: min(390px, 100% - 48px);
+    padding: clamp(32px, 7vh, 68px) 0 32px;
+  }
+}

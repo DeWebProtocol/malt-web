@@ -1,0 +1,340 @@
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  background: #f6f8fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.malt-app__passkeys {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--malt-border, #d0d7de);
+}
+
+.malt-app__passkeys h3,
+.malt-app__passkeys p {
+  margin: 0;
+}
+
+.malt-app__passkey-create {
+  display: flex;
+  gap: 10px;
+}
+
+.malt-app__passkey-create input {
+  flex: 1;
+}
+
+.malt-app__passkey-list {
+  display: grid;
+  gap: 8px;
+}
+
+.malt-app__passkey-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--malt-border, #d0d7de);
+  border-radius: 7px;
+}
+
+.malt-app__passkey-list span,
+.malt-app__passkey-list small {
+  display: block;
+}
+
+/* Navigation and shared controls */
+.malt-app :focus-visible { outline: 3px solid #668c16; outline-offset: 3px; }
+.malt-app button svg { flex-shrink: 0; }
+.malt-app button.primary {
+  background: #171a1d;
+  color: white;
+  border-color: #171a1d;
+  padding-inline: 15px;
+  font-weight: 600;
+  gap: 8px;
+}
+.malt-app button.primary svg { color: var(--lime); }
+.malt-app button.primary:hover:not(:disabled), .malt-app button.malt-app__avatar:hover:not(:disabled) {
+  background: #34393d;
+  color: white;
+}
+.malt-app button.primary:disabled { opacity: .58; }
+.malt-app .icon-tool { padding: 0; width: 38px; }
+.malt-app__top-actions, .user-tools, .collection-title, .collection-actions, .tree-summary, .proof-actions, .directory-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.malt-app__top-actions, .user-tools, .directory-tools { min-width: 0; flex-wrap: nowrap; }
+.brand-stamp { display: flex; padding: 9px 10px; border-radius: 5px; background: var(--lime); }
+.nav-separator { color: #b2babf; font-size: 18px; padding-inline: 4px; }
+.malt-app .home-link { font-size: 14px; background: transparent; border: none; padding: 0 4px; }
+.current-location, .account-name, .tree-summary strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-name { color: #475057; font-size: 13px; font-weight: 500; }
+.malt-app label.search-field {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  margin-right: auto;
+  min-width: 0;
+  max-width: 340px;
+}
+.search-field svg { position: absolute; left: 12px; color: #6e777e; pointer-events: none; }
+.malt-app .search-field input { height: 38px; padding-left: 38px; font-size: 13px; }
+.malt-app input::placeholder { color: #737a81; }
+.malt-app :is(input, select):focus { outline: 2px solid #9ebc5e; outline-offset: 1px; }
+.malt-app__account-panel { padding-block: 36px; }
+.malt-app__account-panel > * { width: min(100%, 1056px); margin-inline: auto; }
+
+/* Bucket collection */
+.malt-app__bucket-picker {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #f7f8f9;
+  border: 0;
+  padding: 0;
+}
+.collection { max-width: 1240px; margin-inline: auto; padding: 44px 36px 64px; }
+.collection-title { justify-content: space-between; margin-bottom: 24px; }
+.collection-title h1 { margin: 0; font-size: 30px; line-height: 1.23; letter-spacing: -.04em; font-weight: 650; }
+.collection-title h1 span { display: inline-block; vertical-align: middle; background: #e8ebed; padding: 4px 9px; border-radius: 9px; color: #505c64; font: 600 14px/1.2 var(--vp-font-family-base); letter-spacing: 0; }
+.storage-band {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 21px 24px;
+  border-radius: 14px;
+  background: #202326;
+  color: white;
+}
+.storage-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: #343939; color: var(--lime); }
+.usage-copy, .plan-label { display: grid; gap: 3px; }
+.storage-band strong { font-weight: 550; }
+.plan-label { padding-left: 32px; border-left: 1px solid #44494b; column-gap: 16px; }
+.plan-label button { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.plan-label > span, .usage-copy span { color: #c4c9cd; font-size: 12px; }
+.storage-track {
+  height: 21px;
+  background: #494e50;
+  flex: 1;
+  margin-left: 18px;
+  mask: repeating-linear-gradient(to right, black 0 4px, transparent 4px 7px);
+}
+.storage-track i { display: block; height: 100%; background: var(--lime); }
+.usage-number { font-variant-numeric: tabular-nums; color: var(--lime); font-weight: 600; margin-right: 16px; }
+.bucket-dialog {
+  width: min(460px, 94vw);
+  max-height: 92dvh;
+  border: 0;
+  padding: 26px;
+  box-shadow: 0 22px 100px #0d161838;
+  border-radius: 18px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.bucket-dialog::backdrop { background: #181c235e; }
+.malt-app__bucket-editor { display: grid; gap: 18px; min-width: 0; }
+.malt-app__bucket-editor h3 { font-size: 21px; letter-spacing: -.03em; }
+.malt-app__bucket-editor code { color: #647079; display: block; font-size: 12px; margin: 4px 0 8px; }
+.malt-app__bucket-editor .malt-app__button-row { justify-content: flex-end; }
+.malt-app__bucket-editor .malt-app__button-row button:first-child { order: 2; }
+.bucket-template { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.malt-app .bucket-template button { padding: 12px; }
+.malt-app .bucket-template [aria-pressed=true] { background: #f0fadc; border-color: #89ad38; }
+.malt-app .bucket-template + .app-picker { margin-top: 14px; }
+.bucket-dialog .malt-app__bucket-editor:has(.app-picker) > .malt-app__button-row {
+  position: sticky;
+  bottom: -26px;
+  background: white;
+  border-top: 1px solid #e2e8eb;
+  padding: 12px 0 18px;
+  margin-bottom: -18px;
+  flex-wrap: wrap;
+}
+.malt-app .app-consent { margin: 5vh auto; width: min(450px, 100%); display: grid; gap: 14px; }
+.malt-app .installed-app { font-weight: 600; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 680px) { .malt-app .installed-app { display: none; } }
+.malt-app .malt-app__main.app-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.malt-app .app-open .malt-app__content { display: flex; flex-direction: column; grid-row: 1; padding: 0; gap: 0; }
+.malt-app .app-open .malt-app__content > :not(iframe) { padding: 8px 16px; flex-shrink: 0; }
+.malt-app__danger-zone button { flex-shrink: 0; }
+.bucket-dialog .malt-app__folder-create-backdrop { position: static; padding: 0; background: none; }
+.bucket-dialog .malt-app__folder-create { width: 100%; box-shadow: none; padding: 0; border: 0; }
+.empty-collection, .empty-folder {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 280px;
+  padding: 40px 18px;
+  text-align: center;
+  color: var(--malt-gh-muted);
+}
+.empty-collection { margin-top: 24px; background: #fff; border-radius: 14px; border: 1px solid var(--malt-gh-border); }
+.empty-collection h2, .empty-folder strong { color: var(--vp-c-text-1); margin: 6px 0 0; }
+.empty-collection p { margin: 0 0 12px; }
+.empty-collection .bucket-icon, .empty-folder .bucket-icon { width: 80px; }
+
+/* File workspace */
+.malt-app__sidebar { background: white; padding: 20px 14px; }
+.tree-summary { padding: 0 4px 16px; border-bottom: 1px solid var(--malt-gh-border); margin-bottom: 16px; }
+.tree-summary .bucket-icon { width: 42px; }
+.tree-summary div { display: grid; min-width: 0; }
+.tree-summary small { color: var(--malt-gh-muted); }
+.malt-app__tree-row { border-radius: 6px; }
+.malt-app__tree-row.is-active { background: #edf7dc; }
+.malt-app__content { padding: 24px 32px 40px; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); }
+.malt-app__repo-bar { gap: 8px; }
+.malt-app .tree-toggle { display: none; }
+.file-heading-spacer { flex: 1; }
+.malt-app__crumb-actions { display: flex; gap: 8px; }
+.malt-app .proof-toggle.valid { color: #27694a; background: #edf8f1; border-color: #c8e6d1; }
+.malt-app .proof-toggle.invalid { color: #9c2826; border-color: #e3aba8; }
+.proof-actions { flex-wrap: wrap; }
+.directory-tools { padding-block: 8px 2px; }
+.malt-app .directory-tools .search-field { margin: 0 0 0 auto; flex: 0 1 248px; }
+.malt-app .directory-tools .search-field input { height: 34px; }
+.malt-app__breadcrumb { max-width: 100%; overflow-wrap: anywhere; }
+.malt-app .malt-app__breadcrumb button { max-width: 100%; color: #5b6369; }
+.malt-app .malt-app__breadcrumb button:last-of-type {
+  font: 650 21px/1.3 var(--vp-font-family-base);
+  letter-spacing: -.03em;
+  background: transparent;
+  color: #171a1d;
+  cursor: default;
+}
+.malt-app__browser { min-width: 0; border-radius: 13px; }
+.malt-app__file-list-content { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.item-heading { font-size: 12px; font-weight: 600; color: #667079; min-height: 40px; }
+.item-heading span:nth-child(3) { text-align: right; }
+.malt-app__row { font-size: 13px; border-color: #edf0f1; }
+.malt-app__row .malt-app__name { gap: 10px; font-weight: 500; }
+.malt-app__row .malt-app__file-icon { width: 20px; height: 20px; }
+.malt-app__row .malt-app__file-icon .malt-app__octicon { width: 19px; height: 19px; }
+.malt-app__file-icon.is-dir { color: #728d32; }
+.malt-app__row .is-dir svg { fill: #d1ed84; stroke: #789336; stroke-width: .55; }
+.malt-app__file-icon:is([data-kind="XLSX"],[data-kind="CSV"]) { color: #228358; }
+.malt-app__file-icon:is([data-kind="PDF"],[data-kind="PPTX"]) { color: #c35246; }
+.malt-app__file-icon:is([data-kind="PNG"],[data-kind="JPG"],[data-kind="SVG"],[data-kind="MOV"]) { color: #8766b7; }
+.malt-app__file-icon:is([data-kind="DOCX"],[data-kind="MD"],[data-kind="TXT"]) { color: #4875c3; }
+@media (min-width: 1100px) {
+  .malt-app__preview-layout.expanded, .malt-app__browser-layout.expanded {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, min(29%, 360px));
+  }
+}
+@media (max-width: 1099px) {
+  .malt-app__proof-sidebar { grid-row: 1; }
+  .malt-app__proof-json { max-height: 260px; }
+  .malt-app__content { padding: 18px; }
+  .storage-band { gap: 14px; padding: 18px; }
+  .plan-label { padding-left: 14px; }
+}
+@media (max-width: 860px) {
+  .malt-app__main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .malt-app__sidebar { display: none; }
+  .malt-app__sidebar.tree-open { display: block; max-height: 34dvh; border-bottom: 1px solid var(--malt-gh-border); }
+  .malt-app__content { grid-row: 2; }
+  .malt-app .tree-toggle { display: inline-flex; }
+  .account-name { display: none; }
+  .collection { padding: 32px 20px; }
+  .plan-label button { grid-row: auto; grid-column: auto; }
+}
+@media (max-width: 650px) {
+  .malt-app__topbar { min-height: 58px; gap: 8px; }
+  .malt-app__top-actions { gap: 4px; }
+  .brand-stamp { padding: 8px; }
+  .brand-stamp img { width: 62px; }
+  .malt-app .home-link, .current-location { font-size: 13px; }
+  .malt-app .malt-app__avatar { min-width: 34px; width: 34px; min-height: 34px; }
+  .collection { padding: 24px 14px; }
+  .collection-title h1 { font-size: 22px; }
+  .collection-title h1 span { display: none; }
+  .collection-title { margin-bottom: 16px; flex-wrap: wrap; }
+  .collection-actions { gap: 5px; }
+  .collection-actions .icon-tool { width: 32px; }
+  .collection-actions .primary { font-size: 12px; padding: 0 9px; gap: 3px; }
+  .storage-band { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; }
+  .storage-icon, .plan-label > span { display: none; }
+  .storage-track { grid-column: 1; grid-row: 2; margin: 0; height: 16px; }
+  .usage-number { text-align: right; margin: 0; font-size: 13px; }
+  .plan-label { border: 0; padding: 0; grid-column: 2; grid-row: 1; text-align: right; font-size: 12px; }
+  .plan-label button { min-height: 28px; font-size: 11px; }
+  .malt-app__content { padding: 14px 12px 28px; gap: 12px; }
+  .malt-app__crumbbar { gap: 6px; }
+  .malt-app__crumb-actions { flex-basis: 100%; }
+  .malt-app__crumb-actions button { flex: 1; }
+  .directory-tools { flex-wrap: wrap; }
+  .malt-app .directory-tools .search-field { flex: 0 1 160px; max-width: 180px; }
+  .malt-app__row, .item-heading { grid-template-columns: minmax(0, 1fr) 60px 36px; padding: 0 6px 0 10px; gap: 4px; min-width: 0; }
+  .malt-app__row-spacer, .item-heading span:nth-child(2) { display: none; }
+  .malt-app__row .malt-app__name { font-size: 13px; gap: 6px; }
+  .malt-app__size { font-size: 11px; }
+  .malt-app__browser { overflow: visible; }
+  .malt-app__danger-zone { flex-wrap: wrap; }
+}
+
+/* Account management */
+.profile-sections, .profile-security { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.profile-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
+.profile-security { grid-row: 1 / 3; grid-column: 2; }
+.profile-sections :is(.malt-app__passkeys, .malt-app__profile-form) {
+  margin: 0;
+  border-radius: 14px;
+  border: 1px solid var(--malt-gh-border);
+  padding: 22px;
+  min-width: 0;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.profile-sections h3 { margin: 0; font-size: 17px; }
+.profile-sections p, .malt-app__account-panel-head p { font-size: 13px; color: var(--malt-gh-muted); }
+.malt-app__account-panel-head h2 { font-size: 26px; letter-spacing: -.035em; }
+.malt-app__admin-stats span, .malt-app__admin-table-wrap { background: white; }
+.malt-app__admin-table-wrap { min-width: 0; }
+.malt-app__admin-table th { text-align: left; background: #f8faf9; font-size: 12px; }
+.empty-folder { background: white; border-radius: 13px; }
+@media (max-width: 365px) {
+  .malt-app .proof-toggle { width: 38px; padding: 0; }
+  .proof-toggle span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .collection-actions { width: 100%; }
+  .collection-actions .primary { flex: 1; }
+}
+@media (max-width: 960px) {
+  .profile-sections { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .profile-security { grid-area: auto; }
+  .profile-sections :is(.malt-app__passkeys, .malt-app__profile-form) { max-width: none; padding: 16px; }
+}
+.desktop-obsidian {
+  display: grid;
+  gap: 3px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #ddd2ef;
+  border-radius: 10px;
+  color: #583298;
+  background: #f8f6fc;
+  text-decoration: none;
+}
+.desktop-obsidian span { color: #615d69; font-size: 13px; }
+.desktop-obsidian:hover { border-color: #8467bc; }

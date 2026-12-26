@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 96" color="#111215" role="img" aria-label="MALT">
+  <title>MALT</title>
+  <path d="M0 24H24V96H0ZM24 0H48V24H24ZM48 24H72V72H48ZM72 0H96V24H72ZM96 24H120V96H96Z" fill="currentColor"/>
+  <g transform="translate(138 0)"><path d="M0 96V18H18V0H70V18H88V96H64V72H24V96Z M24 24V48H64V24Z" fill="currentColor"/></g>
+  <g transform="translate(244 0)"><path d="M0 0H24V72H72V96H0Z" fill="currentColor"/></g>
+  <g transform="translate(306 0)"><path d="M0 0H84V24H54V96H30V24H0Z" fill="currentColor"/></g>
+</svg>

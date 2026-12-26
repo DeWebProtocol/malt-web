@@ -1,0 +1,7 @@
+{
+  "source_repository": "https://github.com/DeWebProtocol/malt-core-rust.git",
+  "version": "v0.0.1",
+  "source_commit": "d3c916e34e0caab2c77ed3e26d6de0f38a1b65aee617c4d0de6722ff54be14cc",
+  "rust_version": "1.92.0",
+  "cargo_lock_sha256": "f2127a805a434a1e92b8db8abdfd3ea48c9593cd2757afafe8a67e8370860b81"
+}

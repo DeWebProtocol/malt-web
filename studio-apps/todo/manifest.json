@@ -1,0 +1,9 @@
+{
+  "id": "studio.todo",
+  "name": "Todo",
+  "version": "0.0.6",
+  "description": "清单、分层任务、优先级和截止日期。",
+  "api": 1,
+  "entry": "index.html",
+  "dataVersion": 1
+}
