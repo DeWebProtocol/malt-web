@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
+import GoogleAccess from './GoogleAccess.jsx'
 
 export default observer(function Login({ model }) {
   return (
@@ -52,6 +53,7 @@ export default observer(function Login({ model }) {
             {model.authView === 'login' ? 'Register' : 'Sign in'}
           </button>
         </p>
+        <GoogleAccess disabled={model.interactionBusy} />
         {model.authView === 'login' ? (
           <form
             className="malt-app__auth-form"

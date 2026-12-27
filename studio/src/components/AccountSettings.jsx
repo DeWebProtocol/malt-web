@@ -2,6 +2,7 @@ import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import KeyProviderPicker from './KeyProviderPicker.jsx'
 import SigningDevices from './SigningDevices.jsx'
+import GoogleAccess from './GoogleAccess.jsx'
 export default observer(function AccountSettings({ model }) {
   return (
     <section aria-label="Profile" className="malt-app__account-panel">
@@ -101,6 +102,7 @@ export default observer(function AccountSettings({ model }) {
           </div>
         </form>
         <div className="profile-security">
+          <GoogleAccess link disabled={model.interactionBusy} />
           {model.sessionAuthenticated && model.identity ? (
             <KeyProviderPicker
               modelValue={model.providerChoice}

@@ -508,6 +508,7 @@ function installAccountGateway({
   buckets = [bucket('default-bucket')],
   heads = {},
   restored = false,
+  google = null,
   profileGate = null,
   loginGate = null,
   logoutGate = null,
@@ -536,6 +537,9 @@ function installAccountGateway({
     const url = new URL(String(input))
     const body = options.body ? JSON.parse(options.body) : null
     requests.push({ url, options, body })
+    if (url.pathname === '/api/v1/auth/google') {
+      return google ? jsonResponse(google) : jsonResponse({}, 404)
+    }
     if (url.pathname === '/api/v1/auth/register' && options.method === 'POST') {
       if (failRegistration) {
         return jsonResponse({ message: 'registration unavailable' }, 503)
@@ -2428,6 +2432,61 @@ describe('managed MALT app Bucket login', () => {
     })
     expect(window.location.pathname).toBe(`/${writable.id}`)
     expect(wrapper.text()).not.toContain('Using main revision 4.')
+  })
+
+  it('offers the same password-free Google action on both account views', async () => {
+    installAccountGateway({ google: { enabled: true } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    for (const view of ['login', 'register']) {
+      if (view === 'register') await buttonByText(wrapper, 'Register').trigger('click')
+      const form = wrapper.get('form.google-access')
+      expect(form.attributes('method')).toBe('post')
+      expect(form.attributes('action')).toBe('/api/v1/auth/google/start')
+      expect(form.find('input').exists()).toBe(false)
+      expect(form.get('button').text()).toBe('Continue with Google')
+    }
+  })
+
+  it('hides Google when the Gateway does not support it', async () => {
+    installAccountGateway()
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('.google-access').exists()).toBe(false)
+    expect(wrapper.find('input[autocomplete="current-password"]').exists()).toBe(true)
+  })
+
+  it('explains a cancelled Google sign-in once and clears its status from the URL', async () => {
+    window.history.replaceState(null, '', '/?google=cancelled')
+    installAccountGateway({ google: { enabled: true } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('cancelled')
+    expect(window.location.search).toBe('')
+    expect(wrapper.find('.google-access').exists()).toBe(true)
+  })
+
+  it('restores the Google cookie session on return and permits linking from Profile', async () => {
+    window.history.replaceState(null, '', '/')
+    const requests = installAccountGateway({ google: { enabled: true }, restored: true })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(window.location.pathname).toBe('/buckets')
+    expect(wrapper.text()).toContain('default-bucket')
+    expect(requests.some(({ url }) => url.pathname === '/api/v1/auth/register')).toBe(false)
+    await wrapper.get('button[aria-label="Account menu"]').trigger('click')
+    await buttonByText(wrapper, 'Profile').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.google-access').attributes('action')).toBe('/api/v1/auth/google/link')
+  })
+
+  it('shows a confirmed Google binding after the profile redirect', async () => {
+    window.history.replaceState(null, '', '/?google=linked')
+    installAccountGateway({ google: { enabled: true, linked: true }, restored: true })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Google account linked')
+    expect(wrapper.find('.google-access').exists()).toBe(false)
   })
 
   it('registers an account, exposes its default Bucket, and never persists credentials', async () => {

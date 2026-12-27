@@ -700,7 +700,7 @@ export function createMaltAppModel(props, effects) {
     window.addEventListener('keydown', handleAppKeydown)
     window.addEventListener('pointerdown', closeOutsideMenus)
     void warmLocalVerifier()
-    void restoreCookieSession(authProbeTimeoutMs, ++lifetime.accountAccessGeneration)
+    void restoreInitialSession()
   })
 
   effects.stop(() => {
@@ -1181,7 +1181,7 @@ export function createMaltAppModel(props, effects) {
     confirmInstall,
     commitApp,
     warnAboutAppDraft,
-    restoreCookieSession,
+    restoreInitialSession,
     submitAccountLogin,
     submitPasskeyLogin,
     submitRegistration,

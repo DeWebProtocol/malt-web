@@ -19,6 +19,15 @@ import {
 import { createPasskey, loginWithPasskey } from '../lib/webauthn.mjs'
 import { runInAction } from 'mobx'
 
+const googleMessages = new Map([
+  ['cancelled', 'Google sign-in was cancelled.'],
+  ['expired', 'Google sign-in expired. Please try again.'],
+  ['link', 'Sign in with your password or passkey first. Then choose Link Google account in Profile.'],
+  ['conflict', 'This Google account cannot be linked. Check the email in your MALT profile.'],
+  ['limited', 'Too many sign-in attempts. Please try again later.'],
+  ['failed', 'Google sign-in failed. Please try again.']
+])
+
 export function createAccount(state, actions, lifetime) {
   const {
     baseURL,
@@ -57,6 +66,22 @@ export function createAccount(state, actions, lifetime) {
     isAdmin,
     SessionIntegrityError
   } = state
+
+  async function restoreInitialSession() {
+    const generation = ++lifetime.accountAccessGeneration
+    const url = new URL(window.location.href)
+    const result = url.searchParams.get('google')
+    if (result === 'linked' || googleMessages.has(result)) {
+      url.searchParams.delete('google')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    await restoreCookieSession(authProbeTimeoutMs, generation)
+    if (result !== 'linked' && !googleMessages.has(result)) return
+    if (!actions.accountAccessIsCurrent(generation) || error.value) return
+    if (sessionAuthenticated.value) await openProfile()
+    if (!actions.accountAccessIsCurrent(generation)) return
+    if (googleMessages.has(result)) error.value = googleMessages.get(result)
+  }
 
   async function restoreCookieSession(
     timeoutMs = daemonRequestTimeoutMs,
@@ -517,7 +542,7 @@ export function createAccount(state, actions, lifetime) {
     bucketPickerOpen.value = !selectedBucket.value
   }
   return {
-    restoreCookieSession,
+    restoreInitialSession,
     accountSessionMustFailClosed,
     submitAccountLogin,
     submitPasskeyLogin,

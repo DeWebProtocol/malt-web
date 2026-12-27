@@ -100,6 +100,13 @@ export async function fetchGatewayIdentity({ baseURL, apiKey, signal }) {
 	return validateGatewayIdentity(await readJSONResponse(response))
 }
 
+export async function fetchGoogleAccess({ baseURL, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'auth', 'google'])
+  assertSecureCredentialURL(url)
+  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  return readJSONResponse(response)
+}
+
 export async function registerAccount({ baseURL, email, username, password, displayName, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'auth', 'register'])
   assertSecureCredentialURL(url)
