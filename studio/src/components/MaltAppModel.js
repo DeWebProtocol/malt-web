@@ -295,7 +295,7 @@ export function createMaltAppModel(props, effects) {
   const settingsBucket = derived(() => buckets.value.find((bucket) => bucket.id === bucketSettingsID.value))
   const bucketNameDraft = cell('')
   const bucketQuotaDraft = cell(0)
-  const bucketLayoutDraft = cell(unixFSLayoutFlatV1)
+  const bucketLayoutDraft = cell(unixFSLayoutRootedV1)
   const bucketSettingsID = cell('')
   const bucketSettingsQuotaDraft = cell(0)
   const bucketDeleteID = cell('')
@@ -1211,8 +1211,8 @@ export function createMaltAppModel(props, effects) {
     beginBucketSettings,
     closeBucketEditor,
     submitBucketCreate,
-    submitBucketQuota,
-    formatBucketLayout,
+    submitBucketSettings,
+    canChangeBucketLayout,
     beginBucketDelete,
     cancelBucketDelete,
     submitBucketDelete,
@@ -1441,8 +1441,8 @@ export function createMaltAppModel(props, effects) {
       beginBucketSettings,
       closeBucketEditor,
       submitBucketCreate,
-      submitBucketQuota,
-      formatBucketLayout,
+      submitBucketSettings,
+      canChangeBucketLayout,
       beginBucketDelete,
       cancelBucketDelete,
       submitBucketDelete,

@@ -353,7 +353,7 @@ export async function createBucket({
 	apiKey,
 	name,
 	quotaBytes = 0,
-	layout = unixFSLayoutFlatV1,
+	layout = unixFSLayoutRootedV1,
 	signal
 }) {
 	const selectedName = String(name || '').trim()
@@ -374,16 +374,23 @@ export async function createBucket({
 	return validateBucketView(await readJSONResponse(response))
 }
 
-export async function updateBucketQuota({ baseURL, apiKey, bucketID, quotaBytes, signal }) {
-	const selectedQuota = normalizeBucketQuota(quotaBytes)
-	const url = buildBucketURL(baseURL, bucketID, ['quota'])
+export async function updateBucketSettings({ baseURL, apiKey, bucketID, quotaBytes, layout, signal }) {
+	const changeLayout = layout !== undefined
+	const body = {}
+	if (changeLayout) body.layout = normalizeUnixFSLayout(layout)
+	if (!changeLayout || quotaBytes !== undefined) body.quota_bytes = normalizeBucketQuota(quotaBytes)
+	const url = buildBucketURL(baseURL, bucketID, [changeLayout ? 'layout' : 'quota'])
 	const response = await fetch(url, gatewayRequestOptions(url, apiKey, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ quota_bytes: selectedQuota }),
+		body: JSON.stringify(body),
 		signal
 	}))
-	return validateBucketView(await readJSONResponse(response))
+	const updated = validateBucketView(await readJSONResponse(response))
+	if (updated.id !== bucketID || (changeLayout && updated.layout !== body.layout)) {
+		throw new Error('Gateway returned inconsistent Bucket settings')
+	}
+	return updated
 }
 
 export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
@@ -617,6 +624,7 @@ function validateBucketView(value) {
 		role: String(value.role || '').trim(),
 		created_by: String(value.created_by || '').trim(),
 		layout: normalizeUnixFSLayout(value.layout),
+		layout_editable: value.layout_editable === true && !value.encryption,
 		quota_bytes: normalizeNonNegativeNumber(value.quota_bytes),
 		used_bytes: normalizeNonNegativeNumber(value.used_bytes),
 		reserved_bytes: normalizeNonNegativeNumber(value.reserved_bytes),
@@ -1311,6 +1319,7 @@ function sameBucketScope(left, right) {
 export async function uploadUnixFSPayloads({
 	baseURL,
 	bucketID,
+	layout,
 	apiKey,
 	files,
 	signal,
@@ -1334,6 +1343,7 @@ export async function uploadUnixFSPayloads({
 	const uploaded = await uploadPayloadFiles({
 		baseURL,
 		bucketID,
+		layout,
 		apiKey,
 		selectedFiles,
 		signal,
@@ -1407,6 +1417,7 @@ export async function uploadUnixFSFiles({
 		const payloads = await uploadPayloadFiles({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			selectedFiles,
 			signal: operationController.signal,
@@ -1755,6 +1766,7 @@ export async function resolveUnixFSPathType({
 async function uploadPayloadFiles({
 	baseURL,
 	bucketID,
+	layout,
 	apiKey,
 	selectedFiles,
 	signal,
@@ -1793,6 +1805,7 @@ async function uploadPayloadFiles({
 		const cids = await putPayloadBlocks({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			blocks: batch,
 			signal
@@ -1848,21 +1861,28 @@ async function uploadPayloadFiles({
 	return uploaded
 }
 
-async function putPayloadBlocks({ baseURL, blocks, bucketID, apiKey, signal }) {
+function writeHeaders(contentType, bucketID, layout) {
+	const headers = { 'Content-Type': contentType }
+	if (bucketID && layout) headers['X-Malt-Bucket-Layout'] = normalizeUnixFSLayout(layout)
+	return headers
+}
+
+async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
 	if (blocks.length === 1) {
 		return [await putPayloadBlock({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			bytes: blocks[0].bytes,
 			codec: blocks[0].codec,
 			signal
 		})]
 	}
-	return putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal })
+	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal })
 }
 
-async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey, signal }) {
+async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, signal }) {
   const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 	const url = buildCASURL(baseURL, '', bucketID)
   url.searchParams.set('codec', String(codec))
@@ -1872,7 +1892,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey,
   const [response, digest] = await Promise.all([
     fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
       method: 'POST',
-			headers: { 'Content-Type': 'application/octet-stream' },
+			headers: writeHeaders('application/octet-stream', bucketID, layout),
       body,
       signal
     })),
@@ -1886,7 +1906,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey,
   return expected
 }
 
-async function putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal }) {
+async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
 	if (blocks.length < 2 || blocks.length > maxCASPutBatchBlocks) {
 		throw new Error('CAS put batch must contain 2 to 4096 blocks')
 	}
@@ -1906,7 +1926,7 @@ async function putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal 
 	const [response, digests] = await Promise.all([
 		fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: writeHeaders('application/json', bucketID, layout),
 			body,
 			signal
 		})),
@@ -2258,7 +2278,7 @@ function removeTreePath(root, segments, expectedKind, intentID) {
   return targetKind === 'dir' ? 'directory' : 'file'
 }
 
-export async function submitAuthenticationBatch({ baseURL, bucketID, apiKey, result, changes, digest, signal }) {
+export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
  const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
  authenticationBatchShape(result)
  if (changes?.length !== result.candidates.length) throw new Error('missing authentication changes')
@@ -2270,7 +2290,7 @@ export async function submitAuthenticationBatch({ baseURL, bucketID, apiKey, res
  }))
  const request = { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
  const { response, text } = await sendIdempotentWrite(endpoint, gatewayRequestOptions(endpoint, apiKey, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal
+  method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
  }))
  return { endpoint, status: response.status, receipt: parseJSONResponse(response, text) }
 }
@@ -2356,7 +2376,7 @@ async function materializeUnixFSTree({
 		signal,
 		putBlocks: (blocks) => {
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
-			return putPayloadBlocks({ baseURL, bucketID, apiKey, blocks, signal })
+			return putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
 		}
 	})
 	const candidateURL = (selectedRoot) =>
@@ -2372,7 +2392,7 @@ async function materializeUnixFSTree({
 		stageManifest: (entries) => manifests.stage(encodeDirectoryManifest(entries), maltManifestCodecV2),
 		persistManifests: () => manifests.flush(),
 		fetchCandidate: directoryFetcher(candidateURL, bucketID, apiKey, signal),
-		submitBatch: (result, changes, digest) => submitAuthenticationBatch({ baseURL, bucketID, apiKey, result, changes, digest, signal }),
+		submitBatch: (result, changes, digest) => submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }),
 		onPhase
 	})
 }

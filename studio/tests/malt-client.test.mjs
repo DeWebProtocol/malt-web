@@ -8,7 +8,7 @@ import {
   readBucketWriteIntentQueue, releaseBucketWriteIntentBatch, resumeBucketWriteIntents,
   UnixFSWriteConflict, cancelFailedBucketWriteIntent,
   fetchAccountProfile, fetchAdminUsers, fetchBuckets,
-  casPutBatchProfile, createBucket, updateBucketQuota, deleteBucket,
+  casPutBatchProfile, createBucket, updateBucketSettings, deleteBucket,
   createBucketScope,
   encodeDirectoryManifest, maltManifestCodecV2, normalizeUploadPath, parseDirectoryManifest,
   materializeUnixFSWriteIntents, uploadUnixFSPayloads, uploadUnixFSFiles, preloadUnixFSWriterSession,
@@ -320,7 +320,7 @@ it('creates, updates, and logically deletes Buckets through managed routes', asy
           state: options.method === 'DELETE' ? 'archived' : 'active',
           role: 'owner',
           created_by: 'owner-1',
-          layout: 'flat-v1',
+          layout: body?.layout ?? 'flat-v1',
           quota_bytes: body?.quota_bytes ?? 0,
           used_bytes: 0,
           reserved_bytes: 0,
@@ -335,17 +335,18 @@ it('creates, updates, and logically deletes Buckets through managed routes', asy
       name: 'Capacity'
     })
     expect(uncapped.quota_bytes).toBe(0)
+    expect(uncapped.layout).toBe('rooted-v1')
     await createBucket({
       baseURL: 'https://gateway.example/api',
       name: 'Capacity',
       quotaBytes: 1024 ** 3
     })
-    await updateBucketQuota({
+    await updateBucketSettings({
       baseURL: 'https://gateway.example/api',
       bucketID: 'bkt_capacity',
       quotaBytes: 10 * 1024 ** 3
     })
-    const cleared = await updateBucketQuota({
+    const cleared = await updateBucketSettings({
       baseURL: 'https://gateway.example/api',
       bucketID: 'bkt_capacity',
       quotaBytes: 0
@@ -364,12 +365,12 @@ it('creates, updates, and logically deletes Buckets through managed routes', asy
       {
         path: '/api/v1/buckets',
         method: 'POST',
-        body: { name: 'Capacity', layout: 'flat-v1' }
+        body: { name: 'Capacity', layout: 'rooted-v1' }
       },
       {
         path: '/api/v1/buckets',
         method: 'POST',
-        body: { name: 'Capacity', layout: 'flat-v1', quota_bytes: 1024 ** 3 }
+        body: { name: 'Capacity', layout: 'rooted-v1', quota_bytes: 1024 ** 3 }
       },
       {
         path: '/api/v1/buckets/bkt_capacity/quota',
@@ -393,10 +394,10 @@ it('rejects invalid limits and requires an explicit zero to clear a Bucket limit
   vi.stubGlobal('fetch', vi.fn())
   const baseURL = 'https://gateway.example/api'
   const bucketID = 'bkt_capacity'
-  await expect(updateBucketQuota({ baseURL, bucketID })).rejects.toThrow('Bucket quota')
+  await expect(updateBucketSettings({ baseURL, bucketID })).rejects.toThrow('Bucket quota')
   for (const quotaBytes of [null, false, '', -1, 0.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
     await expect(createBucket({ baseURL, name: 'Capacity', quotaBytes })).rejects.toThrow('Bucket quota')
-    await expect(updateBucketQuota({ baseURL, bucketID, quotaBytes })).rejects.toThrow('Bucket quota')
+    await expect(updateBucketSettings({ baseURL, bucketID, quotaBytes })).rejects.toThrow('Bucket quota')
   }
   expect(fetch).not.toHaveBeenCalled()
 })
@@ -462,6 +463,9 @@ describe('managed typed UnixFS orchestration', () => {
     expect(gateway.blocks.size).toBe(3) // One file body and two distinct manifests.
     expect(gateway.requests.filter(({ options }) => options.method === 'POST').map(({ url }) => url.pathname))
       .toEqual(['/api/v1/buckets/bkt_write/cas/batch', '/api/v1/buckets/bkt_write/authentication/update-batches'])
+    for (const { options } of gateway.requests.filter(({ options }) => options.method === 'POST')) {
+      expect(new Headers(options.headers).get('X-Malt-Bucket-Layout')).toBe(layout)
+    }
     expect(result.response.receipt).toMatchObject({ transaction_id: result.transactionID, root: result.newRoot })
     expect(gateway.writer.validateAuthenticationReceipt).toHaveBeenCalledOnce()
     expect((await readContent({ ...access, layout, root: result.newRoot, path: 'folder-59/file.txt' })).bytes).toEqual(new Uint8Array([1]))

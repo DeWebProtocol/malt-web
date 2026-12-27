@@ -6,8 +6,7 @@ import {
   fetchAccountProfile,
   fetchBuckets,
   fetchGatewayIdentity,
-  updateBucketQuota,
-  unixFSLayoutFlatV1,
+  updateBucketSettings,
   unixFSLayoutRootedV1
 } from '../lib/malt-client.mjs'
 
@@ -22,6 +21,8 @@ export function createBuckets(state, actions, lifetime) {
     buckets,
     bucketID,
     bucketHead,
+    bucketRefs,
+    hasLocalChanges,
     bucketStatus,
     activeProfile,
     root,
@@ -79,6 +80,9 @@ export function createBuckets(state, actions, lifetime) {
       buckets.value = nextBuckets
       account.value = nextAccount
       const settingsBucket = nextBuckets.find((bucket) => bucket.id === bucketSettingsID.value)
+      if (settingsBucket && !canChangeBucketLayout(settingsBucket)) {
+        bucketLayoutDraft.value = settingsBucket.layout
+      }
       if (
         bucketSettingsID.value &&
         (!settingsBucket || (!canManageBucket(settingsBucket) && !canDeleteBucket(settingsBucket)))
@@ -117,7 +121,7 @@ export function createBuckets(state, actions, lifetime) {
     bucketSettingsID.value = ''
     bucketNameDraft.value = ''
     bucketQuotaDraft.value = 0
-    bucketLayoutDraft.value = unixFSLayoutFlatV1
+    bucketLayoutDraft.value = unixFSLayoutRootedV1
     bucketCreateOpen.value = true
   }
 
@@ -127,6 +131,7 @@ export function createBuckets(state, actions, lifetime) {
     bucketCreateOpen.value = false
     cancelBucketDelete()
     bucketSettingsID.value = value.id
+    bucketLayoutDraft.value = value.layout
     bucketSettingsQuotaDraft.value = value.quota_bytes
   }
 
@@ -172,23 +177,43 @@ export function createBuckets(state, actions, lifetime) {
     }
   }
 
-  async function submitBucketQuota() {
+  function canChangeBucketLayout(value) {
+    return canManageBucket(value) && value.layout_editable && !value.encryption &&
+      !value.used_bytes && !value.reserved_bytes &&
+      (bucketID.value !== value.id || (!hasLocalChanges.value && !(bucketRefs.value?.revision > 1)))
+  }
+
+  async function submitBucketSettings() {
     const current = buckets.value.find((value) => value.id === bucketSettingsID.value)
     if (!current || !canManageBucket(current) || interactionBusy.value) return
+    const changeLayout = bucketLayoutDraft.value !== current.layout
+    if (changeLayout && !canChangeBucketLayout(current)) {
+      error.value = 'This Bucket can no longer change layouts. Refresh the Bucket list and try again.'
+      return
+    }
     error.value = ''
     busy.value = true
     try {
-      const updated = await actions.withDaemonTimeout('update Bucket capacity', (signal) =>
-        updateBucketQuota({
+      const updated = await actions.withDaemonTimeout('update Bucket settings', (signal) =>
+        updateBucketSettings({
           baseURL: baseURL.value,
           apiKey: apiKey.value,
           bucketID: current.id,
-          quotaBytes: bucketSettingsQuotaDraft.value,
+          layout: changeLayout ? bucketLayoutDraft.value : undefined,
+          quotaBytes: changeLayout && bucketSettingsQuotaDraft.value === current.quota_bytes
+            ? undefined : bucketSettingsQuotaDraft.value,
           signal
         })
       )
       buckets.value = buckets.value.map((value) => (value.id === updated.id ? updated : value))
-      bucketStatus.value = updated.quota_bytes
+      if (changeLayout && current.id === bucketID.value) {
+        actions.resetBucketWorkspace()
+        bucketPickerOpen.value = true
+        actions.syncBrowserLocation('replace')
+      }
+      bucketStatus.value = changeLayout
+        ? `Updated settings for ${updated.name}.`
+        : updated.quota_bytes
         ? `Updated ${updated.name} capacity to ${formatStorage(updated.quota_bytes)}.`
         : `${updated.name} now uses the account quota without a separate limit.`
       closeBucketEditor()
@@ -197,11 +222,6 @@ export function createBuckets(state, actions, lifetime) {
     } finally {
       busy.value = false
     }
-  }
-
-  function formatBucketLayout(value) {
-    if (value === unixFSLayoutRootedV1) return 'Rooted (rooted-v1)'
-    return value === unixFSLayoutFlatV1 ? 'Flat (flat-v1)' : ''
   }
 
   function beginBucketDelete(value) {
@@ -331,8 +351,8 @@ export function createBuckets(state, actions, lifetime) {
     beginBucketSettings,
     closeBucketEditor,
     submitBucketCreate,
-    submitBucketQuota,
-    formatBucketLayout,
+    submitBucketSettings,
+    canChangeBucketLayout,
     beginBucketDelete,
     cancelBucketDelete,
     submitBucketDelete,

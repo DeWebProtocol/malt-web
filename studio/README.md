@@ -181,13 +181,14 @@ parent records its immediate UnixFS projections as
 targets a MALT Map, List, or CAS block. This lets a Map-backed object remain a
 file while exposing non-UnixFS arcs such as `@comments`.
 
-Bucket metadata selects one immutable application layout. New Buckets default
-to `flat-v1`, which stores every root-relative path and directory-manifest
+Studio defaults to Hierarchical (`rooted-v1`) for new Buckets. Each directory
+has its own Map with one binding per immediate child.
+Flat (`flat-v1`) stores every root-relative path and directory-manifest
 target in one authenticated root Map and emits one root transition per queued
-write transaction. `rooted-v1` uses a separate Map for each directory, with
-one binding per immediate child.
+write transaction.
 The Console requires an explicit layout in every Bucket response. The creation
-form offers the supported layouts and Settings shows the selected value.
+form offers both layouts. Settings allows changes only when the Gateway
+reports `layout_editable: true` on an unused Bucket.
 
 V2 uses canonical JSON and codec `0x310002`; the empty manifest is still
 `{"entries":[]}` and has CID
@@ -353,7 +354,7 @@ least 8 GiB and eight logical processors.
 
 On a cold load, Writer constructs an ArcSet from its bindings and compares
 the computed Root against the requested Root before retaining its handle.
-Rooted loads only the directories needed for edits. A warm Writer requests
+Hierarchical loads only the directories needed for edits. A warm Writer requests
 a delta relative to its old Root and applies it locally. Missing or unsuitable
 bases fall back to full bindings. The target Root must match in both cases.
 The Reader can reuse verified bindings from the same session for raw payloads,

@@ -4,6 +4,34 @@ import BucketCollection from './BucketCollection.jsx'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import AppPicker from './AppPicker.jsx'
+
+const LayoutField = observer(function LayoutField({ model, editing = false }) {
+  const locked = editing && !model.canChangeBucketLayout(model.settingsBucket)
+  const value = locked ? model.settingsBucket?.layout : model.bucketLayoutDraft
+  return (
+    <label>
+      Layout
+      <select
+        aria-label="Layout"
+        disabled={model.interactionBusy || locked}
+        required
+        value={value}
+        onChange={(event) => { model.bucketLayoutDraft = event.currentTarget.value }}
+      >
+        <option value={model.unixFSLayoutRootedV1}>Hierarchical</option>
+        <option value={model.unixFSLayoutFlatV1}>Flat</option>
+      </select>
+      <small>
+        {locked
+          ? 'Layout is locked. Only unused Buckets with no uploads or history can change layouts.'
+          : value === model.unixFSLayoutRootedV1
+            ? 'Each folder stores its own files and subfolders.'
+            : 'One index stores the full path of every file and folder.'}
+      </small>
+    </label>
+  )
+})
+
 export default observer(function Buckets({ model }) {
   return (
     <section aria-label="Buckets" className="malt-app__settings malt-app__bucket-picker">
@@ -181,21 +209,7 @@ export default observer(function Buckets({ model }) {
                     ))}
                   </select>
                 </label>
-                <label>
-                  {' Layout '}
-                  <select
-                    disabled={model.interactionBusy}
-                    required
-                    value={model.bucketLayoutDraft}
-                    onChange={(event) => {
-                      model.bucketLayoutDraft = event.currentTarget.value
-                    }}
-                  >
-                    <option value={model.unixFSLayoutRootedV1}>Rooted — direct directory relations</option>
-                    <option value={model.unixFSLayoutFlatV1}>Flat — one authenticated path map</option>
-                  </select>
-                  <small>Flat is the default and minimizes dependent commitment updates.</small>
-                </label>
+                <LayoutField model={model} />
                 <div className="malt-app__button-row">
                   <button
                     type="submit"
@@ -216,11 +230,11 @@ export default observer(function Buckets({ model }) {
                 className="malt-app__bucket-editor"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  model.submitBucketQuota(event)
+                  model.submitBucketSettings(event)
                 }}
               >
                 <div>
-                  <h3>Bucket capacity</h3>
+                  <h3>Bucket settings</h3>
                   <strong>{model.settingsBucket?.name}</strong>
                   <code>{model.bucketSettingsID}</code>
                   <p>The account quota remains the overall storage limit across all Buckets.</p>
@@ -243,17 +257,13 @@ export default observer(function Buckets({ model }) {
                     ))}
                   </select>
                 </label>
-                <label>
-                  {' Layout '}
-                  <input value={model.formatBucketLayout(model.settingsBucket?.layout)} disabled />
-                  <small>Layout is fixed when the Bucket is created.</small>
-                </label>
+                <LayoutField model={model} editing />
                 <div className="malt-app__button-row">
                   <button
                     type="submit"
                     disabled={model.interactionBusy || !model.canManageBucket(model.settingsBucket)}
                   >
-                    {' Save capacity '}
+                    Save settings
                   </button>
                   <button type="button" disabled={model.interactionBusy} onClick={model.closeBucketEditor}>
                     Cancel

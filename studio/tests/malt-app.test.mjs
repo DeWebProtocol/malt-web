@@ -652,6 +652,7 @@ function installAccountGateway({
           ...bucket(`bkt-created-${bucketValues.length + 1}`, 'owner'),
           name: body.name,
           layout: body.layout,
+          layout_editable: true,
           quota_bytes: body.quota_bytes ?? 0,
           used_bytes: 0
         }
@@ -718,6 +719,13 @@ function installAccountGateway({
     const batchMatch = url.pathname.match(/^\/api\/v1\/buckets\/([^/]+)\/authentication\/update-batches$/)
     if (batchMatch && options.method === "POST") {
       return jsonResponse(receiptShape({ base: body.r0, root: body.r1, transaction_id: body.delta.transaction_id }), 201)
+    }
+    const layoutMatch = url.pathname.match(/^\/api\/v1\/buckets\/([^/]+)\/layout$/)
+    if (layoutMatch && options.method === 'PATCH') {
+      const selected = bucketValues.find(({ id }) => id === decodeURIComponent(layoutMatch[1]))
+      if (!selected.layout_editable) return jsonResponse({ message: 'Layout is locked' }, 409)
+      Object.assign(selected, body)
+      return jsonResponse(selected)
     }
     const quotaMatch = url.pathname.match(/^\/api\/v1\/buckets\/([^/]+)\/quota$/)
     if (quotaMatch && options.method === 'PATCH') {
@@ -2910,7 +2918,7 @@ describe('managed MALT app Bucket login', () => {
 
     await openPicker(wrapper)
     await buttonByText(wrapper, 'Settings').trigger('click')
-    expect(wrapper.text()).toContain('Bucket capacity')
+    expect(wrapper.text()).toContain('Bucket settings')
     await buttonByText(wrapper, 'Refresh list').trigger('click')
     await flushPromises()
 
@@ -2924,7 +2932,7 @@ describe('managed MALT app Bucket login', () => {
     await signIn(wrapper)
     expect(wrapper.text()).toContain(selected.id)
     expect(wrapper.find('.malt-app__bucket-editor').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Bucket capacity')
+    expect(wrapper.text()).not.toContain('Bucket settings')
   })
 
   it('fails closed when Refresh no longer observes cookie-session authentication', async () => {
@@ -3062,7 +3070,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     await buttonByText(wrapper, 'Settings').trigger('click')
     const editor = wrapper.get('.malt-app__bucket-editor')
-    expect(wrapper.text()).toContain('Bucket capacity')
+    expect(wrapper.text()).toContain('Bucket settings')
 
     const setupState = wrapper.model
     setupState.buckets[0].role = 'reader'
@@ -3080,7 +3088,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
 
     expect(wrapper.find('.malt-app__bucket-editor').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Bucket capacity')
+    expect(wrapper.text()).not.toContain('Bucket settings')
     expect(wrapper.text()).not.toContain('Settings')
   })
 
@@ -4189,7 +4197,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     expect(requests.find(({ url, options }) =>
       url.pathname === '/api/v1/buckets' && options.method === 'POST'
-    )?.body).toEqual({ name: 'Shared storage', layout: 'flat-v1' })
+    )?.body).toEqual({ name: 'Shared storage', layout: 'rooted-v1' })
 
     const card = () => wrapper.get('.malt-app__bucket-card')
     expect(card().text()).toContain('Account quota only')
@@ -4207,6 +4215,34 @@ describe('managed MALT app Bucket login', () => {
       .toEqual([{ quota_bytes: limit }, { quota_bytes: 0 }])
     expect(wrapper.get('.malt-app__status-line').text()).toContain('without a separate limit')
     expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('10 MiB')
+  })
+
+  it('switches an unused My Bucket in place and can save its limit in the same request', async () => {
+    const owned = { ...bucket('default', 'owner'), name: 'My Bucket', layout_editable: true, used_bytes: 0 }
+    const requests = installAccountGateway({ restored: true, buckets: [owned] })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    const editor = () => wrapper.get('.malt-app__bucket-editor')
+    const layout = () => editor().get('select[aria-label="Layout"]')
+    await buttonByText(wrapper, 'Settings').trigger('click')
+    expect(layout().element.disabled).toBe(false)
+    expect(layout().element.value).toBe('flat-v1')
+    expect(layout().findAll('option').map(o => o.text())).toEqual(['Hierarchical', 'Flat'])
+    await layout().setValue('rooted-v1')
+    await editor().trigger('submit')
+    await flushPromises()
+    await buttonByText(wrapper, 'Settings').trigger('click')
+    expect(layout().element.value).toBe('rooted-v1')
+    await layout().setValue('flat-v1')
+    await editor().get('select').setValue('0')
+    await editor().trigger('submit')
+    await flushPromises()
+    expect(requests.filter(r => r.options.method === 'PATCH').map(r => [r.url.pathname, r.body])).toEqual([
+      [`/api/v1/buckets/${owned.id}/layout`, { layout: 'rooted-v1' }],
+      [`/api/v1/buckets/${owned.id}/layout`, { layout: 'flat-v1', quota_bytes: 0 }]
+    ])
+    await buttonByText(wrapper, 'Create Bucket').trigger('click')
+    expect(layout().element.value).toBe('rooted-v1')
   })
 
   it('keeps Bucket metadata on the list page and lets owners manage capacity', async () => {
@@ -4228,8 +4264,9 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.text()).toContain('Account storage')
     expect(bucketCard(wrapper, owned.id).text()).toContain('256 MiB of 1.0 GiB')
     await buttonByText(wrapper, 'Settings').trigger('click')
-    expect(wrapper.get('.malt-app__bucket-editor input[disabled]').element.value)
-      .toBe('Flat (flat-v1)')
+    const layout = wrapper.get('.malt-app__bucket-editor select[aria-label="Layout"]')
+    expect(layout.element.disabled).toBe(true)
+    expect(layout.element.value).toBe('flat-v1')
     await wrapper.get('.malt-app__bucket-editor select').setValue(String(10 * 1024 ** 3))
     await wrapper.get('.malt-app__bucket-editor').trigger('submit')
     await flushPromises()
@@ -4250,10 +4287,11 @@ describe('managed MALT app Bucket login', () => {
     await wrapper.get('.malt-app__bucket-editor input').setValue('Research data')
     const createSelects = wrapper.findAll('.malt-app__bucket-editor select')
     expect(createSelects).toHaveLength(2)
-    expect(createSelects[1].element.value).toBe('flat-v1')
+    expect(createSelects[1].element.value).toBe('rooted-v1')
     expect(createSelects[1].findAll('option').map((option) => option.element.value))
       .toEqual(['rooted-v1', 'flat-v1'])
     await createSelects[0].setValue(String(1024 ** 3))
+    await createSelects[1].setValue('flat-v1')
     await wrapper.get('.malt-app__bucket-editor').trigger('submit')
     await flushPromises()
 
