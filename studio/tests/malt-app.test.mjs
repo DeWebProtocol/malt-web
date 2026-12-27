@@ -1311,9 +1311,9 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.text()).not.toContain('did not include ProofList')
     await buttonByText(wrapper, 'ready.txt').trigger('click')
     await vi.waitFor(() => expect(gatewayState.verificationStarts.some((r) => r.path === 'ready.txt')).toBe(true))
-    await flushPromises()
-    expect(wrapper.text()).toContain('test file')
-    expect(gatewayState.writerSessionPreloads).toHaveLength(1)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('test file'))
+    // Writer warmup runs after paint and can finish after the preview.
+    await vi.waitFor(() => expect(gatewayState.writerSessionPreloads).toHaveLength(1))
   })
 
   it('preserves sign-in drafts when passive account discovery finishes signed out', async () => {
