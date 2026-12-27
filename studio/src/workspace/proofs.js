@@ -1,14 +1,25 @@
 import { statPath } from '../lib/malt-client.mjs'
 import { verifyAuthenticatedContent, withVerifiedUnixFSAbsence } from '../lib/authenticated-unixfs.mjs'
 
+// Share the same allowlist between the visible JSON and the download.
+export function portableProofText(view) {
+  if (!view?.verification?.valid) return ''
+  const proof = view.gatewayProof ?? view.authentication
+  if (!proof?.node || proof.source === 'Writer ArcSet') return ''
+  const evidence = {}
+  for (const name of ['node', 'payload', 'metadata', 'range']) {
+    const pair = proof[name]
+    if (pair) evidence[name] = { request: pair.request, result: pair.result }
+  }
+  return JSON.stringify(evidence, null, 2)
+}
+
 export function createProofs(state, actions, lifetime) {
   const {
     docsURL,
     verifiedContentCache,
     root,
     currentPath,
-    busy,
-    error,
     preview,
     previewMode,
     previewView,
@@ -144,27 +155,11 @@ export function createProofs(state, actions, lifetime) {
     }
   }
 
-  function proofViewMatches(path) {
-    return proofView.value?.path === actions.normalizeOptionalPath(path)
-  }
-
-  function proofStatusLabel(path) {
-    if (!proofViewMatches(path)) {
-      return 'not loaded'
-    }
-    if (proofView.value?.pending) {
-      return 'verifying locally'
-    }
-    if (!proofView.value?.verification) {
-      return 'loaded'
-    }
-    return proofVerificationLabel(proofView.value)
-  }
-
   function proofVerificationLabel(proof) {
     if (!proof) {
       return 'not loaded'
     }
+    if (proof.readError) return 'unavailable'
     if (proof.pending) {
       return 'verifying locally'
     }
@@ -194,48 +189,54 @@ export function createProofs(state, actions, lifetime) {
     )
   }
 
-  async function downloadAuthenticationProof() {
+  // Keep the original Writer binding even after a portable proof arrives.
+  // An unavailable Gateway must not invalidate a locally verified read.
+  async function requestGatewayProof() {
     const selected = proofView.value
-    let authentication = selected?.authentication
-    if (!authentication) return
-    // A local binding has no portable path proof. Obtain and verify one only
-    // when the user explicitly requests the downloadable evidence.
-    if (authentication.source === 'Writer ArcSet') {
-      const snapshot = actions.captureWorkspaceSnapshot(currentPath.value)
-      busy.value = true
-      try {
-        await actions.requireSession()
-        if (!actions.workspaceSnapshotMatches(snapshot)) return
-        const stat = await withDaemonTimeout('fetch path proof', (signal) =>
-          statPath({
-            ...snapshot,
-            path: selected.path,
-            signal
-          })
-        )
-        await withDaemonTimeout('verify path proof', (signal) =>
-          actions.verifyStatResolve(stat, snapshot.root, signal, selected.path, snapshot.layout)
-        )
-        if (!actions.workspaceSnapshotMatches(snapshot) || proofView.value !== selected) return
-        if (stat.key !== authentication.target || stat.payload !== authentication.payload) {
-          throw new Error('Path proof differs from the verified Writer binding')
-        }
-        authentication = stat.authentication
-        proofView.value = { ...selected, authentication }
-      } catch (err) {
-        if (actions.workspaceSnapshotMatches(snapshot))
-          error.value = err instanceof Error ? err.message : String(err)
-        return
-      } finally {
-        if (actions.workspaceSnapshotMatches(snapshot)) busy.value = false
+    const binding = selected?.authentication
+    if (
+      binding?.source !== 'Writer ArcSet' ||
+      !selected.verification?.valid ||
+      selected.gatewayProof ||
+      selected.fetchingProof
+    ) return
+    const snapshot = actions.captureWorkspaceSnapshot(currentPath.value)
+    const pending = { ...selected, fetchingProof: true, proofError: '' }
+    proofView.value = pending
+    const current = () => proofView.value === pending && actions.workspaceSnapshotMatches(snapshot)
+    try {
+      if (snapshot.root !== binding.root || binding.path !== selected.path)
+        throw new Error('The selected path or Root has changed. Reopen it to verify again.')
+      await actions.requireSession()
+      if (!current()) return
+      const stat = await withDaemonTimeout('fetch path proof', (signal) =>
+        statPath({ ...snapshot, path: selected.path, signal })
+      )
+      if (!current()) return
+      const checked = await withDaemonTimeout('verify path proof', (signal) =>
+        actions.verifyStatResolve(stat, snapshot.root, signal, selected.path, snapshot.layout)
+      )
+      if (!current()) return
+      if (
+        !checked?.valid ||
+        !stat.authentication?.node ||
+        stat.key !== binding.target ||
+        stat.payload !== binding.payload
+      ) {
+        throw new Error('The path proof does not match the verified Writer binding.')
       }
+      proofView.value = { ...selected, gatewayProof: stat.authentication, proofError: '' }
+    } catch (err) {
+      if (current()) proofView.value = { ...selected, proofError: err instanceof Error ? err.message : String(err) }
+    } finally {
+      if (proofView.value === pending) proofView.value = selected
     }
-    const evidence = {}
-    for (const name of ['node', 'payload', 'range']) {
-      const pair = authentication[name]
-      if (pair) evidence[name] = { request: pair.request, result: pair.result }
-    }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: 'application/json' }))
+  }
+
+  function downloadAuthenticationProof() {
+    const text = state.proofText.value
+    if (!text) return
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = 'malt-authentication.json'
@@ -248,8 +249,7 @@ export function createProofs(state, actions, lifetime) {
     markVerification,
     verificationState,
     showPreview,
-    proofViewMatches,
-    proofStatusLabel,
+    requestGatewayProof,
     proofVerificationLabel,
     clearPreview,
     openVerifierPage,

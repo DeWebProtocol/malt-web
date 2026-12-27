@@ -403,7 +403,9 @@ import MaltApp from '../src/components/MaltApp.jsx'
 import {
   GatewayAPIError,
   UnixFSWriteConflict,
-  readPayloadBlock
+  readPayloadBlock,
+  readContentBlob,
+  statPath
 } from "../src/lib/malt-client.mjs"
 import {
   createBrowserMaltWriter,
@@ -1485,6 +1487,114 @@ describe('managed MALT app Bucket login', () => {
     }
   })
 
+  async function proofWorkspace() {
+    const selected = bucket('proof-workspace')
+    gatewayState.directoryEntries = ['notes.md']
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    await openBucket(wrapper, selected.id)
+    statPath.mockClear()
+    verifyAuthenticatedStat.mockClear()
+  }
+
+  function localBinding(path = '') {
+    return { source: 'Writer ArcSet', root: rootCID, path, target: rootCID, payload: rootCID }
+  }
+
+  function gatewayStat() {
+    const node = { request: { root: rootCID }, result: { resolved: rootCID } }
+    return { key: rootCID, payload: rootCID, authentication: { node } }
+  }
+
+  it('opens the row Proof action and reuses an existing Gateway proof', async () => {
+    await proofWorkspace()
+    await wrapper.get('.malt-app__more').trigger('click')
+    await buttonByText(wrapper.get('.malt-app__menu'), 'Proof').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.malt-app__proof-json').text()).toContain(rootCID))
+    expect(wrapper.get('.proof-toggle').text()).toContain('Proof verified')
+    expect(wrapper.get('.proof-toggle').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.malt-app__proof-sidebar').text()).toContain('notes.md')
+    expect(statPath).not.toHaveBeenCalled()
+  })
+
+  it('fetches and checks the ProofList on explicit row Proof without replacing local verification', async () => {
+    await proofWorkspace()
+    const binding = localBinding('notes.md')
+    const read = readContentBlob.getMockImplementation()
+    readContentBlob.mockImplementationOnce(async request => ({ ...await read(request), authentication: binding }))
+    const gate = deferred()
+    statPath.mockReturnValueOnce(gate.promise)
+    await wrapper.get('.malt-app__more').trigger('click')
+    await buttonByText(wrapper.get('.malt-app__menu'), 'Proof').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Fetching and verifying'))
+    expect(wrapper.get('.proof-toggle').text()).toContain('Writer verified')
+    expect(wrapper.find('.malt-app__proof-json').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Download proof JSON')
+    gate.resolve(gatewayStat())
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Download proof JSON'))
+    expect(verifyAuthenticatedStat).toHaveBeenCalledWith(expect.objectContaining({ expectedRoot: rootCID, expectedPath: 'notes.md' }))
+    expect(wrapper.model.proofView.authentication).toEqual(binding)
+    expect(JSON.parse(wrapper.get('.malt-app__proof-json').text())).toEqual(gatewayStat().authentication)
+    await wrapper.get('.proof-toggle').trigger('click')
+    await wrapper.get('.malt-app__more').trigger('click')
+    await buttonByText(wrapper.get('.malt-app__menu'), 'Proof').trigger('click')
+    expect(wrapper.get('.malt-app__proof-json').text()).toContain(rootCID)
+    expect(statPath).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Writer reads local and allows retry after a mismatched payload or failed proof', async () => {
+    await proofWorkspace()
+    wrapper.model.proofView = { ...wrapper.model.proofView, authentication: localBinding() }
+    await wrapper.get('.proof-toggle').trigger('click')
+    expect(statPath).not.toHaveBeenCalled()
+    statPath.mockResolvedValueOnce({ ...gatewayStat(), payload: candidateCID })
+    await buttonByText(wrapper, 'Get ProofList').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('does not match'))
+    expect(wrapper.model.proofView.verification.valid).toBe(true)
+    expect(wrapper.find('.malt-app__proof-json').exists()).toBe(false)
+    statPath.mockResolvedValueOnce(gatewayStat())
+    verifyAuthenticatedStat.mockRejectedValueOnce(new Error('invalid path proof'))
+    await buttonByText(wrapper, 'Retry ProofList').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('invalid path proof'))
+    expect(wrapper.text()).not.toContain('Download proof JSON')
+    statPath.mockResolvedValueOnce(gatewayStat())
+    await buttonByText(wrapper, 'Retry ProofList').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Download proof JSON'))
+    expect(wrapper.text()).not.toContain('invalid path proof')
+  })
+
+  it('offers a portable proof in file preview without fetching it just to inspect the Writer', async () => {
+    await proofWorkspace()
+    const read = readContentBlob.getMockImplementation()
+    readContentBlob.mockImplementationOnce(async request => ({ ...await read(request), authentication: localBinding('notes.md') }))
+    await buttonByText(wrapper, 'notes.md').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.proof-toggle').text()).toContain('Writer verified'))
+    await wrapper.get('.proof-toggle').trigger('click')
+    expect(wrapper.get('[aria-label="File ProofList"]').text()).toContain('Local Writer')
+    expect(statPath).not.toHaveBeenCalled()
+    statPath.mockResolvedValueOnce(gatewayStat())
+    await buttonByText(wrapper, 'Get ProofList').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.malt-app__proof-json').text()).toContain(rootCID))
+    expect(statPath).toHaveBeenCalledTimes(1)
+    expect(statPath.mock.calls[0][0]).toMatchObject({ root: rootCID, path: 'notes.md' })
+  })
+
+  it('ignores a late ProofList after the user selects another path', async () => {
+    await proofWorkspace()
+    wrapper.model.proofView = { ...wrapper.model.proofView, authentication: localBinding() }
+    const gate = deferred()
+    statPath.mockReturnValueOnce(gate.promise)
+    const request = wrapper.model.requestGatewayProof()
+    await vi.waitFor(() => expect(statPath).toHaveBeenCalledTimes(1))
+    const next = { path: 'notes.md', authentication: localBinding('notes.md'), verification: { valid: true } }
+    wrapper.model.proofView = next
+    gate.resolve(gatewayStat())
+    await request
+    expect(wrapper.model.proofView).toBe(next)
+    expect(verifyAuthenticatedStat).not.toHaveBeenCalled()
+  })
+
   it('exports selected typed proof pairs locally without account data or a network handoff', async () => {
     const writable = bucket('proof-export')
     const requests = installAccountGateway({ restored: true, buckets: [writable], heads: { [writable.id]: populatedHead(writable.id) } })
@@ -1492,7 +1602,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     await openBucket(wrapper, writable.id)
     const pair = { request: { profile: 'malt.authentication/5', root: rootCID, steps: [], operation: 'resolve' }, result: { profile: 'malt.authentication/5', resolved: rootCID } }
-    wrapper.model.proofView = { authentication: { node: { ...pair, session: 'secret' }, account: 'private' } }
+    wrapper.model.proofView = { verification: { valid: true }, authentication: { node: { ...pair, session: 'secret' }, account: 'private' } }
     await wrapper.settle()
     let saved
     const create = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { saved = blob; return 'blob:local-proof' })

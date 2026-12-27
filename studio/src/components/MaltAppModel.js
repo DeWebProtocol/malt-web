@@ -38,7 +38,7 @@ import { createNavigation } from '../workspace/navigation.js'
 import { createTree } from '../workspace/tree.js'
 import { createUploads } from '../workspace/uploads.js'
 import { createFiles } from '../workspace/files.js'
-import { createProofs } from '../workspace/proofs.js'
+import { createProofs, portableProofText } from '../workspace/proofs.js'
 import { createPreview } from '../workspace/preview.js'
 import { createTiming } from '../workspace/timing.js'
 
@@ -621,9 +621,7 @@ export function createMaltAppModel(props, effects) {
     return ['free_10mb', 'standard_10gb', 'pro_1tb']
   })
   const currentLabel = derived(() => (currentPath.value ? `/${currentPath.value}` : '/'))
-  const proofText = derived(() =>
-    proofView.value?.authentication ? JSON.stringify(proofView.value.authentication, null, 2) : ''
-  )
+  const proofText = derived(() => portableProofText(proofView.value))
   const treeIndentBasePx = 12
   const treeIndentStepPx = 18
 
@@ -1033,6 +1031,8 @@ export function createMaltAppModel(props, effects) {
     preview,
     previewMode,
     previewView,
+    proofOpen,
+    proofText,
     proofView,
     verifiedPaths,
     bucketPickerOpen,
@@ -1265,8 +1265,7 @@ export function createMaltAppModel(props, effects) {
     toggleEntryMenu,
     runEntryAction,
     verificationState,
-    proofViewMatches,
-    proofStatusLabel,
+    requestGatewayProof,
     proofVerificationLabel,
     clearPreview,
     openVerifierPage,
@@ -1484,8 +1483,7 @@ export function createMaltAppModel(props, effects) {
       toggleEntryMenu,
       runEntryAction,
       verificationState,
-      proofViewMatches,
-      proofStatusLabel,
+      requestGatewayProof,
       proofVerificationLabel,
       openVerifierPage,
       downloadAuthenticationProof,

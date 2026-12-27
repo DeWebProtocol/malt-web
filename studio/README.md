@@ -37,9 +37,18 @@ an optional limit when creating a Bucket and change or remove it in Bucket
 settings. Usage remains visible even without an individual limit.
 
 Use **Upload files** or drop files into an open Bucket. The folder filter
-only searches the current directory. Select the proof indicator to inspect
-verification details or download the proof JSON. On small screens the tree
-button opens the folder tree.
+only searches the current directory. On small screens the tree button opens
+the folder tree.
+
+**Writer verified** means your browser checked the path and content against
+its local Writer ArcSet. Open the indicator and choose **Get ProofList** to
+request a portable proof. Studio verifies it locally against the same Root,
+path, target and payload. A failed request leaves the Writer result visible.
+
+**Proof verified** means the browser verified the Gateway proof and content.
+Choose **Proof** from a file or folder menu to open its ProofList directly.
+Studio reuses available evidence and fetches a path proof when needed.
+**Download proof JSON** saves the verified evidence shown in the panel.
 
 ### Writing to a Bucket
 

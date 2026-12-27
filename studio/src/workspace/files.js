@@ -11,6 +11,7 @@ export function createFiles(state, actions) {
     busy,
     error,
     uploadResult,
+    proofOpen,
     proofView,
     verifiedPaths,
     openMenuPath,
@@ -365,26 +366,32 @@ export function createFiles(state, actions) {
   async function showProof(target) {
     openMenuPath.value = ''
     error.value = ''
-    proofView.value = null
+    const path = target?.path ?? currentPath.value
+    const snapshot = actions.captureWorkspaceSnapshot(currentPath.value)
+    proofOpen.value = true
+    const selected = proofView.value
+    if (selected?.path === path && selected.verification?.valid &&
+        selected.authentication?.source === 'Writer ArcSet' && selected.authentication.root === snapshot.root) {
+      return actions.requestGatewayProof()
+    }
+    const pending = { path, pending: true }
+    proofView.value = pending
+    const current = () => proofView.value === pending && actions.workspaceSnapshotMatches(snapshot)
     busy.value = true
     try {
       await actions.requireSession()
-      const path = target?.path ?? currentPath.value
+      if (!current()) return
       const payload = await actions.withDaemonTimeout('read proof content', (signal) =>
         readContentBlob({ baseURL: baseURL.value, root: root.value, path, ...actions.gatewayAccess(), signal })
       )
+      if (!current()) return
       const kind = target?.kind || (target?.path ? (payload.targetKind === 'prefix' ? 'dir' : 'file') : 'dir')
       if (!payload.authentication) {
         throw new Error('response did not include ProofList material')
       }
-      const verification = await actions.verifyContentAndMark(path, payload)
-      proofView.value = {
-        path,
-        kind,
-
-        authentication: payload.authentication,
-        verification
-      }
+      const verification = await actions.verifyContentAndMark(path, payload, snapshot)
+      if (!current()) return
+      proofView.value = { path, kind, authentication: payload.authentication, verification }
       if (target?.path) {
         replaceCachedEntry({
           ...target,
@@ -396,10 +403,12 @@ export function createFiles(state, actions) {
           error: ''
         })
       }
+      // The row's Proof command explicitly requests portable evidence.
+      if (proofOpen.value) void actions.requestGatewayProof()
     } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err)
+      if (current()) proofView.value = { path, readError: err instanceof Error ? err.message : String(err) }
     } finally {
-      busy.value = false
+      if (actions.workspaceSnapshotMatches(snapshot)) busy.value = false
     }
   }
 

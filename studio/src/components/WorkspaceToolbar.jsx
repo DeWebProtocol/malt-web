@@ -131,6 +131,7 @@ export default observer(function WorkspaceToolbar({ model }) {
       {!model.appMode ? (
         <button
           type="button"
+          aria-controls="verification-panel"
           aria-expanded={model.proofOpen}
           title={model.proofVerificationLabel(model.proofView)}
           className={clsx('proof-toggle', {
@@ -144,7 +145,9 @@ export default observer(function WorkspaceToolbar({ model }) {
           <ConsoleIcon name="proof" />
           <span>
             {model.proofView?.verification?.valid
-              ? 'Verified'
+              ? model.proofView.authentication?.source === 'Writer ArcSet'
+                ? 'Writer verified'
+                : 'Proof verified'
               : model.proofView?.verification?.valid === false
                 ? 'Invalid proof'
                 : 'Proof'}

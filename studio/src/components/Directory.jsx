@@ -1,4 +1,5 @@
-import React, { Fragment } from 'react'
+import React from 'react'
+import ProofPanel from './ProofPanel.jsx'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import BucketIcon from './BucketIcon.jsx'
@@ -196,43 +197,7 @@ export default observer(function Directory({ model }) {
           </div>
         ) : null}
       </section>
-      <aside
-        style={model.proofOpen ? undefined : { display: 'none' }}
-        aria-label="Directory ProofList"
-        className="malt-app__proof-sidebar"
-      >
-        <div className="malt-app__proof-head">
-          <h2>ProofList</h2>
-          <span className={clsx({ 'is-valid': model.proofView?.verification?.valid })}>
-            {model.proofVerificationLabel(model.proofView)}
-          </span>
-        </div>
-        {model.proofView ? (
-          <Fragment>
-            <dl>
-              <div>
-                <dt>Path</dt>
-                <dd>{model.proofView.path || '/'}</dd>
-              </div>
-            </dl>
-            <div className="proof-actions">
-              {model.proofView?.authentication ? (
-                <button type="button" disabled={model.interactionBusy} onClick={model.downloadAuthenticationProof}>
-                  Download proof JSON
-                </button>
-              ) : null}
-              {model.docsURL ? (
-                <button type="button" disabled={model.interactionBusy} onClick={model.openVerifierPage}>
-                  Verify page
-                </button>
-              ) : null}
-            </div>
-            {model.proofOpen ? <pre className="malt-app__proof-json">{model.proofText}</pre> : null}
-          </Fragment>
-        ) : (
-          <p className="malt-app__empty">ProofList is not available for this directory.</p>
-        )}
-      </aside>
+      <ProofPanel model={model} />
     </div>
   )
 })
