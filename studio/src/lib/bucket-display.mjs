@@ -1,3 +1,14 @@
+export const planLabels = new Map([
+  ['free_1gb', 'Free · 1 GB'],
+  ['pro_10gb', 'Pro · 10 GB'],
+  ['pro_plus_100gb', 'Pro+ · 100 GB'],
+  ['ultra_1tb', 'Ultra · 1 TB']
+])
+
+export function formatTier(tier) {
+  return planLabels.get(tier) || String(tier || '—')
+}
+
 export function canManageBucket(value) {
   return value?.state === 'active' && (value?.role === 'owner' || value?.role === 'admin')
 }

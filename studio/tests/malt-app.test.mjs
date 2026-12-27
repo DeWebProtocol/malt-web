@@ -439,8 +439,8 @@ function accountUser(overrides = {}) {
     email: 'bernard@example.com',
     display_name: 'Bernard',
     system_role: 'user',
-    tier: 'free_10mb',
-    quota_bytes: 10 * 1024 * 1024,
+    tier: 'free_1gb',
+    quota_bytes: 1024 ** 3,
     used_bytes: 1024,
     created_at: '2026-07-23T00:00:00Z',
     updated_at: '2026-07-23T00:00:00Z',
@@ -675,14 +675,16 @@ function installAccountGateway({
           0
         ),
         by_tier: {
-          free_10mb: adminUsers.filter(({ tier }) => tier === 'free_10mb').length,
-          standard_10gb: adminUsers.filter(({ tier }) => tier === 'standard_10gb').length,
-          pro_1tb: adminUsers.filter(({ tier }) => tier === 'pro_1tb').length
+          free_1gb: adminUsers.filter(({ tier }) => tier === 'free_1gb').length,
+          pro_10gb: adminUsers.filter(({ tier }) => tier === 'pro_10gb').length,
+          pro_plus_100gb: adminUsers.filter(({ tier }) => tier === 'pro_plus_100gb').length,
+          ultra_1tb: adminUsers.filter(({ tier }) => tier === 'ultra_1tb').length
         },
         tiers: [
-          { id: 'free_10mb', quota_bytes: 10 * 1024 ** 2 },
-          { id: 'standard_10gb', quota_bytes: 10 * 1024 ** 3 },
-          { id: 'pro_1tb', quota_bytes: 1024 ** 4 }
+          { id: 'free_1gb', quota_bytes: 1024 ** 3 },
+          { id: 'pro_10gb', quota_bytes: 10 * 1024 ** 3 },
+          { id: 'pro_plus_100gb', quota_bytes: 100 * 1024 ** 3 },
+          { id: 'ultra_1tb', quota_bytes: 1024 ** 4 }
         ]
       })
     }
@@ -697,12 +699,7 @@ function installAccountGateway({
       const selected = adminUsers.find(({ id }) => id === decodeURIComponent(tierMatch[1]))
       Object.assign(selected, {
         tier: body.tier,
-        quota_bytes:
-          body.tier === 'standard_10gb'
-            ? 10 * 1024 ** 3
-            : body.tier === 'pro_1tb'
-              ? 1024 ** 4
-              : 10 * 1024 ** 2
+        quota_bytes: { free_1gb: 1, pro_10gb: 10, pro_plus_100gb: 100, ultra_1tb: 1024 }[body.tier] * 1024 ** 3
       })
       return jsonResponse({ user: selected })
     }
@@ -2552,6 +2549,43 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.text()).not.toContain('Using main revision 4.')
   })
 
+  it('uses sign-in as the guest landing page and restores register history', async () => {
+    window.history.replaceState(null, '', '/')
+    installAccountGateway({})
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(window.location.pathname).toBe('/signin')
+    expect(wrapper.get('.malt-app__login-name').text()).toBe('Studio')
+    await buttonByText(wrapper, 'Register').trigger('click')
+    expect(window.location.pathname).toBe('/register')
+    window.history.replaceState(null, '', '/signin')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await flushPromises()
+    expect(wrapper.model.authView).toBe('login')
+  })
+
+  it('pushes a workspace and never toggles the Buckets page back into the app', async () => {
+    const owned = bucket('nav', 'owner')
+    installAccountGateway({ restored: true, buckets: [owned], heads: { [owned.id]: emptyHead(owned.id) } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    const start = window.history.length
+    await openBucket(wrapper, owned.id)
+    expect(window.history.length).toBe(start + 1)
+    expect(window.location.pathname).toBe('/' + owned.id)
+    await openPicker(wrapper)
+    expect(window.location.pathname).toBe('/buckets')
+    expect(wrapper.find('[title="Return to files"]').exists()).toBe(false)
+    await openPicker(wrapper)
+    expect(wrapper.model.bucketPickerOpen).toBe(true)
+    expect(window.history.length).toBe(start + 2)
+    window.history.replaceState(null, '', '/' + owned.id + '?view=files')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await flushPromises()
+    expect(wrapper.model.bucketPickerOpen).toBe(false)
+    expect(wrapper.model.showFiles).toBe(true)
+  })
+
   it('offers the same password-free Google action on both account views', async () => {
     installAccountGateway({ google: { enabled: true } })
     wrapper = mount(MaltApp, { attachTo: document.body })
@@ -3115,7 +3149,8 @@ describe('managed MALT app Bucket login', () => {
 
     await buttonByText(wrapper, 'Profile').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('10 MiB')
+    expect(window.location.pathname).toBe('/profile')
+    expect(wrapper.text()).toContain('1.0 GiB')
     await wrapper.get('.malt-app__profile-form input[autocomplete="name"]').setValue(
       'Bernard Updated'
     )
@@ -3132,11 +3167,14 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.get('[aria-label="Administrator console"]').text()).toContain(
       'reader@example.com'
     )
-    await wrapper.get('.malt-app__admin-table select').setValue('standard_10gb')
+    expect(window.location.pathname).toBe('/administration')
+    expect(wrapper.get('.malt-app__admin-table select').findAll('option').map(option => option.text()))
+      .toEqual(['Free · 1 GB', 'Pro · 10 GB', 'Pro+ · 100 GB', 'Ultra · 1 TB'])
+    await wrapper.get('.malt-app__admin-table select').setValue('pro_plus_100gb')
     await wrapper.get('.malt-app__admin-table button').trigger('click')
     await flushPromises()
     const tierUpdate = requests.find(({ url }) => url.pathname.endsWith('/user-1/tier'))
-    expect(tierUpdate?.body).toEqual({ tier: 'standard_10gb' })
+    expect(tierUpdate?.body).toEqual({ tier: 'pro_plus_100gb' })
     expect(
       requests.filter(({ url }) => url.pathname === '/api/v1/admin/overview')
     ).toHaveLength(2)
@@ -3157,7 +3195,7 @@ describe('managed MALT app Bucket login', () => {
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     const summary = wrapper.get('[aria-label="Account storage summary"]')
-    expect(summary.text()).toContain('Free · 10 MiB')
+    expect(summary.text()).toContain('Free · 1 GB')
     await buttonByText(summary, 'Change plan').trigger('click')
     await flushPromises()
 
@@ -3165,12 +3203,12 @@ describe('managed MALT app Bucket login', () => {
     expect(ownRow.text()).toContain('bernard@example.com')
     expect(ownRow.text()).toContain('(you)')
     expect(wrapper.text()).toContain('Bucket capacities')
-    await ownRow.get('select').setValue('standard_10gb')
+    await ownRow.get('select').setValue('pro_10gb')
     await buttonByText(ownRow, 'Save plan').trigger('click')
     await flushPromises()
     expect(requests.find(({ url }) => url.pathname.endsWith('/user-1/tier'))?.body)
-      .toEqual({ tier: 'standard_10gb' })
-    expect(wrapper.get('[role="status"]').text()).toContain('Standard · 10 GiB')
+      .toEqual({ tier: 'pro_10gb' })
+    expect(wrapper.get('[role="status"]').text()).toContain('Pro · 10 GB')
     expect(ownRow.text()).toContain('10 GiB')
     expect(buttonByText(ownRow, 'Save plan').attributes('disabled')).toBeDefined()
 
@@ -3186,7 +3224,7 @@ describe('managed MALT app Bucket login', () => {
       .toEqual({ quota_bytes: 10 * 1024 ** 3 })
     await buttonByText(wrapper, 'Refresh list').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Standard · 10 GiB')
+    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Pro · 10 GB')
     expect(wrapper.get('.malt-app__bucket-table').text()).toContain('10 GiB')
 
     await wrapper.get('button[aria-label="Account menu"]').trigger('click')
@@ -3194,7 +3232,7 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     await buttonByText(wrapper.get('[aria-label="Profile"]'), 'Change plan').trigger('click')
     await flushPromises()
-    expect(wrapper.get('.malt-app__admin-table select').element.value).toBe('standard_10gb')
+    expect(wrapper.get('.malt-app__admin-table select').element.value).toBe('pro_10gb')
   })
 
   it.each(['owner', 'admin'])('keeps plan administration hidden for ordinary accounts with Bucket %s access', async (role) => {
@@ -3219,15 +3257,15 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'Change plan').trigger('click')
     await flushPromises()
     const ownRow = wrapper.get('.malt-app__admin-table tbody tr')
-    await ownRow.get('select').setValue('pro_1tb')
+    await ownRow.get('select').setValue('ultra_1tb')
     await buttonByText(ownRow, 'Save plan').trigger('click')
     await flushPromises()
     expect(wrapper.get('.malt-app__error').text()).toContain('Plan change rejected')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(ownRow.findAll('td')[2].text()).toContain('10 MiB')
+    expect(ownRow.findAll('td')[2].text()).toContain('1.0 GiB')
     expect(buttonByText(ownRow, 'Save plan').attributes('disabled')).toBeUndefined()
     await buttonByText(wrapper, 'Close').trigger('click')
-    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Free · 10 MiB')
+    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Free · 1 GB')
   })
 
   it('reports a saved plan for another user even if refreshing statistics fails', async () => {
@@ -3244,16 +3282,16 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'Change plan').trigger('click')
     await flushPromises()
     const row = wrapper.findAll('.malt-app__admin-table tbody tr')[1]
-    await row.get('select').setValue('pro_1tb')
+    await row.get('select').setValue('ultra_1tb')
     await buttonByText(row, 'Save plan').trigger('click')
     await flushPromises()
-    expect(requests.find(({ url }) => url.pathname.endsWith('/user-2/tier'))?.body).toEqual({ tier: 'pro_1tb' })
-    expect(wrapper.get('[role="status"]').text()).toContain('Plan updated for Reader: Pro · 1 TiB')
+    expect(requests.find(({ url }) => url.pathname.endsWith('/user-2/tier'))?.body).toEqual({ tier: 'ultra_1tb' })
+    expect(wrapper.get('[role="status"]').text()).toContain('Plan updated for Reader: Ultra · 1 TB')
     expect(wrapper.get('.malt-app__error').text()).toContain('The plan was saved, but storage statistics could not be refreshed')
     expect(row.findAll('td')[2].text()).toContain('1.0 TiB')
     expect(buttonByText(row, 'Save plan').attributes('disabled')).toBeDefined()
     await buttonByText(wrapper, 'Close').trigger('click')
-    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Free · 10 MiB')
+    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('Free · 1 GB')
   })
 
   it('reads public immutable payload blocks without sending account credentials', async () => {
@@ -4214,7 +4252,7 @@ describe('managed MALT app Bucket login', () => {
     expect(requests.filter(({ url }) => url.pathname.endsWith('/quota')).map(({ body }) => body))
       .toEqual([{ quota_bytes: limit }, { quota_bytes: 0 }])
     expect(wrapper.get('.malt-app__status-line').text()).toContain('without a separate limit')
-    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('10 MiB')
+    expect(wrapper.get('[aria-label="Account storage summary"]').text()).toContain('1.0 GiB')
   })
 
   it('switches an unused My Bucket in place and can save its limit in the same request', async () => {
@@ -4253,7 +4291,7 @@ describe('managed MALT app Bucket login', () => {
     }
     const requests = installAccountGateway({
       restored: true,
-      user: accountUser({ tier: 'standard_10gb', quota_bytes: 10 * 1024 ** 3 }),
+      user: accountUser({ tier: 'pro_10gb', quota_bytes: 10 * 1024 ** 3 }),
       buckets: [owned],
       heads: { [owned.id]: populatedHead(owned.id) }
     })
@@ -4631,6 +4669,25 @@ describe('managed MALT app Bucket login', () => {
       expect(gatewayState.uploadCalls[0].files.map(f => f.path)).toEqual(['data/count.json', 'app/revision.json'])
       await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
     }
+  })
+
+  it('distinguishes app files from the running app and routes Buckets as a page', async () => {
+    await installedApp('reader')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    const appPath = window.location.pathname
+    await buttonByText(wrapper, 'Files').trigger('click')
+    await flushPromises()
+    expect(window.location.search).toBe('?view=files')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
+    expect(window.location.pathname).toBe(appPath)
+    expect(window.location.search).toBe('')
+    await openPicker(wrapper)
+    expect(window.location.pathname).toBe('/buckets')
+    expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
+    expect(wrapper.find('[title="Return to files"]').exists()).toBe(false)
   })
 
   it('does not open an app if the package cannot be verified', async () => {

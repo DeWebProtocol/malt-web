@@ -61,18 +61,6 @@ export default observer(function Buckets({ model }) {
               <ConsoleIcon name="plus" />
               {'Create Bucket '}
             </button>
-            {model.selectedBucket ? (
-              <button
-                type="button"
-                title="Return to files"
-                disabled={model.interactionBusy}
-                onClick={model.closeBucketPicker}
-                className="icon-tool"
-              >
-                <ConsoleIcon name="close" />
-                <span className="malt-app__sr-only">Close</span>
-              </button>
-            ) : null}
           </div>
         </div>
         <div aria-label="Account storage summary" className="storage-band">
@@ -316,7 +304,7 @@ export default observer(function Buckets({ model }) {
                   <div className="malt-app__folder-create-head">
                     <div className="malt-app__folder-create-title">
                       <strong id="malt-delete-bucket-title">Delete Bucket?</strong>
-                      <span>This cannot be restored through the Console.</span>
+                      <span>This cannot be restored in Studio.</span>
                     </div>
                     <button
                       type="button"

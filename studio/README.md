@@ -8,8 +8,11 @@ The Console supports:
 - email/username registration and password sessions;
 - discoverable Passkey sign-in and Passkey management;
 - automatic Bucket discovery with explicit Bucket selection and current-root loading;
-- stable product routes: `/buckets` for Bucket management and
-  `/{bucketId}/{path...}` for the selected workspace;
+- signed-out entry at `/signin`, registration at `/register`, and signed-in
+  pages at `/buckets`, `/profile` and `/administration`;
+- workspace navigation at `/{bucketId}/{path...}`. Use `?view=files` to
+  browse an app's files. Apps navigate their own frame using fragments.
+  Browser Back traverses those entries before returning to the Bucket list;
 - third-party application installation, per-Bucket launch and package updates;
 - file uploads, empty-folder creation and recursive deletion through the
   same signed Bucket push workflow.

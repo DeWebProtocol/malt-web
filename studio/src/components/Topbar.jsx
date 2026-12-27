@@ -15,7 +15,7 @@ export default observer(function Topbar({ model }) {
           type="button"
           disabled={model.navigationBusy}
           aria-current={model.bucketPickerOpen && !model.accountPanel ? 'page' : undefined}
-          onClick={model.toggleBucketPicker}
+          onClick={model.goToBuckets}
           className="home-link"
         >
           {' Buckets '}

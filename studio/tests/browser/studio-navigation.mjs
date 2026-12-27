@@ -92,6 +92,26 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     })
   }
 
+  await t.test('Back visits nested app pages before leaving the workspace', async t => {
+    const { page, frame, checkDraft } = await launch(t, 'native')
+    await page.evaluate(() => {
+      history.replaceState({}, '', '/buckets')
+      history.pushState({}, '', '/bkt_example')
+    })
+    await frame.evaluate(() => {
+      history.pushState({}, '', '#/list')
+      history.pushState({}, '', '#/task/1')
+    })
+    for (const hash of ['#/list', '']) {
+      await page.evaluate(() => history.back())
+      await frame.waitForFunction(expected => location.hash === expected, hash)
+      assert.equal(page.url(), origin + '/bkt_example')
+      await checkDraft()
+    }
+    await page.evaluate(() => history.back())
+    await page.waitForURL(origin + '/buckets')
+  })
+
   await t.test('native fragments and the first history entry keep the same draft', async t => {
     const { ui, page, frame, checkDraft } = await launch(t, 'native')
     await ui.getByText('Details').click()

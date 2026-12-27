@@ -94,9 +94,7 @@ export default observer(function WorkspaceToolbar({ model }) {
               <button
                 type="button"
                 disabled={model.appBusy || model.appEditing}
-                onClick={(event) => {
-                  model.showFiles = true
-                }}
+                onClick={() => model.switchWorkspaceView(true)}
               >
                 Files
               </button>
@@ -107,9 +105,7 @@ export default observer(function WorkspaceToolbar({ model }) {
         <button
           type="button"
           disabled={model.appLocked}
-          onClick={(event) => {
-            model.showFiles = false
-          }}
+          onClick={() => model.switchWorkspaceView(false)}
         >
           Open app
         </button>

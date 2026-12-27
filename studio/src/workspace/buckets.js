@@ -163,7 +163,7 @@ export function createBuckets(state, actions, lifetime) {
       bucketStatus.value = `Created ${created.name}.`
       closeBucketEditor()
       if (release) {
-        await openBucketWorkspace(created)
+        await openBucketWorkspace(created, '', { history: 'push' })
         if (bucketID.value === created.id) {
           busy.value = false
           if (release.source === 'local') actions.startPreview(release)
@@ -275,24 +275,21 @@ export function createBuckets(state, actions, lifetime) {
     )
   }
 
-  function toggleBucketPicker() {
+  function goToBuckets(mode = 'push') {
+    if (bucketPickerOpen.value && !accountPanel.value) return
     if (!actions.canLeaveApp()) return
-    if (bucketPickerOpen.value && !selectedBucket.value && !accountPanel.value) return
     accountMenuOpen.value = false
+    accountPanel.value = ''
     actions.closeFolderCreate()
     actions.closeEntryDelete()
-    accountPanel.value = ''
-    bucketPickerOpen.value = !bucketPickerOpen.value
-    actions.syncBrowserLocation('push')
-  }
-
-  function closeBucketPicker() {
-    bucketPickerOpen.value = false
-    actions.syncBrowserLocation('push')
+    closeBucketEditor()
+    bucketPickerOpen.value = true
+    actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
   }
 
   async function openBucketWorkspace(selected, nextPath = '', options = {}) {
     actions.resetBucketWorkspace()
+    state.showFiles.value = Boolean(options.files)
     if (!bucketCanOpen(selected) || selected.encryption)
       throw new Error('Open encrypted Buckets in MALT Extension.')
     await actions.signingClient().ensure(selected.id)
@@ -333,7 +330,7 @@ export function createBuckets(state, actions, lifetime) {
     error.value = ''
     busy.value = true
     try {
-      await openBucketWorkspace(selected)
+      await openBucketWorkspace(selected, '', { history: 'push' })
     } catch (err) {
       if (actions.bucketSelectionIsCurrent(selectionGeneration)) {
         error.value = err instanceof Error ? err.message : String(err)
@@ -357,8 +354,7 @@ export function createBuckets(state, actions, lifetime) {
     cancelBucketDelete,
     submitBucketDelete,
     bucketCapacityChoices,
-    toggleBucketPicker,
-    closeBucketPicker,
+    goToBuckets,
     openBucketWorkspace,
     selectBucket
   }

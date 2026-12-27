@@ -404,15 +404,6 @@ export function createPreview(state, actions) {
     return `${(size / 1024 / 1024).toFixed(1)} MB`
   }
 
-  function formatTier(tier) {
-    return (
-      {
-        free_10mb: 'Free · 10 MiB',
-        standard_10gb: 'Standard · 10 GiB',
-        pro_1tb: 'Pro · 1 TiB'
-      }[String(tier || '')] || String(tier || '—')
-    )
-  }
   return {
     copyPreviewContent,
     resetCopyFeedback,
@@ -429,7 +420,6 @@ export function createPreview(state, actions) {
     isPDFPreview,
     kindLabel,
     compareEntries,
-    formatSize,
-    formatTier
+    formatSize
   }
 }

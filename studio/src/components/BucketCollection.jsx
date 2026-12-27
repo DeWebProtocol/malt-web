@@ -95,7 +95,7 @@ export default observer(function BucketCollection(props) {
               >
                 {props.appBuckets?.has(bucket.id) ? (
                   <span data-bucketcollection="" className="app-badge">
-                    <ConsoleIcon name="grid" size={20} />
+                    <ConsoleIcon name="grid" size={16} />
                     <span data-bucketcollection="">{props.appBuckets.get(bucket.id)}</span>
                   </span>
                 ) : (

@@ -17,6 +17,7 @@ import {
   deletePasskey
 } from '../lib/malt-client.mjs'
 import { createPasskey, loginWithPasskey } from '../lib/webauthn.mjs'
+import { formatTier } from '../lib/bucket-display.mjs'
 import { runInAction } from 'mobx'
 
 const googleMessages = new Map([
@@ -62,7 +63,7 @@ export function createAccount(state, actions, lifetime) {
     bucketPickerOpen,
     daemonRequestTimeoutMs,
     authProbeTimeoutMs,
-    selectedBucket,
+    authView,
     isAdmin,
     SessionIntegrityError
   } = state
@@ -70,6 +71,7 @@ export function createAccount(state, actions, lifetime) {
   async function restoreInitialSession() {
     const generation = ++lifetime.accountAccessGeneration
     const url = new URL(window.location.href)
+    authView.value = url.pathname === actions.withBase('/register') ? 'register' : 'login'
     const result = url.searchParams.get('google')
     if (result === 'linked' || googleMessages.has(result)) {
       url.searchParams.delete('google')
@@ -78,7 +80,7 @@ export function createAccount(state, actions, lifetime) {
     await restoreCookieSession(authProbeTimeoutMs, generation)
     if (result !== 'linked' && !googleMessages.has(result)) return
     if (!actions.accountAccessIsCurrent(generation) || error.value) return
-    if (sessionAuthenticated.value) await openProfile()
+    if (sessionAuthenticated.value) await openProfile('replace')
     if (!actions.accountAccessIsCurrent(generation)) return
     if (googleMessages.has(result)) error.value = googleMessages.get(result)
   }
@@ -110,6 +112,7 @@ export function createAccount(state, actions, lifetime) {
       clearAuthentication({ preserveAuthDrafts: true })
       actions.resetBucketWorkspace()
       bucketPickerOpen.value = false
+      actions.syncBrowserLocation('replace')
       if (accountConfirmed) {
         error.value = err instanceof Error ? err.message : String(err)
       }
@@ -278,12 +281,14 @@ export function createAccount(state, actions, lifetime) {
     activeProfile.value = `${nextIdentity.tenant_id}/${nextIdentity.principal_id}`
     buckets.value = nextBuckets
     providerChoice.value = actions.storedChoice()
+    if (requestedRoute.page === 'profile') return openProfile('replace')
+    if (requestedRoute.page === 'administration' && isAdmin.value) return openConsole('replace')
     const requestedBucket = nextBuckets.find(
       (bucket) => bucket.id === requestedRoute?.bucketID && bucketCanOpen(bucket)
     )
     if (requestedBucket) {
       try {
-        await actions.openBucketWorkspace(requestedBucket, requestedRoute.path, { syncURL: false })
+        await actions.openBucketWorkspace(requestedBucket, requestedRoute.path, { syncURL: false, files: requestedRoute.files })
       } catch (err) {
         if (!isCurrent()) return
         if (accountSessionMustFailClosed(err)) throw err
@@ -339,9 +344,10 @@ export function createAccount(state, actions, lifetime) {
       window.localStorage.removeItem(profileStorageKey(activeProfile.value))
     }
     clearAuthentication()
+    authView.value = 'login'
     actions.resetBucketWorkspace()
     bucketPickerOpen.value = false
-    actions.syncBrowserLocation('replace')
+    actions.syncBrowserLocation('signout')
     if (!closeServerSession) {
       if (actions.accountAccessIsCurrent(generation)) {
         logoutPending.value = false
@@ -388,12 +394,13 @@ export function createAccount(state, actions, lifetime) {
     apiKey.value = ''
   }
 
-  async function openProfile() {
-    if (!actions.canLeaveApp()) return
+  async function openProfile(mode) {
+    if (mode !== 'replace' && !actions.canLeaveApp()) return
     actions.closeFolderCreate()
     accountMenuOpen.value = false
     accountPanel.value = 'profile'
     bucketPickerOpen.value = false
+    actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
     if (!sessionAuthenticated.value) return
     error.value = ''
     busy.value = true
@@ -478,12 +485,13 @@ export function createAccount(state, actions, lifetime) {
     }
   }
 
-  async function openConsole() {
-    if (!isAdmin.value || !sessionAuthenticated.value || !actions.canLeaveApp()) return
+  async function openConsole(mode) {
+    if (!isAdmin.value || !sessionAuthenticated.value || (mode !== 'replace' && !actions.canLeaveApp())) return
     actions.closeFolderCreate()
     accountMenuOpen.value = false
     accountPanel.value = 'console'
     bucketPickerOpen.value = false
+    actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
     error.value = ''
     adminStatus.value = ''
     busy.value = true
@@ -523,7 +531,7 @@ export function createAccount(state, actions, lifetime) {
       adminUsers.value = adminUsers.value.map((candidate) => (candidate.id === updated.id ? updated : candidate))
       tierDrafts.value[updated.id] = updated.tier
       if (account.value?.id === updated.id) account.value = updated
-      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${actions.formatTier(updated.tier)}.`
+      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${formatTier(updated.tier)}.`
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )
@@ -538,8 +546,7 @@ export function createAccount(state, actions, lifetime) {
   }
 
   function closeAccountPanel() {
-    accountPanel.value = ''
-    bucketPickerOpen.value = !selectedBucket.value
+    actions.goToBuckets('replace')
   }
   return {
     restoreInitialSession,

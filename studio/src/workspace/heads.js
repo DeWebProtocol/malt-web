@@ -358,7 +358,7 @@ export function createHeads(state, actions, lifetime, effects) {
         syncURL: options.syncURL
       })
     } else if (options.syncURL !== false) {
-      actions.syncBrowserLocation('replace')
+      actions.syncBrowserLocation(options.history || 'replace')
     }
     if (!observedRoot) actions.scheduleSelectedWriterSessionWarmup()
   }

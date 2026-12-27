@@ -13,7 +13,7 @@ export default observer(function Login({ model }) {
             width="98"
             height="24"
           />
-          <span>Console</span>
+          <span>Studio</span>
         </div>
         <svg viewBox="0 0 480 450" aria-hidden="true" className="malt-app__login-art">
           <g stroke="#111215" strokeLinejoin="round" strokeWidth="2">
@@ -45,10 +45,7 @@ export default observer(function Login({ model }) {
           <button
             type="button"
             disabled={model.interactionBusy}
-            onClick={(event) => {
-              model.authView = model.authView === 'login' ? 'register' : 'login'
-              model.error = ''
-            }}
+            onClick={model.switchAuthView}
           >
             {model.authView === 'login' ? 'Register' : 'Sign in'}
           </button>

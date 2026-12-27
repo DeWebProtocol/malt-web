@@ -1,4 +1,7 @@
 .bucket-icon[data-bucketicon] {
+  width: 48px;
+  height: auto;
+  flex: none;
   --folder-lit: #dcff88;
   --folder-edge: #b5ea48;
   --folder-back: #709b24;

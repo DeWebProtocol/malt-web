@@ -1,16 +1,15 @@
 import {
   appFallbackStorageKey,
-  buildAppStatePath,
   bucketCanOpen,
   joinMaltPath,
   pathBasename,
   pathParent,
   parseAppFallbackRoute,
-  parseAppStatePath,
   readContentBlob,
   readDirectory,
   resolveUnixFSPathType
 } from '../lib/malt-client.mjs'
+import { readStudioRoute, signInTarget, studioPath } from '../lib/studio-routes.mjs'
 import { afterRender } from '../state/store.js'
 
 export function createNavigation(state, actions, lifetime) {
@@ -43,7 +42,12 @@ export function createNavigation(state, actions, lifetime) {
     signedIn,
     navigationBusy,
     selectedBucket,
-    displayPath
+    displayPath,
+    accountMenuOpen,
+    accountPanel,
+    isAdmin,
+    authView,
+    showFiles
   } = state
 
   async function loadRoot(nextPath = '', options = {}) {
@@ -334,6 +338,7 @@ export function createNavigation(state, actions, lifetime) {
     if (routeBucket.id !== bucketID.value) {
       await actions.openBucketWorkspace(routeBucket, routePath, {
         root: options.root,
+        files: routeState.files,
         syncURL: false
       })
       if (options.syncURL !== false) {
@@ -601,86 +606,101 @@ export function createNavigation(state, actions, lifetime) {
   }
 
   function currentAppRouteState() {
-    if (typeof window === 'undefined') {
-      return null
+    const base = actions.withBase('/')
+    const route = readStudioRoute(base, window.location)
+    if (['signin', 'register'].includes(route.page)) {
+      return signInTarget(base, window.history.state) || route
     }
-    const appBasePath = actions.withBase('/')
-    const routeState = parseAppStatePath(appBasePath, window.location.pathname)
-    if (routeState && !routeState.bucketID) {
-      const fallbackRoute = consumeAppFallbackRoute(appBasePath)
-      if (fallbackRoute?.bucketID) {
-        return fallbackRoute
-      }
+    if (route.page === 'buckets') {
+      const fallback = consumeAppFallbackRoute(base)
+      if (fallback?.bucketID) return fallback
     }
-    return routeState
+    return route
   }
 
-  function consumeAppFallbackRoute(appBasePath) {
+  function consumeAppFallbackRoute(base) {
     try {
       const raw = window.sessionStorage.getItem(appFallbackStorageKey)
-      if (!raw) {
-        return null
-      }
-      const routeState = parseAppFallbackRoute(appBasePath, raw)
+      if (!raw) return null
       window.sessionStorage.removeItem(appFallbackStorageKey)
-      return routeState
+      return parseAppFallbackRoute(base, raw)
     } catch {
       return null
     }
   }
 
-  function syncBrowserLocation(mode = 'push', pathOverride = currentPath.value) {
-    if (!lifetime.componentActive || typeof window === 'undefined') {
-      return
-    }
-    const workspaceVisible = Boolean(selectedBucket.value) && !bucketPickerOpen.value
-    const state = workspaceVisible
-      ? {
-          bucketID: bucketID.value.trim(),
-          root: root.value.trim(),
-          path: actions.normalizeOptionalPath(pathOverride)
-        }
-      : { bucketID: '', root: '', path: '' }
-    const url = new URL(window.location.href)
-    url.pathname = buildAppStatePath(actions.withBase('/'), state.bucketID, state.path)
-    url.search = ''
-    url.hash = ''
-    if (
-      mode !== 'replace' &&
-      url.pathname === window.location.pathname &&
-      !window.location.search &&
-      !window.location.hash
-    ) {
-      return
-    }
-    if (mode === 'replace') {
-      window.history.replaceState(state, '', url)
-      return
-    }
-    window.history.pushState(state, '', url)
+  function switchAuthView() {
+    authView.value = authView.value === 'login' ? 'register' : 'login'
+    error.value = ''
+    syncBrowserLocation()
   }
 
-  async function handleAppPopState(event) {
+  function switchWorkspaceView(files) {
+    if (navigationBusy.value || !actions.canLeaveApp()) return
+    showFiles.value = files
+    syncBrowserLocation()
+  }
+
+  function syncBrowserLocation(mode = 'push', pathOverride = displayPath.value) {
+    if (!lifetime.componentActive || typeof window === 'undefined') return
+    const base = actions.withBase('/')
+    const workspace = signedIn.value && selectedBucket.value && !bucketPickerOpen.value && !accountPanel.value
+    const entry = workspace
+      ? { bucketID: bucketID.value.trim(), root: root.value.trim(), path: actions.normalizeOptionalPath(pathOverride) }
+      : { bucketID: '', root: '', path: '' }
+    let page = 'buckets'
     if (!signedIn.value) {
+      page = authView.value === 'register' ? 'register' : 'signin'
+      const requested = mode === 'signout' ? {} : currentAppRouteState()
+      if (requested.bucketID || ['profile', 'administration'].includes(requested.page)) {
+        entry.destination = studioPath(base, requested)
+      }
+    } else if (accountPanel.value) {
+      page = accountPanel.value === 'profile' ? 'profile' : 'administration'
+    }
+    const path = studioPath(base, { ...entry, page, files: showFiles.value })
+    const here = window.location.pathname + window.location.search + window.location.hash
+    if (mode !== 'push' || here === path) window.history.replaceState(entry, '', path)
+    else window.history.pushState(entry, '', path)
+  }
+
+  // The sandbox owns its fragment history. Only Studio document entries
+  // reach this handler. Never mirror an app's Back action in the parent.
+  async function handleAppPopState(event) {
+    const route = readStudioRoute(actions.withBase('/'), window.location)
+    if (!signedIn.value) {
+      authView.value = route.page === 'register' ? 'register' : 'login'
+      error.value = ''
+      syncBrowserLocation('replace')
       return
     }
-    const routeState = currentAppRouteState()
-    if (!routeState) {
-      return
-    }
-    const historyState = event?.state
-    const restoredRoot =
-      historyState?.bucketID === routeState.bucketID &&
-      actions.normalizeOptionalPath(historyState?.path) === actions.normalizeOptionalPath(routeState.path)
-        ? String(historyState.root || '').trim()
-        : ''
     if (navigationBusy.value || !actions.canLeaveApp()) {
       syncBrowserLocation('replace')
       return
     }
     routeNavigationActive.value = true
+    accountMenuOpen.value = false
+    accountPanel.value = ''
+    actions.closeBucketEditor()
+    actions.closeFolderCreate()
+    actions.closeEntryDelete()
     try {
-      await openAppRouteState(routeState, { syncURL: false, root: restoredRoot })
+      if (route.page === 'profile') return await actions.openProfile('replace')
+      if (route.page === 'administration' && isAdmin.value) return await actions.openConsole('replace')
+      if (!route.bucketID) {
+        bucketPickerOpen.value = true
+        syncBrowserLocation('replace')
+        return
+      }
+      const prior = event?.state
+      const restoredRoot = prior?.bucketID === route.bucketID && prior.path === route.path
+        ? String(prior.root || '').trim() : ''
+      if (route.bucketID === bucketID.value) showFiles.value = route.files
+      await openAppRouteState(route, { syncURL: false, root: restoredRoot })
+    } catch (err) {
+      bucketPickerOpen.value = true
+      error.value = err instanceof Error ? err.message : String(err)
+      syncBrowserLocation('replace')
     } finally {
       routeNavigationActive.value = false
     }
@@ -695,6 +715,8 @@ export function createNavigation(state, actions, lifetime) {
     openParentDirectory,
     openBreadcrumbPath,
     currentAppRouteState,
+    switchWorkspaceView,
+    switchAuthView,
     syncBrowserLocation,
     handleAppPopState
   }

@@ -1,6 +1,6 @@
 import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
-import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage } from '../lib/bucket-display.mjs'
+import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier, planLabels } from '../lib/bucket-display.mjs'
 import { createConsoleKMS, launchEncrypted, providerKey } from '../lib/key-provider.mjs'
 import { kms as signing } from '@dewebprotocol/malt/kms'
 import { browserDeviceName } from '../lib/commit-signing.mjs'
@@ -618,7 +618,7 @@ export function createMaltAppModel(props, effects) {
         .filter(Boolean)
       if (values.length) return values
     }
-    return ['free_10mb', 'standard_10gb', 'pro_1tb']
+    return [...planLabels.keys()]
   })
   const currentLabel = derived(() => (currentPath.value ? `/${currentPath.value}` : '/'))
   const proofText = derived(() => portableProofText(proofView.value))
@@ -684,7 +684,7 @@ export function createMaltAppModel(props, effects) {
   effects.start(() => {
     lifetime.componentActive = true
     document.body.classList.add('malt-app-page')
-    document.title = 'MALT Console'
+    document.title = 'MALT Studio'
     baseURL.value = browserGatewayBaseURL()
     window.addEventListener('dragenter', beginPageDrag)
     window.addEventListener('dragover', handlePageDragOver)
@@ -979,6 +979,7 @@ export function createMaltAppModel(props, effects) {
     verifiedContentCache,
     baseURL,
     apiKey,
+    authView,
     loginInput,
     passwordInput,
     registrationEmail,
@@ -1217,8 +1218,9 @@ export function createMaltAppModel(props, effects) {
     cancelBucketDelete,
     submitBucketDelete,
     bucketCapacityChoices,
-    toggleBucketPicker,
-    closeBucketPicker,
+    goToBuckets,
+    switchAuthView,
+    switchWorkspaceView,
     selectBucket,
     syncBucketRefs,
     loadBranches,
@@ -1274,8 +1276,7 @@ export function createMaltAppModel(props, effects) {
     resetCopyFeedback,
     plainCodeLineMarkup,
     kindLabel,
-    formatSize,
-    formatTier
+    formatSize
   } = actions
   return bindings(
     {
@@ -1447,8 +1448,9 @@ export function createMaltAppModel(props, effects) {
       cancelBucketDelete,
       submitBucketDelete,
       bucketCapacityChoices,
-      toggleBucketPicker,
-      closeBucketPicker,
+      goToBuckets,
+      switchAuthView,
+      switchWorkspaceView,
       selectBucket,
       loadBranches,
       refreshBucketHead,
