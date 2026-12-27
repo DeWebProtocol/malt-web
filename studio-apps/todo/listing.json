@@ -3,5 +3,5 @@
     "productivity",
     "planning"
   ],
-  "releaseNotes": "独立发布的 Todo。支持多级任务、优先级和截止日期。"
+  "releaseNotes": "点击任务打开独立的 Markdown 页面，支持预览、父子任务导航、拖动整棵子树和撤销。"
 }

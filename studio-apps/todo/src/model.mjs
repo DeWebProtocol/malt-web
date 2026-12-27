@@ -120,6 +120,26 @@ export function editTask(state, id, patch) {
   return { ...state, tasks: state.tasks.map(t => t.id === id ? { ...t, ...patch } : t) }
 }
 
+export function moveTask(state, id, parentId) {
+  const tree = buildTree(state.tasks)
+  const task = tree.nodes.get(id)
+  const parent = tree.nodes.get(parentId)
+  if (!task) throw new Error('找不到要移动的任务。')
+  if (parentId === task.parentId) return state
+  if (parentId !== null && !parent) throw new Error('找不到目标任务。')
+  if (parent && (parent.id === id || parent.path.includes(id))) throw new Error('不能移到自己或自己的子任务下。')
+  if (parent && parent.path.length + 1 + task.height > maxDepth) throw new Error('任务最多支持五层。')
+  const listId = parent?.listId ?? task.listId
+  const order = Math.max(0, ...state.tasks.map(node => node.order)) + 1
+  return validateTodo({ ...state, tasks: state.tasks.map(node => {
+    if (node.id === id) {
+      const priority = !parent && node.priority === 'inherit' ? task.effective : node.priority
+      return { ...node, parentId, listId, priority, order }
+    }
+    return listId !== task.listId && tree.nodes.get(node.id).path.includes(id) ? { ...node, listId } : node
+  }) })
+}
+
 export function removeSubtree(state, id) {
   const { nodes } = buildTree(state.tasks)
   return { ...state, tasks: state.tasks.filter(t => t.id !== id && !nodes.get(t.id).path.includes(id)) }

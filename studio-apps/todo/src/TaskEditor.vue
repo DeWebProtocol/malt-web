@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { renderNote } from './markdown.mjs'
 import { addTasks, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
 
 const props = defineProps({ editor: Object, state: Object, tree: Object })
@@ -12,6 +13,7 @@ const listId = ref(target?.listId ?? props.editor.listId)
 const parentId = ref(editing ? target.parentId : target?.id ?? null)
 const priority = ref(editing ? target.priority : parentId.value ? 'inherit' : 0)
 const due = ref(editing ? target.dueDate ?? '' : '')
+const preview = ref(false)
 const removing = ref(false)
 const error = ref('')
 const field = ref()
@@ -28,7 +30,7 @@ function save() {
     if (!name.value.trim()) throw new Error('请填写任务名称。')
     const fields = { title: name.value.trim(), priority: priority.value, dueDate: due.value || null, parentId: parentId.value }
     const state = editing
-      ? editTask(props.state, target.id, { ...fields, description: description.value.trim() })
+      ? editTask(props.state, target.id, { ...fields, description: description.value })
       : addTasks(props.state, { ...fields, listId: listId.value })
     emit('save', state, editing ? target.id : state.tasks[props.state.tasks.length].id)
   } catch (err) {
@@ -52,7 +54,16 @@ function save() {
         @keydown.enter.prevent="!$event.isComposing && save()" />
       <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" aria-label="每行一个任务"
         placeholder="每行一项，可粘贴多行。例如「检查手机登录 p1」" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
-      <textarea v-if="editing" v-model="description" rows="2" aria-label="备注" placeholder="补充备注…" maxlength="2000"></textarea>
+      <template v-if="editing">
+        <div class="note-tools">
+          <strong>Markdown 正文</strong>
+          <small>{{ description.length }} / 2000</small>
+          <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</button>
+        </div>
+        <div v-if="preview" class="markdown" v-html="renderNote(description)"></div>
+        <textarea v-else v-model="description" rows="10" aria-label="Markdown 正文" maxlength="2000"
+          placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
+      </template>
       <div class="fields">
         <label v-if="editing">上级任务
           <select v-model="parentId">
