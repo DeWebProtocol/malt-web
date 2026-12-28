@@ -3,5 +3,5 @@
     "productivity",
     "planning"
   ],
-  "releaseNotes": "点击任务打开独立的 Markdown 页面，支持预览、父子任务导航、拖动整棵子树和撤销。"
+  "releaseNotes": "优先级、勾选和拆分立即显示，保存期间可继续操作。连续修改会合并提交，保存失败时可重试。"
 }

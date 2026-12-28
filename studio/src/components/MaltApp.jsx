@@ -415,7 +415,7 @@ export default observer(function MaltApp(props) {
                       )}
                     </Fragment>
                   )}
-                  {model.uploadResult && !model.uploadResult.selected ? <UploadResult model={model} /> : null}
+                  {model.uploadResult && !model.uploadResult.selected && !model.writeActivityPending ? <UploadResult model={model} /> : null}
                 </section>
               </main>
             ) : null}

@@ -47,10 +47,14 @@ if (preview) {
 } else {
   studio.subscribe(async snapshot => {
     name.value = snapshot.name
-    busy.value = snapshot.busy
     writable.value = snapshot.writable
     status.value = snapshot.status
-    if (snapshot.root === loadedRoot) return
+    if (snapshot.root === loadedRoot) {
+      busy.value = snapshot.busy
+      return
+    }
+    // Never flush a queued edit against the old records at a new SDK root.
+    busy.value = true
     loadedRoot = snapshot.root
     try {
       const { items } = await studio.data.list('', { limit: 512 })
@@ -62,6 +66,8 @@ if (preview) {
       state.value = null
       error.value = '无法打开任务。' + err.message
       studio.setEditing(false)
+    } finally {
+      if (loadedRoot === snapshot.root) busy.value = snapshot.busy
     }
   })
 }

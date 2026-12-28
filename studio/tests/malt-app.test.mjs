@@ -4643,6 +4643,24 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
   })
 
+  it('keeps a provisional app root out of the UI until publication reports a conflict', async () => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    const push = deferred()
+    gatewayState.pushResult = () => push.promise
+    await app.commitApp({ type: 'commit', id: '1', root: rootCID,
+      changes: [{ path: 'count.json', value: 8 }] }, app.appSession)
+    await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+    expect(app.uploadResult.candidateRoot).toBeTruthy()
+    expect(wrapper.find('.malt-app__result').exists()).toBe(false)
+    push.resolve({
+      status: 'branched', head: populatedHead('app-tree'),
+      branch: { name: 'conflicts/bernard/web-test' }
+    })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Open conflict candidate'))
+  })
+
   it('cancels a failed app transaction as one change, including its revision marker', async () => {
     const app = await installedApp()
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
