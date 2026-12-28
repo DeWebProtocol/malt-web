@@ -70,7 +70,7 @@ export function createProofs(state, actions, lifetime) {
     try {
       return await withDaemonTimeout('verify proof and payload locally', async (signal) => {
         actions.markVerificationTiming(timing, 'localVerificationStartedAt')
-        if (local) {
+        if (local?.payloadKind === 'raw') {
           return verifyAuthenticatedContent({
             payload,
             expectedRoot: verificationRoot,
@@ -84,6 +84,7 @@ export function createProofs(state, actions, lifetime) {
           actions.markVerificationTiming(timing, 'verifierStartedAt')
           return verifyAuthenticatedContent({
             payload,
+            local,
             expectedRoot: verificationRoot,
             expectedPath: path,
             layout: snapshot?.layout || selectedBucket.value?.layout,
@@ -225,7 +226,8 @@ export function createProofs(state, actions, lifetime) {
       ) {
         throw new Error('The path proof does not match the verified Writer binding.')
       }
-      proofView.value = { ...selected, gatewayProof: stat.authentication, proofError: '' }
+      const { metadata, range } = binding
+      proofView.value = { ...selected, gatewayProof: { ...stat.authentication, metadata, range }, proofError: '' }
     } catch (err) {
       if (current()) proofView.value = { ...selected, proofError: err instanceof Error ? err.message : String(err) }
     } finally {

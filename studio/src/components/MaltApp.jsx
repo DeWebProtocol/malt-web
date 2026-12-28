@@ -200,6 +200,9 @@ export default observer(function MaltApp(props) {
                     </p>
                   ) : null}
                   <WorkspaceToolbar model={model} />
+                  {model.readStatus && (model.entries.length || model.previewView) ? (
+                    <p role="status" className="malt-app__status-line">{model.readStatus}</p>
+                  ) : null}
                   {model.appInstaller ? <InstallDialog model={model} /> : null}
                   {model.appSession?.approved ? (
                     <AppHost

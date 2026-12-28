@@ -114,8 +114,8 @@ function countCandidate(candidate, totals) {
   if (totals.bytes > maxBytes || totals.entries > maxEntries) throw new Error('directory candidate state exceeds limit')
 }
 
-// Only called for a child CID already bound by the loaded parent and selected
-// by its verified manifest. Keep the previously verified state on any failure.
+// Only called for a child CID already bound by the loaded parent.
+// Keep the previously verified state on any failure.
 export async function loadUnixFSWriterDirectory({ writer, writerSession: session, root, child, fetchCandidate, signal }) {
   if (session.busy) throw new Error('writer transaction is active')
   if (!session.lazy || !sameCID(root, session.root)) throw new Error('writer session changed during directory traversal')

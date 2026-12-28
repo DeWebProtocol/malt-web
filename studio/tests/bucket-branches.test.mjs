@@ -5,6 +5,7 @@ import { createBucketBranch, fetchBranchCommit } from '../src/lib/malt-client.mj
 import { branchChanges } from '../src/lib/branch-changes.mjs'
 
 vi.mock('../src/lib/malt-client.mjs', () => ({
+  createBranchCommitReader: access => ref => fetchBranchCommit(access, ref),
   fetchBranchCommit: vi.fn(async (_, ref) => ({
     id: ref.commit_id, root: ref.root, base_root: 'base', format: 'ssh',
     signing_device: { method: 'device', label: 'Office laptop', name: 'Travel computer', key_id: 'key_test', credential_id: 'login_123' }
@@ -119,8 +120,7 @@ it('loads the signed first parent without reading files, then cancels a single v
   wrapper.get('dialog').element.showModal = vi.fn()
   await wrapper.get('.branches-trigger').trigger('click')
   await flushPromises()
-  await wrapper.get('.previous-version').trigger('click')
-  await flushPromises()
+  expect(wrapper.find('.previous-version').exists()).toBe(false)
   expect(fetchBranchCommit).toHaveBeenLastCalledWith(expect.anything(), { commit_id: 'parent', root: 'parent-root' })
   expect(branchChanges).not.toHaveBeenCalled()
   const versions = wrapper.findAll('.version-toggle')
@@ -135,6 +135,32 @@ it('loads the signed first parent without reading files, then cancels a single v
   await flushPromises()
   expect(wrapper.find('.change').exists()).toBe(false)
   expect(wrapper.find('.delta-progress').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('loads five signed versions at a time and stops at the first commit without loading deltas', async () => {
+  const main = { name: 'main', kind: 'main', root: 'r11', commit_id: 'c11' }
+  fetchBranchCommit.mockClear()
+  branchChanges.mockClear()
+  for (let i = 11; i > 0; i--) {
+    fetchBranchCommit.mockResolvedValueOnce({
+      id: 'c' + i, root: 'r' + i, base_root: 'r' + (i - 1), parents: i > 1 ? ['c' + (i - 1)] : []
+    })
+  }
+  const wrapper = mount(BucketBranches, { props: {
+    authorize: vi.fn(), loadBranches: async () => [main], access: { bucketID: 'one' },
+    createWriter, writable: true
+  } })
+  wrapper.get('dialog').element.showModal = vi.fn()
+  for (const count of [5, 10, 11]) {
+    await wrapper.get(count === 5 ? '.branches-trigger' : '.previous-version').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.version-toggle')).toHaveLength(count)
+    expect(fetchBranchCommit).toHaveBeenCalledTimes(count)
+    expect(fetchBranchCommit.mock.lastCall[1]).toMatchObject({ commit_id: 'c' + (12 - count), root: 'r' + (12 - count) })
+    expect(branchChanges).not.toHaveBeenCalled()
+  }
+  expect(wrapper.find('.previous-version').exists()).toBe(false)
   wrapper.unmount()
 })
 

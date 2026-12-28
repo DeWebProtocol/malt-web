@@ -405,6 +405,8 @@ import {
   GatewayAPIError,
   UnixFSWriteConflict,
   readPayloadBlock,
+  preloadUnixFSWriterSession,
+  readDirectory,
   readContentBlob,
   statPath
 } from "../src/lib/malt-client.mjs"
@@ -1328,7 +1330,6 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'ready.txt').trigger('click')
     await vi.waitFor(() => expect(gatewayState.verificationStarts.some((r) => r.path === 'ready.txt')).toBe(true))
     await vi.waitFor(() => expect(wrapper.text()).toContain('test file'))
-    // Writer warmup runs after paint and can finish after the preview.
     await vi.waitFor(() => expect(gatewayState.writerSessionPreloads).toHaveLength(1))
   })
 
@@ -1505,6 +1506,58 @@ describe('managed MALT app Bucket login', () => {
       pushState.mockRestore()
       setItem.mockRestore()
     }
+  })
+
+  it('shows loading through head discovery, directory reads and file previews without flashing empty', async () => {
+    const selected = bucket('loading')
+    const head = deferred(), directory = deferred(), file = deferred()
+    gatewayState.directoryEntries = [{ name: 'notes.txt', type: 'file' }]
+    gatewayState.directoryGate = () => directory.promise
+    gatewayState.contentGate = () => file.promise
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) },
+      headGates: { [selected.id]: head } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    await openBucket(wrapper, selected.id)
+    const loading = () => {
+      expect(wrapper.get('.malt-app__file-list').text()).toContain('Loading files…')
+      expect(wrapper.get('.malt-app__tree-empty').text()).toContain('Loading files…')
+      expect(wrapper.text()).not.toMatch(/This (Bucket|folder) is empty|Empty Bucket|No files/)
+    }
+    await vi.waitFor(loading)
+    head.resolve()
+    await vi.waitFor(() => expect(gatewayState.directoryReads).toHaveLength(1))
+    loading()
+    directory.resolve()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('notes.txt'))
+    await buttonByText(wrapper, 'notes.txt').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Loading file…'))
+    file.resolve()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('test file'))
+    expect(wrapper.text()).not.toContain('Loading file…')
+  })
+
+  it('waits for the selected ArcSet before the first writable root read', async () => {
+    const selected = { ...bucket('arcset-first'), layout: 'rooted-v1' }
+    const gate = deferred()
+    const fetchContent = vi.fn(() => ({ entries: [], bytes: new Uint8Array(), authentication: localBinding() }))
+    preloadUnixFSWriterSession.mockImplementationOnce(async ({ writerSession, root, layout }) => {
+      await gate.promise
+      const candidate = candidateShape(root, [{ label: btoa('@payload'), target: { '/': emptyPayloadCID } }])
+      Object.assign(writerSession, { root, layout, objects: new Map([[root, { candidate }]]) })
+    })
+    readDirectory.mockImplementationOnce(request => request.contentCache.load(request, fetchContent))
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) } })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    await openBucket(wrapper, selected.id)
+    await vi.waitFor(() => expect(wrapper.get('.malt-app__file-list').text()).toContain('Loading files…'))
+    expect(fetchContent).not.toHaveBeenCalled()
+    gate.resolve()
+    await vi.waitFor(() => expect(fetchContent).toHaveBeenCalledWith(expect.objectContaining({
+      root: rootCID, path: '', payload: emptyPayloadCID, layout: 'rooted-v1'
+    })))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('This folder is empty'))
   })
 
   async function proofWorkspace() {

@@ -2,6 +2,7 @@ import { watchHead, readHeadEvents } from '@dewebprotocol/malt/sync'
 import { browserDeviceName, signingKeyID, signPush, verifyCommit } from './commit-signing.mjs'
 import { authenticationBatchShape, writerTransactionID } from './authentication-batch.mjs'
 import { authenticationLocation, readAuthenticatedContent } from './authenticated-unixfs.mjs'
+import { resolveWriterBinding } from './writer-lookup.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { createCASBlockStager, maxCASPutBatchBlocks, maxCASPutBatchDecodedBytes } from './cas-upload.mjs'
@@ -480,14 +481,26 @@ async function signingInfo(baseURL, bucketID, apiKey, signal) {
 	return info
 }
 
-export async function fetchBranchCommit({ baseURL, bucketID, apiKey, signal }, branch) {
-	const url = buildBucketURL(baseURL, bucketID, ['commits', branch.commit_id])
-	const result = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, apiKey, { signal })))
-	const commit = validateBucketCommit(result, bucketID, 'branch commit')
-	if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
-		throw new Error('Commit does not match selected branch')
+export function fetchBranchCommit(access, branch) {
+	return createBranchCommitReader(access)(branch)
+}
+
+// One signing identity per history page. Never share it across access scopes.
+export function createBranchCommitReader({ baseURL, bucketID, apiKey, signal }) {
+	let identity
+	return async branch => {
+		const url = buildBucketURL(baseURL, bucketID, ['commits', branch.commit_id])
+		const result = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, apiKey, { signal })))
+		const commit = validateBucketCommit(result, bucketID, 'branch commit')
+		if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
+			throw new Error('Commit does not match selected branch')
+		}
+		identity ??= signingInfo(baseURL, bucketID, apiKey, signal)
+		return verifyBranchCommit(commit, await identity)
 	}
-	const info = await signingInfo(baseURL, bucketID, apiKey, signal)
+}
+
+async function verifyBranchCommit(commit, info) {
 	await verifyCommit(commit, info.merge_key)
 	// The Gateway can supply a friendly label, but only the public key
 	// fingerprint can be derived from the signed bytes.
@@ -2339,6 +2352,22 @@ function directoryFetcher(candidateURL, bucketID, apiKey, signal) {
       })
     } }
   }
+}
+
+// Only descend through prefix CIDs reached from the locally verified Root.
+// An absent child is never selected by a path supplied by Gateway.
+export async function loadWriterBinding({ writer, writerSession, ...request }) {
+	const { baseURL, bucketID, apiKey, root, signal } = request
+	const candidateURL = cid => buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'updates', cid]).toString()
+	if (writerSession.updateEndpoint !== candidateURL(root)) return
+	const fetchCandidate = directoryFetcher(candidateURL, bucketID, apiKey, signal)
+	for (;;) {
+		signal?.throwIfAborted()
+		let child
+		const local = resolveWriterBinding(writerSession, request, cid => { child = cid })
+		if (!child || child === root || !writerSession.lazy) return local
+		await loadUnixFSWriterDirectory({ writer, writerSession, root, child, signal, fetchCandidate })
+	}
 }
 
 export async function preloadUnixFSWriterSession({

@@ -160,7 +160,7 @@ export async function verifyAuthenticatedContent({ payload, expectedRoot, expect
   if (local) {
     if (local.root !== expectedRoot || local.path !== (expectedPath || '') || local.layout !== options.layout ||
         local.key !== payload.key || local.payload !== payload.payload || local.targetKind !== payload.targetKind ||
-        local.payloadKind !== payload.payloadKind || local.payloadKind !== 'raw') {
+        local.payloadKind !== payload.payloadKind || !['raw', 'positional'].includes(local.payloadKind)) {
       throw new Error('Writer binding does not match the selected path or payload')
     }
   } else {

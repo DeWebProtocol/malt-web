@@ -988,7 +988,7 @@
   overflow: visible;
 }
 
-.malt-app__file-list-content {
+.malt-app__file-list-content:not([hidden]) {
   display: grid;
 }
 

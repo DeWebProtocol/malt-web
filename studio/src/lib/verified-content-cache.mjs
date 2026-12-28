@@ -21,7 +21,9 @@ export function createVerifiedContentCache({ version, resolveBinding, maxBytes =
         payload = copy(record.payload)
         local = record.local
       } else {
-        local = resolveBinding?.({ ...request, layout })
+        local = await resolveBinding?.({ ...request, layout })
+        request.signal?.throwIfAborted()
+        if (epoch !== generation) throw new Error('content scope changed during binding lookup')
         payload = await fetchContent(local)
       }
       request.signal?.throwIfAborted()

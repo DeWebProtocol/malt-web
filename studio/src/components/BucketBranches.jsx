@@ -273,7 +273,7 @@ export default observer(function BucketBranches(props) {
                   data-bucketbranches=""
                   className="version-toggle"
                   aria-expanded={model.expanded === version}
-                  disabled={model.saving || (model.busy && !model.expanded)}
+                  disabled={model.saving}
                   onClick={() => model.toggleVersion(version, model.expanded === version && model.compareMain)}
                 >
                   <span data-bucketbranches="">{version.message || 'Commit'}</span>
@@ -362,7 +362,9 @@ export default observer(function BucketBranches(props) {
             ))}
             {model.hasPrevious ? (
               <button type="button" data-bucketbranches="" className="more previous-version"
-                disabled={model.busy} onClick={model.previous}>Load previous version</button>
+                disabled={model.busy} onClick={model.previous}>
+                {model.busy && !model.progress ? 'Loading versions…' : `Load up to ${model.versionsPerPage} older versions`}
+              </button>
             ) : null}
           </section>
         </div>

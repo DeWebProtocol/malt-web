@@ -5,16 +5,23 @@ import { observer } from 'mobx-react-lite'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 export default observer(function Directory({ model }) {
+  const loading = model.directoryLoading || (model.readStatus && !model.entries.length)
   return (
     <div className={clsx('malt-app__browser-layout', { expanded: model.proofOpen })}>
       <section
         aria-label="File browser"
-        aria-busy={model.writeActivityPending ? 'true' : 'false'}
+        aria-busy={Boolean(model.writeActivityPending || model.directoryLoading || model.readStatus)}
         className={clsx('malt-app__browser malt-app__file-list', {
           'is-write-locked': model.writeActivityPending
         })}
       >
-        <div inert={model.writeActivityPending} className="malt-app__file-list-content">
+        {loading ? (
+          <div className="malt-app__empty empty-folder" role="status">
+            <span aria-hidden="true" className="malt-app__write-spinner" />
+            <strong>{model.readStatus || 'Loading files…'}</strong>
+          </div>
+        ) : null}
+        <div hidden={Boolean(loading)} inert={model.writeActivityPending} className="malt-app__file-list-content">
           {model.entries.length ? (
             <div aria-hidden="true" className="item-heading">
               <span>
@@ -39,7 +46,7 @@ export default observer(function Directory({ model }) {
               </button>
             </div>
           ) : null}
-          {model.entries.length === 0 ? (
+          {!loading && model.entries.length === 0 && !model.error && model.pathValidation?.status !== 'failed' ? (
             <div className="malt-app__empty empty-folder">
               <BucketIcon />
               <strong>{model.root ? 'This folder is empty' : 'This Bucket is empty'}</strong>

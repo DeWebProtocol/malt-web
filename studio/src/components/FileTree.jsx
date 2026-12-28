@@ -64,9 +64,9 @@ export default observer(function FileTree({ model }) {
       <div className="malt-app__tree">
         {model.treeRows.length === 0 ? (
           <p className="malt-app__tree-empty">
-            {model.treeDirectoryLoading['']
+            {model.treeDirectoryLoading[''] || model.directoryLoading || model.readStatus
               ? 'Loading files…'
-              : model.treeDirectoryErrors['']
+              : model.treeDirectoryErrors[''] || model.pathValidation?.status === 'failed' || model.error
                 ? 'Unable to load files'
                 : model.root
                   ? 'No files'

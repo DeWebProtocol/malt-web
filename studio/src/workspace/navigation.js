@@ -378,6 +378,7 @@ export function createNavigation(state, actions, lifetime) {
       return
     }
     busy.value = true
+    state.readStatus.value = 'Loading item…'
     let verificationTiming = null
     try {
       const request = {
@@ -413,6 +414,7 @@ export function createNavigation(state, actions, lifetime) {
           return { routeType, directories: routeValidationContext.directories }
         })
       busy.value = false
+      state.readStatus.value = ''
       await loadRoot(routePath, {
         syncURL: false,
         content: contentResult.value,
@@ -429,6 +431,7 @@ export function createNavigation(state, actions, lifetime) {
     } catch (err) {
       actions.finishDirectoryVerificationTiming(verificationTiming, 'failed', err)
       busy.value = false
+      state.readStatus.value = ''
       error.value = err instanceof Error ? err.message : String(err)
       if (options.syncURL !== false) {
         syncBrowserLocation(options.history || 'replace', routePath)

@@ -1,4 +1,4 @@
-import { createBucketBranch, fetchBranchCommit } from '../lib/malt-client.mjs'
+import { createBucketBranch, createBranchCommitReader } from '../lib/malt-client.mjs'
 import { deviceSource } from '../lib/commit-signing.mjs'
 import { branchChanges } from '../lib/branch-changes.mjs'
 import { cell, derived, bindings } from '../state/store.js'
@@ -88,24 +88,27 @@ export function createBucketBranchesModel(props, effects) {
     }
   }
 
-  async function readVersion(access, branch) {
+  const versionsPerPage = 5
+  async function loadPage(access, branch) {
     const signal = AbortSignal.any([access.signal, AbortSignal.timeout(30_000)])
-    const result = await fetchBranchCommit({ ...access, signal }, branch)
-    access.signal.throwIfAborted()
-    return result
+    const read = createBranchCommitReader({ ...access, signal })
+    const seen = new Set(versions.value.map(item => item.id))
+    for (let i = 0; i < versionsPerPage; i++) {
+      const tail = versions.value.at(-1)
+      // Merge commits sign the original branch head as their first parent.
+      const next = tail ? { commit_id: tail.parents?.[0], root: tail.base_root } : branch
+      if (!next?.commit_id) break
+      if (!next.root || seen.has(next.commit_id)) throw new Error('Invalid version history')
+      const commit = await read(next)
+      signal.throwIfAborted()
+      seen.add(commit.id)
+      versions.value = [...versions.value, commit]
+    }
   }
 
   function previous() {
     if (!hasPrevious.value || busy.value) return
-    return run(async (access) => {
-      const tail = versions.value.at(-1)
-      const id = tail.parents[0]
-      if (!tail.base_root || versions.value.some(item => item.id === id)) throw new Error('Invalid version history')
-      // Merge commits sign the original branch head as their first parent.
-      const parent = await readVersion(access, { commit_id: id, root: tail.base_root })
-      access.signal.throwIfAborted()
-      versions.value = [...versions.value, parent]
-    })
+    return run(loadPage)
   }
 
   async function inspect(access, branch) {
@@ -116,9 +119,7 @@ export function createBucketBranchesModel(props, effects) {
     query.value = ''
     limit.value = pageSize
     if (!branch?.commit_id) return
-    const result = await readVersion(access, branch)
-    access.signal.throwIfAborted()
-    versions.value = [result]
+    await loadPage(access, branch)
   }
 
   function toggleVersion(result, againstMain = false) {
@@ -214,7 +215,7 @@ export function createBucketBranchesModel(props, effects) {
       limit,
       filtered
     },
-    { pageSize, cancel, run, toggleVersion, previous, select, refresh, open, create, deviceSource },
+    { pageSize, versionsPerPage, cancel, run, toggleVersion, previous, select, refresh, open, create, deviceSource },
     ['dialog']
   )
 }

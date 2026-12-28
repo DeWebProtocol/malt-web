@@ -1,6 +1,7 @@
 import {
   assertBucketScope,
   buildBucketURL,
+  loadWriterBinding,
   preloadUnixFSWriterSession,
   writerBackendForRoot
 } from '../lib/malt-client.mjs'
@@ -9,6 +10,7 @@ import { createBrowserMaltWriter } from '@dewebprotocol/malt'
 import { ipaWriterPreferenceStorageKey } from '../lib/malt-writer-preference.mjs'
 import { restoreUnixFSWriterSession, snapshotUnixFSWriterSession } from '../lib/unixfs-writer.mjs'
 import { afterRender } from '../state/store.js'
+import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
 
 export function createWriter(state, actions, lifetime, effects) {
   const {
@@ -503,6 +505,40 @@ export function createWriter(state, actions, lifetime, effects) {
     return { writer: runtime, writerSession: binding.session, binding }
   }
 
+  async function readWriterBinding(request) {
+    const target = browserWriterSessionTarget()
+    if (!target || !request.root || request.bucketID !== target.bucketID || request.root !== target.root ||
+        request.baseURL !== target.baseURL || request.layout !== target.layout ||
+        (request.apiKey || '') !== (target.apiKey || '')) return
+    const current = binding => writerSessionStillCurrent(binding) && binding.ready && !binding.updating &&
+      binding.target.key === target.key && browserWriterSessionTarget()?.key === target.key
+    const active = lifetime.writerSessionBinding
+    if (active && current(active)) {
+      const local = resolveWriterBinding(active.session, request)
+      if (local || !active.session.lazy) return local
+    }
+    if (writeOperationPending.value || active?.updating) return
+    try {
+      const { binding, writer, writerSession } = await ensureBrowserWriterSession(null, { signal: request.signal })
+      request.signal?.throwIfAborted()
+      if (!current(binding) || writeOperationPending.value || writerSession.busy) return
+      const loaded = resolveWriterBinding(writerSession, request)
+      if (loaded || !writerSession.lazy) return loaded
+      const signal = AbortSignal.any([binding.controller.signal, ...(request.signal ? [request.signal] : [])])
+      const lookup = loadWriterBinding({ ...request, writer, writerSession, signal })
+      // Edits and retirement must wait for any child imports on this Worker.
+      binding.promise = lookup.catch(() => {})
+      const local = await lookup
+      if (current(binding)) return local
+    } catch (err) {
+      request.signal?.throwIfAborted()
+      if (err?.name === 'AbortError' || err?.code === consoleReleaseChangedCode) throw err
+      // Unavailable Writer data never authorizes a read. Require an independent
+      // ProofList and local payload verification through the normal Reader.
+      globalThis.console?.warn?.('[malt-writer] ArcSet unavailable, verifying a path proof')
+    }
+  }
+
   function advanceBrowserWriterSession(binding, uploadContext, nextRoot) {
     if (!binding || lifetime.writerSessionBinding !== binding) return false
     const selectedRoot = String(nextRoot || '').trim()
@@ -784,6 +820,7 @@ export function createWriter(state, actions, lifetime, effects) {
     invalidateBrowserWriterSession,
     writerSessionStillCurrent,
     ensureBrowserWriterSession,
+    readWriterBinding,
     advanceBrowserWriterSession,
     acceptBrowserWriterSessionHead,
     confirmBrowserWriterSession,

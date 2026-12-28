@@ -1,4 +1,3 @@
-import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
 import { verifierWasmURL, writerAssets } from '../lib/binary-assets.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
 import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
@@ -86,7 +85,7 @@ export function createMaltAppModel(props, effects) {
   )
   const writerSnapshotCache = createBrowserWriterSnapshotCache()
   const verifiedContentCache = createVerifiedContentCache({
-    resolveBinding: activeWriterBinding,
+    resolveBinding: request => actions.readWriterBinding(request),
     version: `${consoleBuildVersion}:${verifierAssetVersion}`
   })
 
@@ -247,6 +246,7 @@ export function createMaltAppModel(props, effects) {
   const treeDirectoryLoading = cell({})
   const treeDirectoryErrors = cell({})
   const busy = cell(false)
+  const readStatus = cell('')
   const logoutPending = cell(false)
   const error = cell('')
   const uploadResult = cell(null)
@@ -359,6 +359,10 @@ export function createMaltAppModel(props, effects) {
   )
   const bucketConfigured = derived(() => Boolean(bucketID.value.trim() && sessionAuthenticated.value))
   const selectedBucket = derived(() => buckets.value.find((bucket) => bucket.id === bucketID.value) || null)
+  const directoryLoading = derived(() => Boolean(
+    (selectedBucket.value && !root.value && !localHead.value && !error.value) ||
+    (pathValidation.value?.status === 'pending' && (!directoryVerification.value || !entries.value.length))
+  ))
   // A signed remote observation can advance while this tab keeps a different
   // selection. Only localHead supplies a base for new edits. A detached history
   // entry or a conflict candidate stays pinned until explicit refresh.
@@ -857,6 +861,7 @@ export function createMaltAppModel(props, effects) {
     root.value = ''
     currentPath.value = ''
     entries.value = []
+    readStatus.value = ''
     verifiedPaths.value = {}
     resetTreeState()
     uploadResult.value = null
@@ -893,21 +898,6 @@ export function createMaltAppModel(props, effects) {
     } catch {
       // Remembering the last view is optional, including when storage is full.
     }
-  }
-
-  function activeWriterBinding(request) {
-    const binding = lifetime.writerSessionBinding
-    if (
-      !binding?.ready ||
-      !writerSessionStillCurrent(binding) ||
-      binding.target.key !== browserWriterSessionTarget()?.key ||
-      request.bucketID !== binding.target.bucketID ||
-      request.baseURL !== binding.target.baseURL ||
-      request.root !== binding.target.root ||
-      request.layout !== binding.target.layout
-    )
-      return
-    return resolveWriterBinding(binding.session, request)
   }
 
   function gatewayAccess() {
@@ -1007,6 +997,7 @@ export function createMaltAppModel(props, effects) {
     treeDirectoryLoading,
     treeDirectoryErrors,
     busy,
+    readStatus,
     logoutPending,
     error,
     uploadResult,
@@ -1181,7 +1172,6 @@ export function createMaltAppModel(props, effects) {
     writerSessionAbortError,
     browserWriterSessionTarget,
     invalidateBrowserWriterSession,
-    writerSessionStillCurrent,
     updateIPAWriterPreference,
     releaseBrowserWriter,
     cancelSelectedWriterSessionWarmup,
@@ -1312,6 +1302,8 @@ export function createMaltAppModel(props, effects) {
       treeDirectoryLoading,
       treeDirectoryErrors,
       busy,
+      directoryLoading,
+      readStatus,
       error,
       uploadResult,
       preview,

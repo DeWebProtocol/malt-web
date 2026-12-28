@@ -9,6 +9,7 @@ export function createFiles(state, actions) {
     entries,
     directoryCache,
     busy,
+    readStatus,
     error,
     uploadResult,
     proofOpen,
@@ -71,6 +72,7 @@ export function createFiles(state, actions) {
     if (entry.kind === 'unknown') {
       error.value = ''
       busy.value = true
+      readStatus.value = 'Loading item…'
       let content
       try {
         await actions.requireSession()
@@ -97,6 +99,7 @@ export function createFiles(state, actions) {
         error.value = err instanceof Error ? err.message : String(err)
         return
       } finally {
+        readStatus.value = ''
         busy.value = false
       }
       options = { ...options, content }
@@ -125,6 +128,7 @@ export function createFiles(state, actions) {
     if (!options.silent) {
       error.value = ''
       busy.value = true
+      readStatus.value = 'Loading item…'
     }
     try {
       await actions.requireSession()
@@ -174,6 +178,7 @@ export function createFiles(state, actions) {
       return failed
     } finally {
       if (!options.silent) {
+        readStatus.value = ''
         busy.value = false
       }
     }
@@ -209,6 +214,7 @@ export function createFiles(state, actions) {
       actions.syncBrowserLocation(options.history || 'push', entry.path)
     }
     busy.value = true
+    readStatus.value = 'Loading file…'
     try {
       await actions.requireSession()
       const payload =
@@ -322,6 +328,7 @@ export function createFiles(state, actions) {
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
     } finally {
+      readStatus.value = ''
       busy.value = false
     }
   }
@@ -333,6 +340,7 @@ export function createFiles(state, actions) {
     }
     error.value = ''
     busy.value = true
+    readStatus.value = 'Preparing download…'
     try {
       await actions.requireSession()
       const payload = await actions.withDaemonTimeout('download file', (signal) =>
@@ -359,6 +367,7 @@ export function createFiles(state, actions) {
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
     } finally {
+      readStatus.value = ''
       busy.value = false
     }
   }

@@ -90,8 +90,8 @@ The file browser shows a count of conflict branches saved in this Bucket,
 including branches from other devices. A saved branch can remain after
 its changes have been handled locally. Open **Branches** to inspect main,
 named branches and conflict snapshots. Version history starts at the signed
-head. **Load previous version** follows the verified first parent, including
-for merges. Opening a branch does not scan files. Expand a version to see
+head and loads up to five versions at a time along the verified first parent,
+including for merges. Opening a branch does not scan files. Expand a version to see
 its changes against its base. The latest commit can also be compared with main.
 The Gateway requires write access to read directory updates. Studio checks
 the base and resulting roots in a separate WASM writer. It requests deltas
@@ -351,7 +351,7 @@ its own WebAssembly instance.
 The committer is separate and backend-routed. Page startup imports its small
 router without blocking account discovery. Once a writable Bucket's observed
 head is loaded, the Console derives KZG or IPA from that typed root and starts
-exactly that writer in the background; an empty Bucket selects KZG. A write
+the matching writer for the first read. An empty Bucket selects KZG. A write
 started before readiness shows a writer-preparation state and does not report
 itself as uploading until initialization completes. Both backends use
 `malt-writer.wasm`. KZG loads its digest-addressed precomputation table in the
@@ -363,12 +363,14 @@ least 8 GiB and eight logical processors.
 
 On a cold load, Writer constructs an ArcSet from its bindings and compares
 the computed Root against the requested Root before retaining its handle.
-Hierarchical loads only the directories needed for edits. A warm Writer requests
+Hierarchical loads only the directories needed for reads or edits. A warm Writer requests
 a delta relative to its old Root and applies it locally. Missing or unsuitable
 bases fall back to full bindings. The target Root must match in both cases.
-The Reader can reuse verified bindings from the same session for raw payloads,
-including directory manifests. Each block is still checked against its CID.
-Unloaded directories and list ranges use normal path proofs. Downloading
+For a writable selected head, the Reader waits for the verified ArcSet and
+follows its bindings to fetch directory manifests and file payloads. Each
+block is still checked against its CID. Chunked files also require metadata
+and range proofs. Read-only access, detached roots and unavailable Writer
+state use independently verified path proofs. Downloading
 a proof for a local binding fetches and verifies portable evidence on demand.
 
 Only one committer may be active or initializing. A live writer session prevents
