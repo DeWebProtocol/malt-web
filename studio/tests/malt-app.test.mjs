@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Root computation is exercised against the real writer in tests/wasm/studio-release.mjs.
 vi.mock('../src/apps/release-root.mjs', () => ({
+  createReleaseWriter: vi.fn(),
   releaseRoot: async () => 'b' + 'a'.repeat(80), isReleaseRoot: () => true
 }))
 
@@ -1337,6 +1338,8 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await wrapper.settle()
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    await buttonByText(wrapper, 'Continue to sign in').trigger('click')
 
     const username = wrapper.get('input[autocomplete="username"]')
     const password = wrapper.get('input[autocomplete="current-password"]')
@@ -1358,6 +1361,8 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await wrapper.settle()
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    await buttonByText(wrapper, 'Continue to sign in').trigger('click')
 
     const username = wrapper.get('input[autocomplete="username"]')
     const password = wrapper.get('input[autocomplete="current-password"]')
@@ -1393,6 +1398,8 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await wrapper.settle()
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    await buttonByText(wrapper, 'Continue to sign in').trigger('click')
     await wrapper.get('input[autocomplete="username"]').setValue('bernard')
     await wrapper.get('input[autocomplete="current-password"]').setValue('wrong-password')
     await wrapper.get('.malt-app__auth-form').trigger('submit')
@@ -1414,6 +1421,8 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await wrapper.settle()
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    await buttonByText(wrapper, 'Continue to sign in').trigger('click')
     await buttonByText(wrapper, 'Register').trigger('click')
     await wrapper.get('input[type="email"]').setValue('new@example.com')
     await wrapper.get('input[autocomplete="username"]').setValue('new-user')
@@ -1445,6 +1454,8 @@ describe('managed MALT app Bucket login', () => {
 
     wrapper = mount(MaltApp, { attachTo: document.body })
     await wrapper.settle()
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    await buttonByText(wrapper, 'Continue to sign in').trigger('click')
     await buttonByText(wrapper, 'Sign in with a passkey').trigger('click')
     await flushPromises()
 
@@ -2887,7 +2898,9 @@ describe('managed MALT app Bucket login', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     await wrapper.settle()
 
-    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(true)
+    expect(wrapper.find('.malt-app__auth-form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Opening Studio')
+    expect(wrapper.find('.malt-app__login').exists()).toBe(false)
     expect(wrapper.find('button[aria-label="Account menu"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Refresh list')
     expect(wrapper.text()).not.toContain('Create Bucket')

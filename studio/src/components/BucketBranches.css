@@ -1,3 +1,40 @@
+.branch-version[data-bucketbranches] {
+  border-bottom: 1px solid var(--line);
+}
+.branch-dialog button.version-toggle[data-bucketbranches] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: start;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 12px 8px;
+  text-align: left;
+  white-space: normal;
+  border: 0;
+}
+.version-toggle span[data-bucketbranches]::before {
+  content: '▸ ';
+}
+.version-toggle[aria-expanded=true] span[data-bucketbranches]::before {
+  content: '▾ ';
+}
+.version-toggle[aria-expanded=true][data-bucketbranches] {
+  background: #f5f7f8;
+}
+.version-toggle small[data-bucketbranches] {
+  grid-column: 1 / -1;
+  font-weight: 400;
+}
+.version-delta[data-bucketbranches] {
+  padding: 10px 8px;
+}
+.delta-progress[data-bucketbranches] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .branches-trigger .conflict-count[data-bucketbranches] {
   color: #854000;
   background: #fff1d9;

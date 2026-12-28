@@ -1,7 +1,7 @@
 import { flushPromises, mount } from './render.mjs'
 import { expect, it, vi } from 'vitest'
 import BucketBranches from '../src/components/BucketBranches.jsx'
-import { createBucketBranch } from '../src/lib/malt-client.mjs'
+import { createBucketBranch, fetchBranchCommit } from '../src/lib/malt-client.mjs'
 import { branchChanges } from '../src/lib/branch-changes.mjs'
 
 vi.mock('../src/lib/malt-client.mjs', () => ({
@@ -12,6 +12,9 @@ vi.mock('../src/lib/malt-client.mjs', () => ({
   createBucketBranch: vi.fn()
 }))
 vi.mock('../src/lib/branch-changes.mjs', () => ({ branchChanges: vi.fn() }))
+
+const writer = { terminate: vi.fn() }
+const createWriter = vi.fn(async () => writer)
 
 it('inspects a saved conflict, compares it to main and names the exact commit', async () => {
   const main = { name: 'main', kind: 'main', root: 'main-root', commit_id: 'm' }
@@ -24,21 +27,24 @@ it('inspects a saved conflict, compares it to main and names the exact commit', 
   const wrapper = mount(BucketBranches, { props: {
     authorize, loadBranches,
     access: { bucketID: 'bucket' }, root: main.root, conflict: conflict.name,
-    verify: (_, operation) => operation('verifier'), writable: true
+    createWriter, writable: true
   } })
   wrapper.get('dialog').element.showModal = vi.fn()
   await wrapper.get('.branches-trigger').trigger('click')
   await flushPromises()
   expect(authorize).toHaveBeenCalledWith('read')
+  expect(branchChanges).not.toHaveBeenCalled()
+  await wrapper.get('.version-toggle').trigger('click')
+  await flushPromises()
   expect(wrapper.text()).toContain('docs/a.txt')
   for (const field of ['Office laptop', 'Travel computer', 'SSH Ed25519', 'key_test', 'Device login', 'login_123']) {
     expect(wrapper.get('.signing-device').text()).toContain(field)
   }
-  expect(branchChanges).toHaveBeenCalledWith(expect.anything(), 'base', conflict.root, 'verifier')
+  expect(branchChanges).toHaveBeenCalledWith(expect.anything(), 'base', conflict.root, writer, expect.any(Function))
   await wrapper.get('form input').setValue('work')
   await wrapper.get('input[type=checkbox]').setValue(true)
   await flushPromises()
-  expect(branchChanges).toHaveBeenCalledWith(expect.anything(), main.root, conflict.root, 'verifier')
+  expect(branchChanges).toHaveBeenCalledWith(expect.anything(), main.root, conflict.root, writer, expect.any(Function))
   expect(wrapper.get('form input').element.value).toBe('work')
   authorize.mockRejectedValueOnce(new Error('Access revoked'))
   await wrapper.get('form').trigger('submit')
@@ -65,14 +71,16 @@ it('keeps the inspection open on parent renders and clears it when changing Buck
   const access = { bucketID: 'one', baseURL: '/api', layout: 'flat-v1' }
   const wrapper = mount(BucketBranches, { props: {
     authorize: vi.fn(), loadBranches, access, root: main.root,
-    verify: (_, operation) => operation('verifier'), writable: false
+    createWriter, writable: true
   } })
   const dialog = wrapper.get('dialog').element
   dialog.showModal = vi.fn()
   dialog.close = vi.fn()
   await wrapper.get('.branches-trigger').trigger('click')
   await flushPromises()
-  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.find('.change').exists()).toBe(false)
+  await wrapper.get('.version-toggle').trigger('click')
+  await flushPromises()
   expect(wrapper.get('nav [aria-pressed=true]').text()).toContain('main')
   expect(wrapper.get('.branch-title').text()).toContain('Current root')
   expect(wrapper.findAll('.change')).toHaveLength(60)
@@ -87,10 +95,63 @@ it('keeps the inspection open on parent renders and clears it when changing Buck
   await flushPromises()
   expect(wrapper.get('.branch-title').text()).toContain(other.name)
   expect(wrapper.get('.branch-title').text()).not.toContain('Current root')
-  expect(wrapper.get('input[type=search]').element.value).toBe('')
+  expect(wrapper.find('input[type=search]').exists()).toBe(false)
+  expect(wrapper.find('.change').exists()).toBe(false)
   await wrapper.setProps({ access: { ...access, bucketID: 'two' } })
   expect(dialog.close).toHaveBeenCalledOnce()
   expect(wrapper.text()).not.toContain(other.name)
   expect(wrapper.find('.change').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('loads the signed first parent without reading files, then cancels a single version delta', async () => {
+  const main = { name: 'main', kind: 'main', root: 'merged', commit_id: 'm' }
+  fetchBranchCommit.mockResolvedValueOnce({
+    id: 'm', root: main.root, base_root: 'parent-root', parents: ['parent', 'candidate'], signer: 'gateway'
+  })
+  branchChanges.mockClear()
+  let finish
+  branchChanges.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const wrapper = mount(BucketBranches, { props: {
+    authorize: vi.fn(), loadBranches: async () => [main], access: { bucketID: 'one' },
+    createWriter, writable: true
+  } })
+  wrapper.get('dialog').element.showModal = vi.fn()
+  await wrapper.get('.branches-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.get('.previous-version').trigger('click')
+  await flushPromises()
+  expect(fetchBranchCommit).toHaveBeenLastCalledWith(expect.anything(), { commit_id: 'parent', root: 'parent-root' })
+  expect(branchChanges).not.toHaveBeenCalled()
+  const versions = wrapper.findAll('.version-toggle')
+  expect(versions).toHaveLength(2)
+  await versions[1].trigger('click')
+  await flushPromises()
+  expect(branchChanges).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'base', 'parent-root', writer, expect.any(Function))
+  const signal = branchChanges.mock.calls[0][0].signal
+  await wrapper.get('.delta-progress button').trigger('click')
+  expect(signal.aborted).toBe(true)
+  finish([{ path: 'stale', status: 'Added' }])
+  await flushPromises()
+  expect(wrapper.find('.change').exists()).toBe(false)
+  expect(wrapper.find('.delta-progress').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('keeps the signed history readable without requesting writer data for a reader', async () => {
+  const main = { name: 'main', kind: 'main', root: 'a', commit_id: 'a' }
+  const createWriter = vi.fn()
+  const wrapper = mount(BucketBranches, { props: {
+    authorize: vi.fn(), loadBranches: async () => [main], access: { bucketID: 'one' },
+    createWriter, writable: false
+  } })
+  wrapper.get('dialog').element.showModal = vi.fn()
+  await wrapper.get('.branches-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.get('.version-toggle').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('requires write access')
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(createWriter).not.toHaveBeenCalled()
   wrapper.unmount()
 })

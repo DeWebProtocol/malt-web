@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import BucketBranches from './BucketBranches.jsx'
+import { createReleaseWriter } from '../apps/release-root.mjs'
 export default observer(function WorkspaceToolbar({ model }) {
   const bindFilePicker = React.useCallback(
     (node) => {
@@ -50,7 +51,7 @@ export default observer(function WorkspaceToolbar({ model }) {
         conflict={model.uploadResult?.gatewayPush?.branch?.name || model.savedConflicts[0]?.name}
         conflictCount={model.savedConflicts.length}
         writable={model.canWriteBucket}
-        verify={model.withLocalVerifier}
+        createWriter={createReleaseWriter}
       />
       <span className="file-heading-spacer" />
       {model.appSession ? (

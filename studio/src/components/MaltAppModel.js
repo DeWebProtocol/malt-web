@@ -97,6 +97,7 @@ export function createMaltAppModel(props, effects) {
   const baseURL = cell(defaultGatewayURL)
   const apiKey = cell('')
   const authView = cell('login')
+  const restoringSession = cell(true)
   const loginInput = cell('')
   const passwordInput = cell('')
   const registrationEmail = cell('')
@@ -676,7 +677,9 @@ export function createMaltAppModel(props, effects) {
     window.addEventListener('keydown', handleAppKeydown)
     window.addEventListener('pointerdown', closeOutsideMenus)
     void warmLocalVerifier()
-    void restoreInitialSession()
+    void restoreInitialSession().finally(() => {
+      if (lifetime.componentActive) restoringSession.value = false
+    })
   })
 
   effects.stop(() => {
@@ -1350,6 +1353,7 @@ export function createMaltAppModel(props, effects) {
       queuedWriteIntentCount,
       failedWriteIntents,
       copyFeedbackVisible,
+      restoringSession,
       signedIn,
       interactionBusy,
       navigationBusy,
@@ -1388,6 +1392,11 @@ export function createMaltAppModel(props, effects) {
     },
     {
       docsURL,
+      skipSessionRestore() {
+        if (!restoringSession.value || signedIn.value) return
+        cancelAccountAccessInitialization()
+        restoringSession.value = false
+      },
       kmsProps,
       requireSession,
       selectedPublicKey,

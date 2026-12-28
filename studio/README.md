@@ -89,10 +89,16 @@ submit it again after resolving the cause.
 The file browser shows a count of conflict branches saved in this Bucket,
 including branches from other devices. A saved branch can remain after
 its changes have been handled locally. Open **Branches** to inspect main,
-named branches and conflict snapshots. The default comparison shows the latest commit against
-its base. Other branches can also be compared with main. The Console verifies
-directory manifests and file target proofs locally, up to 10,000 entries
-across both snapshots. Writers can create a branch from the selected commit.
+named branches and conflict snapshots. Version history starts at the signed
+head. **Load previous version** follows the verified first parent, including
+for merges. Opening a branch does not scan files. Expand a version to see
+its changes against its base. The latest commit can also be compared with main.
+The Gateway requires write access to read directory updates. Studio checks
+the base and resulting roots in a separate WASM writer. It requests deltas
+for changed directories and can receive a full directory when the server
+cannot supply an incremental update. Added or deleted rooted subtrees are
+shown as one directory. A comparison displays up to 10,000 changed entries.
+Writers can create a branch from the selected branch head.
 Inspecting or naming a branch leaves the editing target on main and preserves
 the original conflict snapshot. The browser signs commits with Web Crypto
 Ed25519. IndexedDB stores non-exportable private keys per Gateway, tenant

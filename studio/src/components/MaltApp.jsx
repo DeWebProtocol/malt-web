@@ -19,6 +19,17 @@ import Directory from './Directory.jsx'
 import UploadResult from './UploadResult.jsx'
 export default observer(function MaltApp(props) {
   const model = useModel(createMaltAppModel, props)
+  if (model.restoringSession && !model.signedIn) {
+    return (
+      <main className="malt-app malt-app__startup" aria-label="MALT Studio">
+        <img src={new URL('../assets/malt-mark.svg', import.meta.url).href} width="42" height="42" alt="" />
+        <span role="status">Opening Studio…</span>
+        <button type="button" onClick={model.skipSessionRestore}>
+          {model.authView === 'register' ? 'Continue to registration' : 'Continue to sign in'}
+        </button>
+      </main>
+    )
+  }
   return (
     <>
       <section

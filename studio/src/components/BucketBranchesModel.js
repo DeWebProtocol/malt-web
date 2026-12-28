@@ -6,8 +6,13 @@ export function createBucketBranchesModel(props, effects) {
   const dialog = cell(null)
   const branches = cell([])
   const selected = cell(null)
-  const commit = cell(null)
-  const changes = cell([])
+  const versions = cell([])
+  const commit = derived(() => versions.value[0])
+  const expanded = cell(null)
+  const hasPrevious = derived(() => Boolean(versions.value.at(-1)?.parents?.[0]))
+  // null means no verified comparison has completed for this selection.
+  const changes = cell(null)
+  const progress = cell(null)
   const compareMain = cell(false)
   const name = cell('')
   const failure = cell('')
@@ -20,7 +25,8 @@ export function createBucketBranchesModel(props, effects) {
   const limit = cell(pageSize)
   const filtered = derived(() => {
     const text = query.value.trim().toLowerCase()
-    return text ? changes.value.filter((row) => row.path.toLowerCase().includes(text)) : changes.value
+    const rows = changes.value ?? []
+    return text ? rows.filter((row) => row.path.toLowerCase().includes(text)) : rows
   })
   effects.observe(query, () => {
     limit.value = pageSize
@@ -30,14 +36,16 @@ export function createBucketBranchesModel(props, effects) {
   function cancel() {
     request?.abort()
     request = null
+    progress.value = null
     busy.value = false
     saving.value = false
   }
   function reset() {
     branches.value = []
     selected.value = null
-    commit.value = null
-    changes.value = []
+    versions.value = []
+    expanded.value = null
+    changes.value = null
     name.value = ''
     failure.value = ''
     created.value = ''
@@ -73,28 +81,79 @@ export function createBucketBranchesModel(props, effects) {
       if (!signal.aborted) failure.value = err.message || String(err)
     } finally {
       if (!signal.aborted) {
+        progress.value = null
         busy.value = false
         saving.value = false
       }
     }
   }
 
+  async function readVersion(access, branch) {
+    const signal = AbortSignal.any([access.signal, AbortSignal.timeout(30_000)])
+    const result = await fetchBranchCommit({ ...access, signal }, branch)
+    access.signal.throwIfAborted()
+    return result
+  }
+
+  function previous() {
+    if (!hasPrevious.value || busy.value) return
+    return run(async (access) => {
+      const tail = versions.value.at(-1)
+      const id = tail.parents[0]
+      if (!tail.base_root || versions.value.some(item => item.id === id)) throw new Error('Invalid version history')
+      // Merge commits sign the original branch head as their first parent.
+      const parent = await readVersion(access, { commit_id: id, root: tail.base_root })
+      access.signal.throwIfAborted()
+      versions.value = [...versions.value, parent]
+    })
+  }
+
   async function inspect(access, branch) {
     selected.value = branch
-    commit.value = null
-    changes.value = []
+    versions.value = []
+    expanded.value = null
+    changes.value = null
     query.value = ''
     limit.value = pageSize
     if (!branch?.commit_id) return
-    const result = await fetchBranchCommit(access, branch)
+    const result = await readVersion(access, branch)
     access.signal.throwIfAborted()
-    commit.value = result
-    const before = compareMain.value ? main.value.root : result.base_root
-    const rows = await props.verify(access.signal, (provider) =>
-      branchChanges(access, before, result.root, provider)
-    )
-    access.signal.throwIfAborted()
-    changes.value = rows
+    versions.value = [result]
+  }
+
+  function toggleVersion(result, againstMain = false) {
+    if (saving.value || !versions.value.includes(result)) return
+    const collapse = result === expanded.value && againstMain === compareMain.value
+    cancel()
+    expanded.value = collapse ? null : result
+    compareMain.value = againstMain
+    changes.value = null
+    failure.value = ''
+    query.value = ''
+    limit.value = pageSize
+    if (collapse || !props.writable) return
+    const before = againstMain ? main.value.root : result.base_root
+    return run(async (access) => {
+      if (before === result.root) {
+        changes.value = []
+        return
+      }
+      progress.value = 'Loading version delta…'
+      const writer = await props.createWriter()
+      const stop = () => writer.terminate()
+      access.signal.addEventListener('abort', stop, { once: true })
+      try {
+        access.signal.throwIfAborted()
+        const rows = await branchChanges(access, before, result.root, writer, (message) => {
+          if (!access.signal.aborted) progress.value = message
+        })
+        access.signal.throwIfAborted()
+        changes.value = rows
+      } finally {
+        access.signal.removeEventListener('abort', stop)
+        stop()
+      }
+    })
   }
 
   function select(branch) {
@@ -139,7 +198,11 @@ export function createBucketBranchesModel(props, effects) {
       branches,
       selected,
       commit,
+      versions,
+      expanded,
+      hasPrevious,
       changes,
+      progress,
       compareMain,
       name,
       failure,
@@ -151,7 +214,7 @@ export function createBucketBranchesModel(props, effects) {
       limit,
       filtered
     },
-    { pageSize, cancel, run, inspect, select, refresh, open, create, deviceSource },
+    { pageSize, cancel, run, toggleVersion, previous, select, refresh, open, create, deviceSource },
     ['dialog']
   )
 }

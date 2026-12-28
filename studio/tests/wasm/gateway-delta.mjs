@@ -23,9 +23,11 @@ async function exerciseLayout(requested, writer, provider) {
   const refreshed = []
   let loseResponse = false
   let lostReceipt
+  let inspecting = false
   globalThis.fetch = async (input, options) => {
     const url = new URL(input)
     assert.equal(url.origin, baseURL)
+    if (inspecting) assert.ok(url.pathname.startsWith(route + 'updates/'), 'version delta must not walk file paths')
     // The standalone binary has no public CAS edge. Read the same immutable
     // bytes through its authenticated Bucket route. Forward all other requests.
     if ((options?.method ?? 'GET') === 'GET' && url.pathname.startsWith('/v1/cas/')) {
@@ -42,7 +44,7 @@ async function exerciseLayout(requested, writer, provider) {
         const update = await response.clone().json()
         assert.equal(update.r0, url.searchParams.get('base'))
         assert.equal(update.r1, selected)
-        assert.equal(update.delta.changes.length, 1)
+        if (!inspecting) assert.equal(update.delta.changes.length, 1)
         refreshed.push(update)
         return response
       }
@@ -152,7 +154,17 @@ async function exerciseLayout(requested, writer, provider) {
   assert.equal(merged.candidate.signer, 'client')
   assert.notEqual(merged.commit.public_key, merged.candidate.public_key)
   assert.deepEqual(merged.commit.parents, [main.commit.id, merged.candidate.id])
-  const diff = (before, after) => branchChanges({ ...access, layout }, before, after, provider)
+  const diff = async (before, after) => {
+    const start = reads.length
+    inspecting = true
+    try {
+      const changes = await branchChanges({ ...access, layout }, before, after, writer)
+      assert.equal(reads.length - start, layout === 'flat-v1' ? 2 : 4)
+      return changes
+    } finally {
+      inspecting = false
+    }
+  }
   const combined = await diff(root, merged.head.root)
   assert.deepEqual(combined.map(row => [row.path, row.to]), [
     ['dir/left.txt', a.payloadCID], ['dir/right.txt', b.payloadCID]

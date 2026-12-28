@@ -1,3 +1,18 @@
+.malt-app__startup {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--malt-gh-muted);
+}
+
+.malt-app__startup button {
+  animation: studio-restore-action 0s 1s backwards;
+}
+
+@keyframes studio-restore-action {
+  from { visibility: hidden; }
+}
+
 .malt-app__login {
   --login-ink: #171a1d;
   --login-accent: #ceff62;

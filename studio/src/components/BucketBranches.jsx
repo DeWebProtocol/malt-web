@@ -242,96 +242,127 @@ export default observer(function BucketBranches(props) {
                 {model.failure}
               </p>
             ) : null}
-            {model.busy ? (
+            {model.busy && !model.expanded ? (
               <p data-bucketbranches="" role="status">
-                {model.saving && !model.created ? 'Creating branch…' : 'Loading branches and verifying changes…'}
+                {model.saving ? 'Creating branch…' : 'Loading branch details…'}
               </p>
             ) : !model.commit && !model.failure ? (
               <p data-bucketbranches="">No commits yet.</p>
-            ) : model.commit ? (
-              <Fragment>
-                <div data-bucketbranches="" className="changes-heading">
-                  <h4 data-bucketbranches="">
-                    {'Changes '}
-                    {!model.failure ? <span data-bucketbranches="">{model.changes.length}</span> : null}
-                  </h4>
-                  {model.selected?.kind !== 'main' && model.main ? (
-                    <label data-bucketbranches="">
-                      <input
-                        data-bucketbranches=""
-                        type="checkbox"
-                        checked={model.compareMain}
-                        onChange={(event) => {
-                          model.compareMain = event.currentTarget.checked
-                          model.run((access) => model.inspect(access, model.selected))
-                        }}
-                      />
-                      {' Compare with main '}
-                    </label>
-                  ) : null}
-                </div>
-                {!model.failure ? (
-                  <Fragment>
-                    <small data-bucketbranches="">
-                      {model.compareMain ? 'Main compared with this branch' : 'In the latest commit'}
-                    </small>
-                    {model.changes.length > 12 ? (
-                      <input
-                        data-bucketbranches=""
-                        type="search"
-                        aria-label="Filter changed paths"
-                        placeholder="Filter changed paths"
-                        value={model.query}
-                        className="path-search"
-                        onChange={(event) => {
-                          model.query = event.currentTarget.value
-                        }}
-                      />
-                    ) : null}
-                    {!model.changes.length ? (
-                      <p data-bucketbranches="">No file or directory changes.</p>
-                    ) : !model.filtered.length ? (
-                      <p data-bucketbranches="">No paths match your search.</p>
-                    ) : null}
-                    {model.filtered.slice(0, model.limit).map((row) => (
-                      <details data-bucketbranches="" key={row.path} className="change">
-                        <summary data-bucketbranches="">
-                          <b data-bucketbranches="" className={row.status}>
-                            {row.status}
-                          </b>{' '}
-                          <span data-bucketbranches="">{row.path}</span>
-                        </summary>
-                        {row.from ? (
-                          <code data-bucketbranches="">
-                            {'Before · '}
-                            {row.from}
-                          </code>
-                        ) : null}
-                        {row.to ? (
-                          <code data-bucketbranches="">
-                            {'After · '}
-                            {row.to}
-                          </code>
-                        ) : null}
-                      </details>
-                    ))}
-                    {model.filtered.length > model.limit ? (
-                      <button
-                        data-bucketbranches=""
-                        type="button"
-                        className="more"
-                        onClick={(event) => {
-                          model.limit += model.pageSize
-                        }}
-                      >
-                        {' Show more ('}
-                        {model.filtered.length - model.limit}
-                        {' remaining) '}
-                      </button>
-                    ) : null}
-                  </Fragment>
+            ) : null}
+            {model.commit ? (
+              <div data-bucketbranches="" className="changes-heading">
+                <h4 data-bucketbranches="">Version history</h4>
+                {model.selected?.kind !== 'main' && model.main && props.writable ? (
+                  <label data-bucketbranches="">
+                    <input
+                      data-bucketbranches=""
+                      type="checkbox"
+                      disabled={model.saving}
+                      checked={model.compareMain && model.expanded === model.commit}
+                      onChange={(event) => model.toggleVersion(model.commit, event.currentTarget.checked)}
+                    />
+                    Compare latest with main
+                  </label>
                 ) : null}
-              </Fragment>
+              </div>
+            ) : null}
+            {model.versions.map(version => (
+              <div data-bucketbranches="" key={version.id} className="branch-version">
+                <button
+                  type="button"
+                  data-bucketbranches=""
+                  className="version-toggle"
+                  aria-expanded={model.expanded === version}
+                  disabled={model.saving || (model.busy && !model.expanded)}
+                  onClick={() => model.toggleVersion(version, model.expanded === version && model.compareMain)}
+                >
+                  <span data-bucketbranches="">{version.message || 'Commit'}</span>
+                  <code data-bucketbranches="">{version.id.slice(0, 12)}</code>
+                  <small data-bucketbranches="">
+                    {version === model.commit ? 'Latest · ' : ''}
+                    {version.author} {version.created_at ? new Date(version.created_at).toLocaleString() : ''}
+                  </small>
+                </button>
+                {model.expanded === version ? (
+                  <div data-bucketbranches="" className="version-delta">
+                    <small data-bucketbranches="">
+                      {model.compareMain ? 'Compared with main' : version.parents?.length === 2
+                        ? 'Merge changes from first parent' : version.base_root ? 'Changes in this version' : 'Initial version'}
+                      {model.changes ? ' · ' + model.changes.length : ''}
+                    </small>
+                    {!props.writable ? (
+                      <p data-bucketbranches="">The Gateway requires write access to read version deltas.</p>
+                    ) : model.progress ? (
+                      <div data-bucketbranches="" className="delta-progress">
+                        <span data-bucketbranches="" role="status">{model.progress}</span>
+                        <button data-bucketbranches="" type="button"
+                          onClick={() => model.toggleVersion(version, model.compareMain)}>Cancel</button>
+                      </div>
+                    ) : model.changes ? (
+                      <Fragment>
+                        {model.changes.length > 12 ? (
+                          <input
+                            data-bucketbranches=""
+                            type="search"
+                            aria-label="Filter changed paths"
+                            placeholder="Filter changed paths"
+                            value={model.query}
+                            className="path-search"
+                            onChange={(event) => {
+                              model.query = event.currentTarget.value
+                            }}
+                          />
+                        ) : null}
+                        {!model.changes.length ? (
+                          <p data-bucketbranches="">No file or directory changes.</p>
+                        ) : !model.filtered.length ? (
+                          <p data-bucketbranches="">No paths match your search.</p>
+                        ) : null}
+                        {model.filtered.slice(0, model.limit).map((row) => (
+                          <details data-bucketbranches="" key={row.path} className="change">
+                            <summary data-bucketbranches="">
+                              <b data-bucketbranches="" className={row.status}>
+                                {row.status}
+                              </b>{' '}
+                              <span data-bucketbranches="">{row.path}</span>
+                            </summary>
+                            {row.from ? (
+                              <code data-bucketbranches="">
+                                {'Before · '}
+                                {row.from}
+                              </code>
+                            ) : null}
+                            {row.to ? (
+                              <code data-bucketbranches="">
+                                {'After · '}
+                                {row.to}
+                              </code>
+                            ) : null}
+                          </details>
+                        ))}
+                        {model.filtered.length > model.limit ? (
+                          <button
+                            data-bucketbranches=""
+                            type="button"
+                            className="more"
+                            onClick={(event) => {
+                              model.limit += model.pageSize
+                            }}
+                          >
+                            {' Show more ('}
+                            {model.filtered.length - model.limit}
+                            {' remaining) '}
+                          </button>
+                        ) : null}
+                      </Fragment>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {model.hasPrevious ? (
+              <button type="button" data-bucketbranches="" className="more previous-version"
+                disabled={model.busy} onClick={model.previous}>Load previous version</button>
             ) : null}
           </section>
         </div>
