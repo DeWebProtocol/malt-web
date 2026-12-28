@@ -18,8 +18,8 @@ The Console supports:
   same signed Bucket push workflow.
 - local verification and KZG/IPA commitment computation through the pinned
   Rust Core WebAssembly module, with at most one active committer Worker;
-- owner-confirmed logical Bucket deletion, which ends access and releases the
-  Bucket slot without claiming immediate immutable-storage reclamation;
+- a shared account storage quota across any number of hosted Buckets.
+  Archiving a Bucket ends access and retains its immutable history.
 - profile updates;
 - system-administrator user, quota, usage, and tier management.
 
