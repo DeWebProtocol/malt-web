@@ -14,6 +14,7 @@ import {
   registerAccount,
   updateAccountProfile,
   updateAdminUserTier,
+  updatePlanCapacity,
   deletePasskey
 } from '../lib/malt-client.mjs'
 import { createPasskey, loginWithPasskey } from '../lib/webauthn.mjs'
@@ -514,6 +515,35 @@ export function createAccount(state, actions, lifetime) {
     }
   }
 
+  async function changePlanCapacity(plan, quotaBytes) {
+    if (!isAdmin.value || !sessionAuthenticated.value || busy.value) return
+    error.value = ''
+    adminStatus.value = ''
+    busy.value = true
+    try {
+      const updated = await actions.withDaemonTimeout('change plan capacity', (signal) =>
+        updatePlanCapacity({ baseURL: baseURL.value, plan, quotaBytes, signal })
+      )
+      const apply = (user) => user.tier === updated.id ? { ...user, quota_bytes: updated.quota_bytes } : user
+      adminUsers.value = adminUsers.value.map(apply)
+      account.value = apply(account.value)
+      adminOverview.value = {
+        ...adminOverview.value,
+        tiers: adminOverview.value.tiers.map((tier) => tier.id === updated.id ? updated : tier),
+        total_quota_bytes: adminUsers.value.reduce((sum, user) => sum + user.quota_bytes, 0)
+      }
+      adminStatus.value = `Capacity updated for all accounts on ${formatTier(updated.id, updated.quota_bytes)}.`
+      adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
+        fetchAdminOverview({ baseURL: baseURL.value, signal })
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      error.value = adminStatus.value ? `Capacity saved, but statistics could not be refreshed. ${message}` : message
+    } finally {
+      busy.value = false
+    }
+  }
+
   async function changeUserTier(user) {
     if (!isAdmin.value || !sessionAuthenticated.value) return
     error.value = ''
@@ -531,7 +561,7 @@ export function createAccount(state, actions, lifetime) {
       adminUsers.value = adminUsers.value.map((candidate) => (candidate.id === updated.id ? updated : candidate))
       tierDrafts.value[updated.id] = updated.tier
       if (account.value?.id === updated.id) account.value = updated
-      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${formatTier(updated.tier)}.`
+      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${formatTier(updated.tier, updated.quota_bytes)}.`
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )
@@ -564,6 +594,7 @@ export function createAccount(state, actions, lifetime) {
     saveProfile,
     openConsole,
     changeUserTier,
+    changePlanCapacity,
     closeAccountPanel
   }
 }

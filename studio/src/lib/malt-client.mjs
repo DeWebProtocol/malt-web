@@ -323,6 +323,19 @@ export async function fetchAdminUsers({ baseURL, signal }) {
   return values.map(validateAccountUser)
 }
 
+export async function updatePlanCapacity({ baseURL, plan, quotaBytes, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'admin', 'tiers', plan.id])
+  const response = await fetch(url, gatewayRequestOptions(url, '', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_quota_bytes: plan.quota_bytes, quota_bytes: quotaBytes }),
+    signal
+  }))
+  const { tier } = await readJSONResponse(response)
+  if (tier?.id !== plan.id || tier.quota_bytes !== quotaBytes) throw new Error('Invalid plan response')
+  return tier
+}
+
 export async function updateAdminUserTier({ baseURL, userID, tier, signal }) {
   const selectedUserID = String(userID || '').trim()
   if (!selectedUserID) throw new Error('user ID is required')

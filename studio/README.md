@@ -21,7 +21,7 @@ The Console supports:
 - a shared account storage quota across any number of hosted Buckets.
   Archiving a Bucket ends access and retains its immutable history.
 - profile updates;
-- system-administrator user, quota, usage, and tier management.
+- system-administrator user, quota, usage, and tier management. **Administration → Plan capacities** changes storage for all accounts on Free, Standard, Pro, or Ultra. The Gateway supplies current capacities.
 
 The Gateway uses an `HttpOnly` session cookie. The Console stores neither
 passwords nor Passkey private keys. Browser preferences, the signing key

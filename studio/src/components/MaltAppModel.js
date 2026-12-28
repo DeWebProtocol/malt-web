@@ -1,6 +1,6 @@
 import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
-import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier, planLabels } from '../lib/bucket-display.mjs'
+import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
 import { createConsoleKMS, launchEncrypted, providerKey } from '../lib/key-provider.mjs'
 import { kms as signing } from '@dewebprotocol/malt/kms'
 import { browserDeviceName } from '../lib/commit-signing.mjs'
@@ -605,21 +605,7 @@ export function createMaltAppModel(props, effects) {
     const label = account.value?.display_name || account.value?.username || identityLabel.value || 'M'
     return label.slice(0, 1).toUpperCase()
   })
-  const availableTiers = derived(() => {
-    const configured = adminOverview.value?.tiers || adminOverview.value?.by_tier
-    if (configured && typeof configured === 'object' && !Array.isArray(configured)) {
-      const values = Object.keys(configured).filter(Boolean)
-      if (values.length) return values
-    }
-    if (Array.isArray(configured)) {
-      const values = configured
-        .map((tier) => (typeof tier === 'string' ? tier : tier?.id || tier?.name))
-        .map((tier) => String(tier || '').trim())
-        .filter(Boolean)
-      if (values.length) return values
-    }
-    return [...planLabels.keys()]
-  })
+  const availableTiers = derived(() => adminOverview.value?.tiers ?? [])
   const currentLabel = derived(() => (currentPath.value ? `/${currentPath.value}` : '/'))
   const proofText = derived(() => portableProofText(proofView.value))
   const treeIndentBasePx = 12
@@ -1195,6 +1181,7 @@ export function createMaltAppModel(props, effects) {
     saveProfile,
     openConsole,
     changeUserTier,
+    changePlanCapacity,
     closeAccountPanel,
     writerSessionAbortError,
     browserWriterSessionTarget,
@@ -1436,6 +1423,7 @@ export function createMaltAppModel(props, effects) {
       saveProfile,
       openConsole,
       changeUserTier,
+      changePlanCapacity,
       closeAccountPanel,
       refreshBuckets,
       beginBucketCreate,

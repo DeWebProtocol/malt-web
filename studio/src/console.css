@@ -312,6 +312,15 @@ body {
 .malt-app__account-panel-head h2 { font-size: 26px; letter-spacing: -.035em; }
 .malt-app__admin-stats span, .malt-app__admin-table-wrap { background: white; }
 .malt-app__admin-table-wrap { min-width: 0; }
+.plan-capacities { padding: 14px 18px; background: white; border: 1px solid var(--malt-gh-border); border-radius: 10px; }
+.plan-capacities summary { cursor: pointer; font-weight: 600; }
+.plan-capacities p { padding: 10px 0; color: var(--malt-gh-muted); }
+.plan-capacity-row, .plan-capacity-row label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan-capacity-row { padding: 10px 0; border-top: 1px solid var(--malt-gh-border); }
+.plan-capacity-row strong { width: 72px; }
+.plan-capacity-row input { width: 100px; min-width: 0; }
+.plan-capacity-row span { color: var(--malt-gh-muted); }
+.plan-capacity-row button:first-of-type { margin-left: auto; }
 .malt-app__admin-table th { text-align: left; background: #f8faf9; font-size: 12px; }
 .empty-folder { background: white; border-radius: 13px; }
 @media (max-width: 365px) {

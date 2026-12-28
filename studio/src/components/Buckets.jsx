@@ -82,7 +82,7 @@ export default observer(function Buckets({ model }) {
           <span className="usage-number">{Math.round(model.bucketUsagePercent(model.account))}%</span>
           <div className="plan-label">
             <span>Plan</span>
-            <strong>{model.formatTier(model.account?.tier)}</strong>
+            <strong>{model.formatTier(model.account?.tier, model.account?.quota_bytes)}</strong>
             {model.isAdmin ? (
               <button type="button" disabled={model.interactionBusy} onClick={model.openConsole}>
                 Change plan

@@ -79,7 +79,7 @@ export default observer(function AccountSettings({ model }) {
           <div className="malt-app__profile-facts">
             <span>
               <strong>Plan</strong>
-              {model.formatTier(model.account?.tier)}{' '}
+              {model.formatTier(model.account?.tier, model.account?.quota_bytes)}{' '}
               {model.isAdmin ? (
                 <button type="button" disabled={model.interactionBusy} onClick={model.openConsole}>
                   {' Change plan '}
