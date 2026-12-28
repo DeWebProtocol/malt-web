@@ -33,10 +33,14 @@ export function mergeCatalog(fresh, history) {
   validateCatalog({ api: 1, apps: fresh })
   validateCatalog({ api: 1, apps: history })
   if (!fresh.length) throw new Error('Refusing to publish an empty catalog')
-  const apps = [...history]
+  // Keep existing Counter bindings readable after retiring the sample.
+  const apps = history.map(entry =>
+    entry.manifest.id === 'example.counter' && entry.publisherId === 'studio' && entry.status === 'published'
+      ? { ...entry, status: 'unlisted' }
+      : entry)
   for (const entry of fresh) {
     const { id, version } = entry.manifest
-    const prior = history.find(a => a.manifest.id === id && a.manifest.version === version)
+    const prior = apps.find(a => a.manifest.id === id && a.manifest.version === version)
     if (!prior) {
       apps.push(entry)
     } else if (prior.root !== entry.root || prior.sha256 !== entry.sha256 ||

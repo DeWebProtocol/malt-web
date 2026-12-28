@@ -334,16 +334,3 @@ body {
   .profile-security { grid-area: auto; }
   .profile-sections :is(.malt-app__passkeys, .malt-app__profile-form) { max-width: none; padding: 16px; }
 }
-.desktop-obsidian {
-  display: grid;
-  gap: 3px;
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid #ddd2ef;
-  border-radius: 10px;
-  color: #583298;
-  background: #f8f6fc;
-  text-decoration: none;
-}
-.desktop-obsidian span { color: #615d69; font-size: 13px; }
-.desktop-obsidian:hover { border-color: #8467bc; }

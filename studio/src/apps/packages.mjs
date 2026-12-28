@@ -55,6 +55,19 @@ export async function getCatalog(signal = new AbortController().signal) {
     compareVersions(b.manifest.version, a.manifest.version))
 }
 
+// getCatalog orders each app's releases newest first. Installed bindings
+// still need the full catalog, including unlisted versions.
+export function pickerReleases(entries, current) {
+  const seen = new Set()
+  return entries.filter(({ status, manifest, publisherId }) => {
+    if (status !== 'published') return false
+    if (current) return current.pkg.manifest.id === manifest.id && current.publisherId === publisherId
+    if (seen.has(manifest.id)) return false
+    seen.add(manifest.id)
+    return true
+  })
+}
+
 export function findRelease(entries, lock) {
   const entry = entries.find(item => item.manifest.id === lock.id && item.manifest.version === lock.version)
   if (!entry || entry.root !== lock.root) throw new Error('The installed release is unavailable or its root has changed.')

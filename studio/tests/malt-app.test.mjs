@@ -4677,7 +4677,7 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.pushCalls).toHaveLength(0)
   })
 
-  it('exposes the Obsidian handoff only under Apps without passing the account or bucket name', async () => {
+  it('keeps the desktop Obsidian handoff out of hosted bucket creation', async () => {
     installAccountGateway({ restored: true })
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
@@ -4685,9 +4685,8 @@ describe('managed MALT app Bucket login', () => {
     await wrapper.get('.malt-app__bucket-editor input').setValue('Private bucket')
     expect(wrapper.find('.desktop-obsidian').exists()).toBe(false)
     await buttonByText(wrapper, 'Apps').trigger('click')
-    expect(wrapper.get('.desktop-obsidian').attributes()).toMatchObject({
-      href: '?app=obsidian', target: '_blank', rel: 'noopener noreferrer'
-    })
+    expect(wrapper.find('a[href="?app=obsidian"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Obsidian')
     expect(gatewayState.pushCalls).toHaveLength(0)
   })
 

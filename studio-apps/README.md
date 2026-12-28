@@ -25,8 +25,8 @@ npm test
 npm run build
 ```
 
-This builds [Todo](todo/) and [Counter](examples/counter/) from the
-`studioApps` list in [package.json](package.json). The output in `dist/`
+This builds [Todo](todo/) from the `studioApps` list in [package.json](package.json).
+[Counter](examples/counter/) remains a development example. The output in `dist/`
 contains `catalog.json` and immutable `<root>.studio.json` files.
 Use `STUDIO_APPS_OUTPUT_DIR` to choose another catalog directory.
 Use a fresh development output directory for different builds of the

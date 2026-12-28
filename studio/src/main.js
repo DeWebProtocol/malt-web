@@ -6,7 +6,7 @@ import './console.css'
 import './login.css'
 
 const root = createRoot(document.getElementById('app'))
-if (new URLSearchParams(location.search).get('app') === 'obsidian') {
+if (document.querySelector('meta[name="malt-desktop"]') && new URLSearchParams(location.search).get('app') === 'obsidian') {
   import('./components/ObsidianWorkspace.jsx').then(({ default: Workspace }) => root.render(createElement(Workspace)))
 } else {
   root.render(createElement(MaltApp))

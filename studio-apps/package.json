@@ -7,8 +7,7 @@
     "node": ">=22.12.0"
   },
   "studioApps": [
-    "todo",
-    "examples/counter"
+    "todo"
   ],
   "scripts": {
     "setup": "node tools/workspace.mjs setup",

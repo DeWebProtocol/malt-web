@@ -211,12 +211,9 @@ whitespace or U+FEFF.
 See [the Studio runtime guide](RUNTIME.md) for the sandbox, SDK interface,
 permission checks, storage adapters and compatibility tests.
 
-**Create Bucket → Apps → Obsidian** opens a built-in desktop handoff in
-a separate tab. The desktop companion owns creation of a dedicated encrypted
-Bucket and serves this same Console build at `/?app=obsidian`. No account
-session, Bucket key, or note is passed from the hosted Console to that tab.
-Confirm the local account before pairing. The hosted page only provides
-instructions and a link to the default loopback address.
+The Obsidian workspace is paused in hosted Studio. The desktop companion
+can serve it at `/?app=obsidian` with the desktop meta tag. It owns creation
+of a dedicated encrypted Bucket. Confirm the local account before pairing.
 
 The local workspace uses same-origin `POST /__obsidian` with an ephemeral
 desktop access code and omitted browser credentials. Only the companion
@@ -257,8 +254,9 @@ The Vite bundle includes the package format and runtime. For local development,
 run `npm run setup` and `npm run build` in `../studio-apps` before starting
 the Console dev server to serve the catalog at `/studio-apps/catalog.json`.
 
-The Gateway release script builds the
-catalog and ships Todo and Counter as separate JSON packages by default.
+The Gateway release script ships Todo by default. New installations show
+the latest published release of each app. Existing Buckets still resolve
+their pinned versions, including previously installed Counter releases.
 Set `VITE_STUDIO_APP_CATALOG` to an independently hosted catalog URL when
 running the script to skip packaging apps and publish updates separately.
 Local installation and reopening pinned apps work without a catalog.

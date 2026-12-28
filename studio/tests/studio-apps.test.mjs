@@ -6,7 +6,7 @@ import { parseRelease } from '../../studio-apps/release.mjs'
 import { dataChanges, hasAppLayout, installation, readApplication } from '../src/apps/bucket.mjs'
 import {
   approvalIdentity, availableUpdate, checkInstall, createApprovals, findRelease,
-  getCatalog, getPackage, inspectPackage, inspectRelease
+  getCatalog, getPackage, inspectPackage, inspectRelease, pickerReleases
 } from '../src/apps/packages.mjs'
 import { migrationPlan, prepareMigration } from '../src/apps/migration.mjs'
 import { releaseRoot } from '../src/apps/release-root.mjs'
@@ -106,7 +106,13 @@ describe('Studio releases', () => {
     const v9 = { ...entry, root: 'b' + 'c'.repeat(32), manifest: { ...manifest, version: '0.0.9' } }
     v9.file = v9.root + '.studio.json'
     downloads(catalog(entry, v9, newer))
-    expect(await getCatalog()).toEqual([newer, v9, entry])
+    const entries = await getCatalog()
+    expect(entries).toEqual([newer, v9, entry])
+    expect(pickerReleases(entries)).toEqual([newer])
+    expect(pickerReleases(entries, snapshot)).toEqual(entries)
+    const another = { ...entry, manifest: { ...manifest, id: 'other.books' } }
+    expect(pickerReleases([{ ...newer, status: 'unlisted' }, v9, entry, another])).toEqual([v9, another])
+    expect(pickerReleases([{ ...newer, status: 'revoked' }, entry])).toEqual([entry])
     expect(availableUpdate([v9, newer, entry], snapshot)).toBe(newer)
     for (const candidate of [
       entry, { ...newer, status: 'unlisted' }, { ...newer, status: 'revoked' },

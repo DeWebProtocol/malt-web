@@ -172,12 +172,6 @@ export default observer(function Buckets({ model }) {
                       }}
                     />
                   ) : null}
-                  {model.bucketTemplate === 'apps' && !model.interactionBusy ? (
-                    <a href="?app=obsidian" target="_blank" rel="noopener noreferrer" className="desktop-obsidian">
-                      <strong>Obsidian ↗</strong>
-                      <span>Encrypted vaults · Open with MALT Sync for desktop</span>
-                    </a>
-                  ) : null}
                 </div>
                 <label>
                   {' Storage limit '}

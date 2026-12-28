@@ -36,6 +36,16 @@ test('catalog retains pins, owners and revoked status, including concurrent buil
   assert.throws(() => mergeCatalog([release('0.0.2', added.entry.root).entry], [old.entry]))
 })
 
+test('retiring the Studio counter preserves bindings without enabling withdrawn releases', () => {
+  const counter = { ...old.entry, publisherId: 'studio', manifest: { ...old.entry.manifest, id: 'example.counter' } }
+  for (const status of ['published', 'unlisted', 'revoked']) {
+    const prior = { ...counter, status }
+    const { apps } = mergeCatalog([added.entry], [prior])
+    assert.deepEqual(apps.find(app => app.root === prior.root),
+      { ...prior, status: status === 'published' ? 'unlisted' : status })
+  }
+})
+
 async function workspace(t) {
   const temp = await mkdtemp(join(tmpdir(), 'studio-catalog-'))
   t.after(() => rm(temp, { recursive: true, force: true }))

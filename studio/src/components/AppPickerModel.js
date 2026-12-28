@@ -1,5 +1,5 @@
 import { migrationPlan } from '../apps/migration.mjs'
-import { getCatalog, getPackage, inspectRelease } from '../apps/packages.mjs'
+import { getCatalog, getPackage, inspectRelease, pickerReleases } from '../apps/packages.mjs'
 import { transportLimit } from '../../../studio-apps/release.mjs'
 import { cell, derived, bindings } from '../state/store.js'
 export function createAppPickerModel(props, effects) {
@@ -34,13 +34,7 @@ export function createAppPickerModel(props, effects) {
     if (props.localOnly) return
     try {
       const entries = await getCatalog(controller.signal)
-      catalog.value = entries.filter(
-        (entry) =>
-          entry.status === 'published' &&
-          (!props.current ||
-            (props.current.pkg.manifest.id === entry.manifest.id &&
-              props.current.publisherId === entry.publisherId))
-      )
+      catalog.value = pickerReleases(entries, props.current)
     } catch {
       failure.value = 'Store unavailable. You can still preview a local release.'
     } finally {
