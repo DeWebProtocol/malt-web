@@ -50,10 +50,7 @@ export function createVerifier(state, actions, lifetime) {
     verifierWarmupState.value = 'loading'
     const lease = createBrowserVerifierLease()
     verifierLoaderLease = lease
-    const initializing = loadBrowserVerifier({
-      ...localVerifierOptions(),
-      lease
-    })
+    const initializing = startVerifier(lease)
     lifetime.verifierLoaderPromise = initializing
     void initializing.then(
       () => {
@@ -83,11 +80,20 @@ export function createVerifier(state, actions, lifetime) {
     return initializing
   }
 
-  function localVerifierOptions() {
-    return {
-      wasmURL: actions.verifierWasmURL(),
-      beforeWorkerStart: guardConsoleAssetStart
+  async function startVerifier(lease, channel) {
+    let wasmURL = actions.verifierWasmURL()
+    if (typeof wasmURL !== 'string') {
+      wasmURL = await wasmURL
+      // A release during the shared download must not revive a retired lease.
+      const current = channel === 'explorer' ? explorerVerifierLoaderLease : verifierLoaderLease
+      if (lease !== current || !lifetime.componentActive) throw verifierAbortError()
     }
+    return loadBrowserVerifier({
+      wasmURL,
+      beforeWorkerStart: guardConsoleAssetStart,
+      lease,
+      ...(channel ? { channel } : {})
+    })
   }
 
   function releaseLocalVerifier() {
@@ -107,11 +113,7 @@ export function createVerifier(state, actions, lifetime) {
     }
     const lease = createBrowserVerifierLease()
     explorerVerifierLoaderLease = lease
-    const initializing = loadBrowserVerifier({
-      ...localVerifierOptions(),
-      channel: 'explorer',
-      lease
-    })
+    const initializing = startVerifier(lease, 'explorer')
     explorerVerifierLoaderPromise = initializing
     void initializing.catch((err) => {
       if (explorerVerifierLoaderPromise !== initializing) return

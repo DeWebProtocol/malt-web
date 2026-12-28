@@ -394,8 +394,15 @@ By default Studio loads those binaries from its own origin. Set
 `VITE_MALT_STATIC_ORIGIN` at build time to a trusted HTTPS origin with no
 path to serve versioned WASM and the adjacent KZG precomputation table.
 That origin must serve the same files under the same paths, allow cross-origin
-reads from Studio and return `application/wasm` for WebAssembly. Worker scripts,
-the writer controller, the entrypoint and `/api` stay on the Studio origin.
+reads from Studio and return `application/wasm` for WebAssembly and
+`application/octet-stream` for the table. Keep the complete versioned files
+on Studio as well. Studio checks each CDN download against the pinned SDK
+SHA-256 digest. A failed request, redirect, incorrect type, integrity failure
+or timeout selects the same path on Studio for that file for the rest of
+the page lifetime. The download deadline is 1.5 seconds for each WASM file
+and 3 seconds for the larger table. KZG requests both files in parallel.
+IPA skips the table. Worker scripts, the writer controller, the entrypoint
+and `/api` stay on the Studio origin.
 Before starting or recovering the verifier Worker, or loading a deferred
 syntax-highlighting bundle, the Console revalidates the active entrypoint and
 reloads if an atomic deployment replaced the release behind an older open tab.
