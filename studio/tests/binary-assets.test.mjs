@@ -61,7 +61,7 @@ test('abort a stalled response body and return the versioned local URL', async (
     blob: () => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
   }))
   const result = verifierWasmURL(version, 'https://slow.example')
-  await vi.advanceTimersByTimeAsync(1500)
+  await vi.advanceTimersByTimeAsync(3000)
   expect(await result).toBe(path)
 })
 

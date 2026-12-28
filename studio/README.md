@@ -399,10 +399,19 @@ reads from Studio and return `application/wasm` for WebAssembly and
 on Studio as well. Studio checks each CDN download against the pinned SDK
 SHA-256 digest. A failed request, redirect, incorrect type, integrity failure
 or timeout selects the same path on Studio for that file for the rest of
-the page lifetime. The download deadline is 1.5 seconds for each WASM file
-and 3 seconds for the larger table. KZG requests both files in parallel.
-IPA skips the table. Worker scripts, the writer controller, the entrypoint
-and `/api` stay on the Studio origin.
+the page lifetime. The download deadline is 3 seconds for each WASM file
+and 5 seconds for the larger table. KZG requests both files in parallel.
+IPA skips the table. Worker scripts, the writer controller and `/api` stay on
+the Studio origin.
+
+With a static origin configured, a small same-origin startup module loads
+the entry JS and CSS with build-time integrity hashes. A service worker
+tries the CDN for those two files with independent 1.5 second deadlines.
+It returns verified bytes at the original URLs so module imports and Worker
+URLs still resolve against Studio. Unsupported browsers and installations
+with another service worker use the original URLs directly. Serve
+`/studio-static.js` as JavaScript from the Studio root. The service worker
+does not store responses or handle navigation, API calls or unmarked files.
 Before starting or recovering the verifier Worker, or loading a deferred
 syntax-highlighting bundle, the Console revalidates the active entrypoint and
 reloads if an atomic deployment replaced the release behind an older open tab.

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { readFile } from 'node:fs/promises'
+import { staticEntryPlugin } from './scripts/static-entry.mjs'
 import {
   maltWasmAssetsDirectory,
   versionedWasmAssetsPlugin
@@ -26,7 +27,8 @@ export default defineConfig({
         })
       }
     },
-    versionedWasmAssetsPlugin()
+    versionedWasmAssetsPlugin(),
+    staticEntryPlugin()
   ],
   server: {
     fs: { allow: ['.', '../studio-apps/dev', '../studio-apps/format.mjs', '../studio-apps/release.mjs'] },

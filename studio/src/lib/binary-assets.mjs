@@ -16,7 +16,7 @@ function staticOrigin(value) {
 async function download(url, digest, type) {
   const abort = new AbortController()
   // The precomputation table is about four times larger than a WASM module.
-  const timer = setTimeout(() => abort.abort(), type === 'application/wasm' ? 1500 : 3000)
+  const timer = setTimeout(() => abort.abort(), type === 'application/wasm' ? 3000 : 5000)
   try {
     const integrity = 'sha256-' + btoa(String.fromCharCode(...digest.match(/../g).map(b => parseInt(b, 16))))
     const response = await fetch(url, {
