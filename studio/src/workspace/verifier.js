@@ -85,7 +85,7 @@ export function createVerifier(state, actions, lifetime) {
 
   function localVerifierOptions() {
     return {
-      wasmURL: actions.verifierAssetURL('malt-verifier.wasm'),
+      wasmURL: actions.verifierWasmURL(),
       beforeWorkerStart: guardConsoleAssetStart
     }
   }

@@ -613,7 +613,7 @@ export function createWriter(state, actions, lifetime, effects) {
     const initializing = (async () => {
       await actions.guardConsoleAssetStart()
       return createBrowserMaltWriter({
-        baseURL: actions.writerAssetBaseURL(),
+        ...actions.writerAssets(),
         browserOrigin: window.location.origin,
         ipaPreference: ipaWriterPreference.value,
         beforeWorkerStart: actions.guardConsoleAssetStart,

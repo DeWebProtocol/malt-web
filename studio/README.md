@@ -390,6 +390,12 @@ verification is pending, unverified file actions stay locked while safe Bucket
 navigation and the account menu remain available.
 Official release builds stamp the entry bundle with the Gateway commit and
 publish verifier and writer assets in checksum-derived directories.
+By default Studio loads those binaries from its own origin. Set
+`VITE_MALT_STATIC_ORIGIN` at build time to a trusted HTTPS origin with no
+path to serve versioned WASM and the adjacent KZG precomputation table.
+That origin must serve the same files under the same paths, allow cross-origin
+reads from Studio and return `application/wasm` for WebAssembly. Worker scripts,
+the writer controller, the entrypoint and `/api` stay on the Studio origin.
 Before starting or recovering the verifier Worker, or loading a deferred
 syntax-highlighting bundle, the Console revalidates the active entrypoint and
 reloads if an atomic deployment replaced the release behind an older open tab.

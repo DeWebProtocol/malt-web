@@ -1,4 +1,5 @@
 import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
+import { verifierWasmURL, writerAssets } from '../lib/binary-assets.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
 import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
 import { createConsoleKMS, launchEncrypted, providerKey } from '../lib/key-provider.mjs'
@@ -93,15 +94,6 @@ export function createMaltAppModel(props, effects) {
     return path
   }
 
-  function verifierAssetURL(filename) {
-    const directory = verifierAssetVersion ? `/verifier/${verifierAssetVersion}` : '/verifier'
-    return withBase(`${directory}/${filename}`)
-  }
-
-  function writerAssetBaseURL() {
-    const directory = writerAssetVersion ? `/writer/${writerAssetVersion}/` : '/writer/'
-    return withBase(directory)
-  }
   const baseURL = cell(defaultGatewayURL)
   const apiKey = cell('')
   const authView = cell('login')
@@ -1110,8 +1102,8 @@ export function createMaltAppModel(props, effects) {
   // This object stays inside Studio. App frames receive only SDK messages.
   const actions = {
     withBase,
-    verifierAssetURL,
-    writerAssetBaseURL,
+    verifierWasmURL: () => verifierWasmURL(verifierAssetVersion),
+    writerAssets: () => writerAssets(writerAssetVersion),
     kmsAccount,
     storedChoice,
     signingClient,
