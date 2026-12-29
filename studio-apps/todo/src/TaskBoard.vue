@@ -91,6 +91,10 @@ function stop() { over.value = ''; moving.value = null }
             :disabled="!plan(t,'done')" @change="check(t)">
           <button class="card-title" @click="open(t.id)">{{ t.title }}</button>
           <template v-if="c.id==='doing'">
+            <div v-if="t.children.length" class="card-progress">
+              <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
+              <span>{{ t.finished }}/{{ t.total }}</span>
+            </div>
             <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' 截止'" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
             <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
           </template>
@@ -104,10 +108,6 @@ function stop() { over.value = ''; moving.value = null }
         </div>
         <p v-if="c.id==='todo' && t.description" class="card-desc">{{ summary(t.description) }}</p>
         <template v-if="c.id==='doing' && t.children.length">
-          <div class="card-progress">
-            <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
-            <span>{{ t.finished }}/{{ t.total }}</span>
-          </div>
           <div class="card-checklist" :aria-label="t.title+'子任务'" role="group">
             <div v-for="child in checklist(t,expanded)" :key="child.id" class="check-item"
               :style="{ '--indent':child.path.length-t.path.length-1 }"
@@ -157,8 +157,10 @@ function stop() { over.value = ''; moving.value = null }
 .todo .work-card .check-name { font-size:13px; font-weight:450; min-height:32px }
 .todo .work-card .check-name:hover { color:var(--green); text-decoration:underline }
 .work-card .card-desc { color:var(--muted); margin:4px 0 1px; font-size:12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
-.card-progress { margin:5px 0 6px; gap:10px; color:var(--accent); font:500 11px/1.4 system-ui }
-.card-progress progress { flex:1; min-width:0; appearance:none; height:5px; border:0; border-radius:5px; overflow:hidden; background:#f2efe9; accent-color:#d58b26 }
+.todo .work-card .card-title:has(+ .card-progress) { flex:0 1 auto }
+.card-progress { flex:none; margin-right:auto; gap:6px; color:var(--muted); font:500 11px/1.4 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
+.card-progress progress { width:clamp(36px,16cqi,64px); appearance:none; height:5px; border:0; border-radius:5px; overflow:hidden; background:#f2efe9; accent-color:#d58b26 }
+.card-checklist { margin-top:6px }
 .card-progress progress::-webkit-progress-bar { background:#f2efe9 }
 .card-progress progress::-webkit-progress-value { background:#d58b26; border-radius:5px }
 .check-item { padding-left:calc(var(--indent) * 12px); min-height:34px }
@@ -177,6 +179,7 @@ function stop() { over.value = ''; moving.value = null }
 .card-move select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .doing-label { color:#99570e; background:#fef4df; padding:1px 6px; border-radius:5px; white-space:nowrap }
 @container card (max-width:255px) {
+  .card-progress progress { display:none }
   .check-item time { display:none }
   .check-item { gap:5px; padding-left:calc(var(--indent) * 6px) }
 }
