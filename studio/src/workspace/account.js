@@ -94,12 +94,21 @@ export function createAccount(state, actions, lifetime) {
     let accountConfirmed = false
     try {
       baseURL.value = actions.browserGatewayBaseURL()
-      const user = await actions.withDaemonTimeout(
+      const directBucket = !expectedAccount && actions.currentAppRouteState()?.bucketID
+      const [user, access] = await actions.withDaemonTimeout(
         'restore account session',
-        (signal) => fetchAccountProfile({ baseURL: baseURL.value, signal }),
+        async (signal) => {
+          // Keep profile failures distinct from an authenticated account
+          // whose Bucket list failed, regardless of response order.
+          const profile = fetchAccountProfile({ baseURL: baseURL.value, signal })
+          const access = directBucket ? loadAccountAccess(signal) : null
+          void access?.catch(() => {})
+          const user = await profile
+          accountConfirmed = true
+          return [user, await access]
+        },
         timeoutMs
       )
-      accountConfirmed = true
       if (!actions.accountAccessIsCurrent(generation)) return
       if (
         expectedAccount &&
@@ -107,7 +116,7 @@ export function createAccount(state, actions, lifetime) {
       ) {
         throw new SessionIntegrityError('Gateway cookie session changed identity; sign in again')
       }
-      await establishAccountSession(user, timeoutMs, () => actions.accountAccessIsCurrent(generation))
+      await establishAccountSession(user, timeoutMs, () => actions.accountAccessIsCurrent(generation), access)
     } catch (err) {
       if (!actions.accountAccessIsCurrent(generation)) return
       clearAuthentication({ preserveAuthDrafts: true })
@@ -246,10 +255,18 @@ export function createAccount(state, actions, lifetime) {
     }
   }
 
+  function loadAccountAccess(signal) {
+    return Promise.all([
+      fetchGatewayIdentity({ baseURL: baseURL.value, apiKey: '', signal }),
+      fetchBuckets({ baseURL: baseURL.value, apiKey: '', signal })
+    ])
+  }
+
   async function establishAccountSession(
     user,
     timeoutMs = daemonRequestTimeoutMs,
-    isCurrent = () => lifetime.componentActive
+    isCurrent = () => lifetime.componentActive,
+    access = null
   ) {
     if (!isCurrent()) return
     const requestedRoute = actions.currentAppRouteState()
@@ -258,17 +275,8 @@ export function createAccount(state, actions, lifetime) {
     buckets.value = []
     actions.resetBucketWorkspace()
 
-    let nextIdentity
-    let nextBuckets
-    ;[nextIdentity, nextBuckets] = await actions.withDaemonTimeout(
-      'load account',
-      (signal) =>
-        Promise.all([
-          fetchGatewayIdentity({ baseURL: baseURL.value, apiKey: '', signal }),
-          fetchBuckets({ baseURL: baseURL.value, apiKey: '', signal })
-        ]),
-      timeoutMs
-    )
+    const [nextIdentity, nextBuckets] = access ??
+      await actions.withDaemonTimeout('load account', loadAccountAccess, timeoutMs)
     if (!isCurrent()) return
     assertSessionAccount(nextIdentity, user, nextBuckets)
     error.value = ''

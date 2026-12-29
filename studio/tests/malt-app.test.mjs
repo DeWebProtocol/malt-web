@@ -95,6 +95,7 @@ vi.mock("../src/lib/malt-client.mjs", async (importOriginal) => {
   }
   return {
     ...actual,
+    prefetchBucketSigning: vi.fn(() => () => undefined),
 		fetchBranchCommit: vi.fn(async (access, head) => gatewayState.verifyCommit?.(head)),
 		watchBucketHead: vi.fn(async (options) => {
 			gatewayState.headObserver = options
@@ -582,6 +583,7 @@ function installAccountGateway({
       return new Response(null, { status: 204 })
     }
     if (url.pathname === '/api/v1/profile') {
+      if (session && profileGate) await profileGate.promise
       if (!session) {
         if (profileGate) await profileGate.promise
         return jsonResponse({ message: 'authentication required' }, 401)
@@ -1291,6 +1293,23 @@ describe('managed MALT app Bucket login', () => {
     wrapper?.unmount()
     wrapper = undefined
     vi.unstubAllGlobals()
+  })
+
+  it('overlaps direct Bucket discovery but waits for the matching account before opening', async () => {
+    const selected = bucket('parallel', 'owner')
+    const profileGate = deferred()
+    const requests = installAccountGateway({ restored: true, buckets: [selected], profileGate })
+    window.history.replaceState({}, '', '/' + selected.id)
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(requests.map(({ url }) => url.pathname)).toEqual(expect.arrayContaining([
+      '/api/v1/me', '/api/v1/buckets', '/api/v1/profile'
+    ]))
+    expect(requests.some(({ url }) => url.pathname.includes(selected.id))).toBe(false)
+    profileGate.resolve()
+    await flushPromises()
+    expect(requests.some(({ url }) => url.pathname.includes(selected.id))).toBe(true)
+    expect(requests.filter(({ url }) => url.pathname === '/api/v1/me')).toHaveLength(1)
   })
 
   it('only launches an encrypted Bucket in the extension and never opens its workspace', async () => {

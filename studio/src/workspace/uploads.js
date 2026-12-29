@@ -484,6 +484,7 @@ export function createUploads(state, actions, lifetime) {
 
   async function publishUnixFSWrites({
     mergePolicy,
+    takeSigningInfo,
     uploadContext,
     currentRoot,
     writes,
@@ -526,7 +527,8 @@ export function createUploads(state, actions, lifetime) {
         finalTransactionID,
         finalWrite,
         writes,
-        mergePolicy
+        mergePolicy,
+        takeSigningInfo
       )
       publication = pushed
       uploadResult.value = {

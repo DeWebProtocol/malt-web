@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { createBranchCommitReader, fetchBranchCommit, pushBucketRoot } from '../src/lib/malt-client.mjs'
+import { createBranchCommitReader, fetchBranchCommit, prefetchBucketSigning, pushBucketRoot } from '../src/lib/malt-client.mjs'
 import { browserDeviceName, browserSigningKey, parseSigningKey, signPush, signingKeyID, verifyCommit } from '../src/lib/commit-signing.mjs'
 
 it('matches the Go Ed25519 vector, including non-ASCII text, and rejects altered fields', async () => {
@@ -70,6 +70,26 @@ function fastForward(body) {
   const head = { bucket_id: 'bk', name: 'main', state: 'open', kind: 'main', root: commit.root, revision: 1, commit_id: commit.id }
   return new Response(JSON.stringify({ status: 'fast_forward', commit, candidate: commit, head }), { status: 201 })
 }
+
+it('only reuses the completed signing lookup for a single matching push', async () => {
+  const controller = new AbortController()
+  vi.stubGlobal('fetch', vi.fn(async (input, options) =>
+    new URL(input).pathname.endsWith('/signing-info')
+      ? json({ author: 'alice', merge_key: 'merge' }) : fastForward(options.body)))
+  const takeSigningInfo = prefetchBucketSigning(access, controller.signal)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const request = { ...access, takeSigningInfo, kms: { sign: signPush }, candidateRoot: ssh.root, baseRevision: 0 }
+  await pushBucketRoot({ ...request, pushID: 'first' })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await pushBucketRoot({ ...request, pushID: 'second' })
+  expect(fetch).toHaveBeenCalledTimes(4)
+  for (const change of [{ apiKey: 'other' }, { bucketID: 'other' }, { baseURL: 'https://other.test' }]) {
+    const take = prefetchBucketSigning(access, controller.signal)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(take({ ...access, ...change })).toBeUndefined()
+    expect(take(access)).toBeUndefined()
+  }
+})
 
 it('reuses the signed Push without prompting the KMS again after a lost response', async () => {
   const kms = { sign: vi.fn(signPush) }

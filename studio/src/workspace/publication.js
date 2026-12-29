@@ -7,6 +7,7 @@ import {
   completeBucketWriteIntentBatch,
   bucketWriteScopeKey,
   createBucketScope,
+  prefetchBucketSigning,
   pushBucketRoot,
   materializeUnixFSWriteIntents,
   readBucketWriteIntentQueue,
@@ -169,6 +170,7 @@ export function createPublication(state, actions, lifetime) {
       writeOperationPending.value = true
       actions.cancelSelectedWriterSessionWarmup()
       let operationWriterBinding = null
+      let takeSigningInfo
       try {
         await actions.requireSession('write', scope)
         if (!actions.bucketScopeIsCurrent(scope)) throw new Error('Bucket changed during the write')
@@ -194,6 +196,9 @@ export function createPublication(state, actions, lifetime) {
               onPhase: (phase) => actions.updateUploadPhaseStatus(phase, writeTransactionStatus)
             })
             operationWriterBinding = preparedWriter.binding
+            takeSigningInfo = prefetchBucketSigning(
+              uploadContext.access, AbortSignal.any([signal, AbortSignal.timeout(3000)])
+            )
             const result = await materializeUnixFSWriteIntents({
               ...actions.unixFSWriteOptions(uploadContext.access, uploadContext.root),
               writer: preparedWriter.writer,
@@ -214,6 +219,7 @@ export function createPublication(state, actions, lifetime) {
         updateQueuedWriteIntentCount(completeBucketWriteIntentBatch(writeQueues, scope, batchID))
         writeTransactionStatus.value = ''
         await actions.publishUnixFSWrites({
+          takeSigningInfo,
           mergePolicy: intents[0].atomicGroup ? 'preserve' : undefined,
           uploadContext,
           currentRoot: transaction.newRoot,
@@ -299,9 +305,9 @@ export function createPublication(state, actions, lifetime) {
     }
   }
 
-  function sendPendingPush(pending) {
+  function sendPendingPush(pending, takeSigningInfo) {
     const epoch = lifetime.workspaceEpoch
-    const result = publishPendingPush(pending)
+    const result = publishPendingPush(pending, takeSigningInfo)
     const refresh = result.then(
       async (publication) => {
         const { scope } = pending
@@ -331,7 +337,7 @@ export function createPublication(state, actions, lifetime) {
     return result
   }
 
-  async function publishPendingPush(pending) {
+  async function publishPendingPush(pending, takeSigningInfo) {
     const { scope, paths, provider, ...request } = pending
     const key = bucketWriteScopeKey(scope)
     await actions.requireSession('write', scope)
@@ -348,6 +354,7 @@ export function createPublication(state, actions, lifetime) {
       (signal) =>
         pushBucketRoot({
           ...request,
+          takeSigningInfo,
           kms: actions.signingClient(),
           baseURL: scope.baseURL,
           bucketID: scope.bucketID,
@@ -377,7 +384,7 @@ export function createPublication(state, actions, lifetime) {
     return { ...result, observedHead }
   }
 
-  function pushUploadedCandidate(candidateRoot, base, transactionID, write, writes, mergePolicy) {
+  function pushUploadedCandidate(candidateRoot, base, transactionID, write, writes, mergePolicy, takeSigningInfo) {
     const scope = assertBucketScope(base, actions.currentBucketScope())
     const receipt = write?.response?.receipt
     if (
@@ -407,7 +414,7 @@ export function createPublication(state, actions, lifetime) {
       message: 'web upload'
     })
     runInAction(() => pendingPushes.set(key, pending))
-    return sendPendingPush(pending)
+    return sendPendingPush(pending, takeSigningInfo)
   }
   return {
     newWriteID,

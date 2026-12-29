@@ -481,6 +481,21 @@ async function signingInfo(baseURL, bucketID, apiKey, signal) {
 	return info
 }
 
+// An in-flight write can overlap identity lookup with uploading its data.
+// Only consume a completed lookup once, for the same access and a fresh push.
+export function prefetchBucketSigning({ baseURL, bucketID, apiKey }, signal) {
+	const start = performance.now()
+	let ready
+	let consumed = false
+	void signingInfo(baseURL, bucketID, apiKey, signal).then(info => { ready = info }, () => {})
+	return access => {
+		if (consumed) return
+		consumed = true
+		if (!signal.aborted && performance.now() - start < 3000 &&
+			access.baseURL === baseURL && access.bucketID === bucketID && access.apiKey === apiKey) return ready
+	}
+}
+
 export function fetchBranchCommit(access, branch) {
 	return createBranchCommitReader(access)(branch)
 }
@@ -708,6 +723,7 @@ async function sendIdempotentWrite(url, options) {
 
 export async function pushBucketRoot({
 	kms,
+	takeSigningInfo,
 	retryState,
 	baseURL,
 	bucketID,
@@ -741,7 +757,8 @@ export async function pushBucketRoot({
 	const populatedBase = Boolean(selectedBaseCommit && selectedBaseRoot && selectedBaseRevision >= 1)
 	if (!emptyBase && !populatedBase) throw new Error('Bucket base commit, root, and revision must describe one observation')
 	const url = buildBucketURL(baseURL, bucketID, ['push'])
-	const info = await signingInfo(baseURL, selectedBucket, apiKey, signal)
+	const info = (!retryState?.signed && takeSigningInfo?.({ baseURL, bucketID: selectedBucket, apiKey })) ||
+		await signingInfo(baseURL, selectedBucket, apiKey, signal)
 	// The policy must be identical on the wire, in the signature and on retry.
 	// Leave it absent for ordinary Files pushes, which allow automatic merges.
 	const request = Object.freeze({
