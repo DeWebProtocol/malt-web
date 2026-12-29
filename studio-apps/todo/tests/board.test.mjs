@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { boardMove, boardTasks } from '../src/board.mjs'
+import { applyBoardMove, boardMove, boardRows, boardTasks, planBoardMove } from '../src/board.mjs'
 import { buildTree, editTask, validateTodo } from '../src/model.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 import { todoChanges, readTodo } from '../src/records.mjs'
@@ -38,6 +38,48 @@ it('respects blockers and the waiting and acceptance workflow', () => {
     for (const dest of ['doing','done']) assert.equal(boardMove(tree.nodes.get(id),dest),null)
   }
   assert.throws(() => validateTodo(editTask(state,'5',{doing:'yes'})))
+})
+
+it('groups nested tasks by lane, retaining the parent drag target when folded', () => {
+  const tree = buildTree(sampleTodo().tasks)
+  const lanes = boardTasks(tree, 'release')
+  const visible = (lane, hidden = []) => boardRows(tree, lanes[lane], new Set(hidden)).map(t => t.id)
+  assert.deepEqual(visible('todo'), ['1','2','4','5','6'])
+  assert.deepEqual(visible('todo',['2']), ['1','2','5','6'])
+  assert.deepEqual(visible('todo',['1']), ['1'])
+  assert.deepEqual(visible('done'), ['1','2','3'])
+})
+
+it('moves a parent across nested levels in one patch and reopens only from Done', () => {
+  const state = editTask(sampleTodo(), '5', { doing:true })
+  const tree = buildTree(state.tasks)
+  const plan = planBoardMove(tree.nodes.get('1'), 'todo', 'done')
+  assert.equal(plan.otherLane, 1)
+  const after = validateTodo(applyBoardMove(state, plan.changes))
+  assert.deepEqual(todoChanges(state,after).map(c => c.path), ['tasks/4.json','tasks/5.json','tasks/6.json'])
+  const complete = buildTree(after.tasks)
+  assert.equal(complete.nodes.get('1').done, true)
+  assert.equal(planBoardMove(complete.nodes.get('1'), 'todo', 'doing'), null)
+  const reopen = planBoardMove(complete.nodes.get('2'), 'done', 'todo')
+  assert.deepEqual([...reopen.changes.keys()], ['3','4'])
+  const restart = planBoardMove(tree.nodes.get('1'), 'todo', 'doing')
+  assert.deepEqual([...restart.changes.keys()], ['4','6'])
+  assert.equal(planBoardMove(tree.nodes.get('1'), 'todo', 'todo'), null)
+})
+
+it('skips protected descendants and rejects an otherwise empty group update', () => {
+  let state = editTask(sampleTodo(), '4', { stage:'waiting', waitingFor:'审核' })
+  state = editTask(state, '5', { stage:'review' })
+  const parent = () => buildTree(state.tasks).nodes.get('1')
+  const plan = planBoardMove(parent(), 'todo', 'done')
+  assert.equal(plan.skipped, 2)
+  assert.deepEqual([...plan.changes.keys()], ['6'])
+  state = editTask(state, '6', { dependsOn:['8'] })
+  assert.equal(planBoardMove(parent(), 'todo', 'doing'), null)
+  assert.equal(planBoardMove(parent(), 'todo', 'done'), null)
+  state = editTask(state, '5', { stage:'ready', doing:true })
+  assert.equal(planBoardMove(parent(), 'todo', 'done'), null)
+  assert.equal(planBoardMove(parent(), 'doing', 'done').changes.size, 1)
 })
 
 it('includes an active task scheduled for later in Now without changing its schedule', () => {

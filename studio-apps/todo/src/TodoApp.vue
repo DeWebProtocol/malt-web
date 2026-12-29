@@ -4,6 +4,7 @@ import DayView from './DayView.vue'
 import CalendarBoard from './CalendarBoard.vue'
 import TaskGraph from './TaskGraph.vue'
 import TaskBoard from './TaskBoard.vue'
+import { applyBoardMove, columns, planBoardMove } from './board.mjs'
 import { project, clock, checkAt } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
 import { usePages } from './routes.mjs'
@@ -48,8 +49,24 @@ const dialog = ref()
 const from = ref('now')
 const fromList = ref(null)
 let returnScroll = 0
+const groupNotice = ref('')
+function moveOnBoard(id, from, to) {
+  if (!writable.value || editor.value) return
+  const task = tree.value.nodes.get(id)
+  const plan = planBoardMove(task, from, to)
+  if (!plan) return
+  const before = state.value
+  change(applyBoardMove(before, plan.changes))
+  if (undo.value === before && task.children.length) {
+    const name = columns.find(c => c.id === to).name
+    groupNotice.value = plan.changes.size + ' 项移至' + name +
+      (plan.skipped ? '，跳过 ' + plan.skipped + ' 项' : '') + ' · ' + task.title
+  }
+}
+watch(undo, () => { groupNotice.value = '' }, { flush: 'sync' })
 const undoNotice = computed(() => {
   if (!undo.value) return ''
+  if (groupNotice.value) return groupNotice.value
   const before = undo.value.tasks
   const after = state.value.tasks
   if (before.length > after.length) {
@@ -317,7 +334,7 @@ function pathLabel(t) {
             <CalendarBoard v-if="view==='calendar'" :tree="tree" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
             <TaskBoard v-else-if="view==='board'" :tree="tree" :lists="state.lists" :today="today" :filter="boardList"
-              :writable="writable" @open="openTask" @patch="patch" @waiting="show('waiting')" />
+              :writable="writable" @open="openTask" @move="moveOnBoard" @waiting="show('waiting')" />
             <TaskGraph v-else-if="view==='graph'" :tree="tree" :writable="writable"
               @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
             <DayView v-else :view="view" :tree="tree" :model="day" :now="now" :writable="writable" :energy="energy"

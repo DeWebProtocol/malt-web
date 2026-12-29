@@ -1,7 +1,7 @@
 {
   "id": "studio.todo",
   "name": "Todo",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "打开就知道现在做什么。用任务树与依赖图拆解目标，拖动日程，跟进等待与验收。",
   "api": 1,
   "entry": "index.html",
