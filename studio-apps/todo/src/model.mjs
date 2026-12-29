@@ -28,15 +28,15 @@ export function validDay(day) {
 export function validateTodo(value) {
   if (!Array.isArray(value?.lists) || !value.lists.length || value.lists.length > maxLists ||
       !Array.isArray(value.tasks) || value.tasks.length > maxTasks) {
-    throw new Error('每个应用支持 1–50 个清单，最多 500 个任务节点。')
+    throw new Error('含收集箱在内最多支持 50 个项目、500 个任务节点。')
   }
   const lists = value.lists.map(({ id, name }) => {
-    if (!validId(id) || !text(name, 40)) throw new Error('清单数据无效。')
+    if (!validId(id) || !text(name, 40)) throw new Error('项目数据无效。')
     return { id, name }
   })
   const ids = new Set(lists.map(l => l.id))
   if (ids.size !== lists.length || new Set(lists.map(l => l.name)).size !== lists.length) {
-    throw new Error('清单重复。')
+    throw new Error('项目重复。')
   }
   const tasks = value.tasks.map(task => {
     const { id, listId, parentId, title, description, priority, dueDate, completed, order } = task
@@ -59,11 +59,19 @@ export function validateTodo(value) {
         typeof waitingFor !== 'string' || waitingFor.length > 140 ||
         [expected, followUp, deferred].some(v => v !== '' && (typeof v !== 'string' ||
           !validDay(v.slice(0,10)) || !/^.{10}T([01]\d|2[0-3]):[0-5]\d$/.test(v))) ||
+        (task.completedOn !== undefined && !validDay(task.completedOn)) ||
         (today !== '' && !validDay(today))) throw new Error('请检查预计用时、状态和跟进时间。')
     return { ...task }
   }).sort((a,b) => a.order - b.order || a.id.localeCompare(b.id))
   buildTree(tasks)
-  return { lists, tasks }
+  const { habits = [] } = value
+  if (!Array.isArray(habits) || habits.some(h => !validId(h?.id) || !text(h.name,50) ||
+      !Number.isInteger(h.goal) || h.goal < 1 || h.goal > 7 || !Array.isArray(h.dates) ||
+      !h.dates.every(validDay) || new Set(h.dates).size !== h.dates.length) ||
+      new Set(habits.map(h => h.id)).size !== habits.length) throw new Error('请检查习惯名称、每周目标及打卡日期。')
+  if (new Set(habits.map(h => h.name)).size !== habits.length) throw new Error('习惯名称重复。')
+  if (new TextEncoder().encode(JSON.stringify(habits)).length > 65536) throw new Error('习惯记录已满，无法继续添加。')
+  return { lists, tasks, habits }
 }
 
 export function buildTree(tasks) {
@@ -74,7 +82,7 @@ export function buildTree(tasks) {
     if (t.parentId === null) roots.push(t)
     else {
       const parent = nodes.get(t.parentId)
-      if (!parent || parent.listId !== t.listId) throw new Error('找不到同一清单内的上级任务。')
+      if (!parent || parent.listId !== t.listId) throw new Error('找不到同一项目内的上级任务。')
       parent.children.push(t)
     }
   }
@@ -138,6 +146,7 @@ export function buildTree(tasks) {
 export function eligibleParents(tree, t) {
   return [...tree.nodes.values()].filter(p =>
     p.listId === t.listId && p.id !== t.id && !p.path.includes(t.id) &&
+    (!['waiting','review'].includes(p.stage) || p.id === t.parentId) &&
     p.path.length + 1 + t.height <= maxDepth)
 }
 
@@ -160,16 +169,17 @@ export function editTask(state, id, patch) {
   return { ...state, tasks: state.tasks.map(t => t.id === id ? { ...t, ...patch } : t) }
 }
 
-export function moveTask(state, id, parentId) {
+export function moveTask(state, id, parentId, destination) {
   const tree = buildTree(state.tasks)
   const task = tree.nodes.get(id)
   const parent = tree.nodes.get(parentId)
   if (!task) throw new Error('找不到要移动的任务。')
-  if (parentId === task.parentId) return state
+  if (parentId === task.parentId && (!destination || destination === task.listId)) return state
   if (parentId !== null && !parent) throw new Error('找不到目标任务。')
   if (parent && (parent.id === id || parent.path.includes(id))) throw new Error('不能移到自己或自己的子任务下。')
   if (parent && parent.path.length + 1 + task.height > maxDepth) throw new Error('任务最多支持五层。')
-  const listId = parent?.listId ?? task.listId
+  if (parent && destination && parent.listId !== destination) throw new Error('上级任务不在目标项目内。')
+  const listId = parent?.listId ?? destination ?? task.listId
   const order = Math.max(0, ...state.tasks.map(node => node.order)) + 1
   return validateTodo({ ...state, tasks: state.tasks.map(node => {
     if (node.id === id) {

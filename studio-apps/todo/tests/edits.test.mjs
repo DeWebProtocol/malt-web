@@ -185,7 +185,9 @@ it('preserves an open draft on a concurrent update and refuses to submit stale f
 it('recognizes a confirmed snapshot even if the host reordered object keys', async () => {
   const { props, state, conflict, change, dirty } = fixture()
   await change(editTask(state.value, '4', { dependsOn: ['5'] }))
-  props.state = { tasks: state.value.tasks.map(t => Object.fromEntries(Object.entries(t).reverse())), lists: state.value.lists }
+  props.state = Object.fromEntries(Object.entries({
+    ...state.value, tasks: state.value.tasks.map(t => Object.fromEntries(Object.entries(t).reverse()))
+  }).reverse())
   await nextTick()
   assert.equal(conflict.value, false)
   assert.equal(dirty.value, false)

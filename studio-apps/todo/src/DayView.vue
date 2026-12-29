@@ -1,11 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { minute, clock, addMinutes, checkAt } from './planner.mjs'
 import { summary } from './markdown.mjs'
 import { openBackground } from './interactions.mjs'
 const props = defineProps({ view: String, tree: Object, model: Object, now: Date, writable: Boolean, energy: String })
-const emit = defineEmits(['open','edit','patch','energy','show','finish','quick'])
-const title = ref('')
+const emit = defineEmits(['open','edit','patch','energy','show','finish'])
 const focus = computed(() => props.model.picks[0])
 const candidates = computed(() => [...props.tree.nodes.values()].filter(t => !t.done && !t.children.length && !props.model.today.includes(t)))
 const rows = computed(() => {
@@ -15,10 +14,6 @@ const rows = computed(() => {
 })
 const action = computed(() => focus.value?.action)
 const top = computed(() => focus.value?.task)
-function capture() {
-  if (!title.value.trim()) return
-  emit('quick',title.value.trim(), () => { title.value = '' })
-}
 function patch(t, data) { emit('patch',t,data) }
 function startNow() {
   const t = top.value
@@ -33,22 +28,19 @@ function label(t) {
   if (t.blockers.length) return '等待 ' + props.tree.nodes.get(t.blockers[0]).title
   if (t.stage === 'review') return '待验收'
   if (t.stage === 'waiting') return checkAt(t) ? checkAt(t).replace('T',' ') + ' 跟进' : '等待结果'
+  if (t.dueDate && t.today > props.model.day) return t.dueDate + ' 截止 · ' + t.today + ' 继续'
   if (t.dueDate) return t.dueDate + ' 截止'
   return t.effective ? 'P'+t.effective : ''
 }
 </script>
 <template>
-  <div v-if="writable && view !== 'waiting'" class="capture">
-    <span>＋</span><input v-model="title" maxlength="140" aria-label="快速添加" @keydown.enter.prevent="!$event.isComposing && capture()" :placeholder="view === 'today' ? '添加到今天，按回车保存' : '记下一件事，按回车保存'">
-    <button @click="capture" :disabled="!title.trim()">添加 ↵</button>
-  </div>
   <template v-if="view==='now'">
     <div class="dayline">
-      <span>{{ model.nextEvent ? '距下一项安排还有 '+model.gap+' 分钟' : '今天接下来没有固定安排' }}</span>
+      <span>{{ model.nextEvent ? '距下一项安排还有 '+model.gap+' 分钟' : '接下来没有固定安排' }}</span>
       <div><button v-for="option in ['normal','low']" :key="option" :aria-pressed="energy===option" @click="emit('energy',option)">{{ option==='low'?'有点累':'精力正常' }}</button></div>
     </div>
     <section v-if="top" class="focus clickable" @click="openBackground($event, id => emit('open',id), top.id)">
-      <div class="eyebrow">{{ top.inProgress ? '继续进行' : action === '执行' ? '建议先做' : '需要'+action }}　·　约 {{ focus.duration }} 分钟</div>
+      <div class="eyebrow">{{ focus.unfiled ? '待整理' : top.inProgress ? '继续进行' : action === '执行' ? '建议先做' : '需要'+action }}　·　约 {{ focus.duration }} 分钟</div>
       <button class="focus-title" @click="emit('open',top.id)">{{ top.title }} <span>↗</span></button>
       <p v-if="top.waitingFor || top.description">{{ top.waitingFor || summary(top.description) }}</p>
       <p>{{ focus.reason }}</p>
@@ -60,7 +52,7 @@ function label(t) {
         <button v-if="action==='跟进'" @click="nextDay(top)">明天再问</button>
         <button v-else-if="action==='验收'" @click="patch(top,{stage:'waiting',followUp:addMinutes(now,1440)})">退回修改</button>
         <button v-else @click="patch(top,{deferred:addMinutes(now,30)})">30 分钟后</button>
-        <button @click="emit('edit',top.id)">编辑与排期</button>
+        <button @click="emit('edit',top.id)">{{ focus.unfiled ? '整理到项目' : '编辑与排期' }}</button>
       </div>
     </section>
     <section v-else class="focus">

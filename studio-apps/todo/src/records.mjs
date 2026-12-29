@@ -7,12 +7,13 @@ export function readTodo(records) {
     if (path !== 'tasks/' + task?.id + '.json') throw new Error('任务 ID 与文件名不符。')
     tasks.push(task)
   }
-  return validateTodo({ lists: records['lists.json'], tasks })
+  return validateTodo({ lists: records['lists.json'], tasks, habits: records['habits.json'] })
 }
 
 function documents(state) {
-  const { tasks, lists } = validateTodo(state)
+  const { tasks, lists, habits } = validateTodo(state)
   const docs = new Map([['lists.json', lists]])
+  if (habits.length) docs.set('habits.json', habits)
   for (const task of tasks) docs.set('tasks/' + task.id + '.json', task)
   return docs
 }

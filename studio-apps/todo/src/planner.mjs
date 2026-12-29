@@ -58,7 +58,7 @@ export function estimate(t) {
   return /回复|确认|预约|提交|发送|缴费|打电话/.test(t.title) ? 10 : 25
 }
 
-export function project(tree, now, energy = 'normal') {
+export function project(tree, now, energy = 'normal', inboxId = 'inbox') {
   const day = dayKey(now), time = minute(now), at = stamp(now)
   const events = agenda(tree, day)
   const open = tree.leaves.filter(t => !t.done)
@@ -79,6 +79,7 @@ export function project(tree, now, energy = 'normal') {
     const due = chain.map(id => tree.nodes.get(id).dueDate).filter(Boolean).sort()[0]
     const urgent = due && due <= day
     const selected = t.today === day
+    if (!current && !review && !follow && t.today > day) continue
     if (!current && !urgent && !review && !follow && !selected && !t.inProgress && chain.some(id =>
       tree.nodes.get(id).slots?.some(s => s.day > day || (s.day === day && s.start > time)))) continue
     const duration = estimate(t)
@@ -86,6 +87,9 @@ export function project(tree, now, energy = 'normal') {
     const reason = []
     let score = 0
     function boost(points, label) { score += points; reason.push(label) }
+    const unfiled = t.listId === inboxId && !t.parentId && !selected && !scheduled && !due &&
+      !t.inProgress && !t.effective && !follow && !review && !t.slots?.length
+    if (unfiled) boost(-1000, '收集箱 · 可以先整理或直接开始')
     if (current) boost(2000, '正在排期内')
     if (follow) boost(400, '到了跟进时间')
     if (review) boost(350, '结果待验收')
@@ -99,9 +103,10 @@ export function project(tree, now, energy = 'normal') {
     if (deep && energy === 'low') boost(-250, '需要专注')
     else if (deep && gap >= duration && !current) boost(80, '有连续专注时间')
     if (!reason.length) reason.push(duration <= 15 ? '可快速处理' : '前置条件已满足')
-    picks.push({ task: t, score, duration, current, reason: reason.join(' · '), action: follow ? '跟进' : review ? '验收' : '执行' })
+    picks.push({ task: t, score, duration, current, unfiled, reason: reason.join(' · '), action: follow ? '跟进' : review ? '验收' : '执行' })
   }
   picks.sort((a,b) => b.score - a.score || (a.task.dueDate || 'z').localeCompare(b.task.dueDate || 'z') || a.task.order - b.task.order)
-  const today = tree.leaves.filter(t => t.today === day || t.dueDate === day || t.slots?.some(s => s.day === day))
+  const today = tree.leaves.filter(t => t.today === day || t.dueDate === day || t.slots?.some(s => s.day === day) ||
+    (t.done && t.completedOn === day))
   return { events, today, waiting, picks, gap, nextEvent, day }
 }

@@ -1,9 +1,12 @@
 <script setup>
 defineProps({ name: { type: String, required: true }, size: { type: Number, default: 18 } })
 const paths = {
+  inbox:'M3 13l3-9h12l3 9v6H3zM3 13h5l2 3h4l2-3h5',
+  habits:'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5m-5 0 8-8m-3 3V4l3-2v3h3l-3 3h-3',
+  review:'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h5',
   board: 'M3 4h18v16H3zM9 4v16M15 4v16M5.5 8h1M11.5 8h1M17.5 8h1M5.5 12h1',
   now: 'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',
-  today: 'M4 4h16v16H4zM4 9h16M8 2v4M16 2v4m-7 8 2 2 4-4',
+  today: 'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
   calendar: 'M4 4h16v16H4zM4 9h16M4 14h16M10 9v11M15 9v11',
   waiting: 'M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5',
   graph: 'M3 4h6v5H3zM3 15h6v5H3zM15 9h6v6h-6zM9 6l6 5M9 18l6-5',

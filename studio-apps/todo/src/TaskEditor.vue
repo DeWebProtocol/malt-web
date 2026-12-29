@@ -1,8 +1,10 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import DestinationFields from './DestinationFields.vue'
+import { destination } from './daily.mjs'
 import PlanFields from './PlanFields.vue'
 import { renderNote } from './markdown.mjs'
-import { addTasks, buildTree, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
+import { addTasks, buildTree, editTask, moveTask, priorities, removeSubtree } from './model.mjs'
 import { changedFields, deletionImpact } from './interactions.mjs'
 
 const props = defineProps({ editor: Object, state: Object, tree: Object, inline: Boolean, blocked: Boolean })
@@ -13,6 +15,7 @@ const name = ref(editing ? target.title : '')
 const description = ref(editing ? target.description : '')
 const listId = ref(target?.listId ?? props.editor.listId)
 const parentId = ref(editing ? target.parentId : target?.id ?? null)
+const projectName = ref('')
 const priority = ref(editing ? target.priority : parentId.value ? 'inherit' : 0)
 const due = ref(editing ? target.dueDate ?? '' : '')
 const preview = ref(false)
@@ -29,13 +32,12 @@ const plan = reactive({
 })
 const advanced = ref(editing || !!props.editor.slot)
 const parent = computed(() => props.tree.nodes.get(parentId.value))
-const parents = computed(() => editing ? eligibleParents(props.tree, target) : [])
 const heading = editing ? '编辑任务' : target ? '拆分「' + target.title + '」' : '添加任务'
 const impact = computed(() => deletionImpact(props.tree, target))
 function values() {
   return {
     title: name.value, description: description.value, priority: priority.value,
-    parentId: parentId.value, dueDate: due.value || null, ...plan,
+    listId:listId.value, projectName:projectName.value, parentId: parentId.value, dueDate: due.value || null, ...plan,
     minutes: plan.minutes === '' ? 0 : plan.minutes,
     slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn]
   }
@@ -57,7 +59,8 @@ function titleEnter(event) {
   if (modified.value) save()
 }
 watch(parentId, id => {
-  if (!id && priority.value === 'inherit') priority.value = target.effective
+  if (!id && priority.value === 'inherit') priority.value = target?.effective ?? 0
+  if (id && !editing && !priority.value) priority.value = 'inherit'
 })
 onMounted(() => { if (!props.inline) nextTick(() => field.value?.focus()) })
 
@@ -66,6 +69,7 @@ function save() {
   error.value = ''
   try {
     if (!name.value.trim()) throw new Error('请填写任务名称。')
+    const [base, project] = destination(props.state,listId.value,projectName.value)
     if (editing) {
       const patch = { ...changes.value }
       if ('title' in patch) patch.title = name.value.trim().replace(/[\r\n]+/g, ' ')
@@ -73,7 +77,11 @@ function save() {
       if (patch.stage === 'ready') patch.waitingFor = ''
       const updated = changedFields(initial, patch)
       if (!Object.keys(updated).length) return emit('cancel')
-      const next = editTask(props.state, target.id, updated)
+      const moved = moveTask(base, target.id, parentId.value, project)
+      delete updated.parentId
+      delete updated.listId
+      delete updated.projectName
+      const next = editTask(moved, target.id, updated)
       if ((updated.doing || updated.completed) && buildTree(next.tasks).nodes.get(target.id).blockers.length) {
         throw new Error('请先完成前置任务。')
       }
@@ -85,7 +93,7 @@ function save() {
     if (extra.stage !== 'waiting') extra.followUp = extra.expected = ''
     if (extra.stage === 'ready') extra.waitingFor = ''
     if (props.editor.today) extra.today = props.editor.today
-    const state = addTasks(props.state, { ...fields, listId: listId.value })
+    const state = addTasks(base, { ...fields, listId: project })
     if (advanced.value || extra.today) {
       state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
         slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
@@ -140,17 +148,8 @@ function save() {
           placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
       </template>
       <div class="fields">
-        <label v-if="editing">上级任务
-          <select v-model="parentId">
-            <option :value="null">顶层任务</option>
-            <option v-for="node in parents" :key="node.id" :value="node.id">{{ [...node.path.map(id => tree.nodes.get(id).title), node.title].join(' / ') }}</option>
-          </select>
-        </label>
-        <label v-else-if="!target">清单
-          <select v-model="listId">
-            <option v-for="list in state.lists" :key="list.id" :value="list.id">{{ list.name }}</option>
-          </select>
-        </label>
+        <DestinationFields v-if="editing || !target" v-model:list="listId" v-model:parent="parentId"
+          v-model:name="projectName" :state="state" :tree="tree" :task="editing ? target : null" />
         <label>优先级
           <select v-model="priority">
             <option v-if="parent" value="inherit">跟随上级 · {{ priorities[parent.effective] }}</option>
