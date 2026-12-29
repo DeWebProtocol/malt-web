@@ -424,10 +424,19 @@ export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
 
 export async function fetchBucketGraph({ baseURL, bucketID, apiKey, signal, root, select, blocks, require, open }) {
   const url = buildBucketURL(baseURL, bucketID, ['snapshot'])
-  const response = await fetch(url, gatewayRequestOptions(url, apiKey, {
+  const options = gatewayRequestOptions(url, apiKey, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ root, select, blocks, require, open })
-  }))
+  })
+  const response = await fetch(url, options).catch(error => {
+    signal?.throwIfAborted()
+    // Only a transport failure before headers can select the ordinary
+    // verified opening path. Never downgrade a rejected or invalid snapshot.
+    if (open && error instanceof TypeError) {
+      throw Object.assign(new Error('Bucket snapshot connection failed', { cause: error }), { code: 'snapshot_transport' })
+    }
+    throw error
+  })
   const reader = response.body?.getReader()
   if (!reader) throw new Error('Empty snapshot response')
   const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -854,7 +863,8 @@ export async function pushBucketRoot({
 	if (response.status === 409 && payload?.status !== 'branched') {
 		throw new Error(apiErrorMessage(response, payload, text))
 	}
-	const result = validateBucketPushResult(payload, response.status, {
+	const publication = transaction ? transactionPublication(payload, signed, transaction.update) : payload
+	const result = validateBucketPushResult(publication, response.status, {
 		bucketID: selectedBucket,
 		baseCommit: selectedBaseCommit,
 		baseRoot: selectedBaseRoot,
@@ -868,7 +878,7 @@ export async function pushBucketRoot({
 		throw new Error('Transaction did not advance exactly one revision')
 	}
 	await verifyCommit(result.candidate, info.merge_key)
-	await verifyCommit(result.commit, info.merge_key)
+	if (result.commit !== result.candidate) await verifyCommit(result.commit, info.merge_key)
 	const candidate = result.candidate
 	if (candidate.signer !== 'client' || candidate.format !== signed.format || candidate.public_key !== signed.public_key ||
 			candidate.author !== info.author || candidate.push_id !== selectedPushID ||
@@ -878,7 +888,29 @@ export async function pushBucketRoot({
 			result.commit.base_revision !== selectedBaseRevision || result.commit.branch || result.commit.merge_policy))) {
 		throw new Error('Signed commit does not match this push')
 	}
-	return transaction ? { ...result, receipt: payload.receipt } : result
+	return result
+}
+
+// Transactions preserve the exact client signature, including on retry.
+// Only use the retained commit, never a replacement supplied by the server.
+function transactionPublication(value, signed, update) {
+	const { status, commit_id, refs_revision, revision, updated_at, receipt } = value ?? {}
+	if (commit_id !== signed.id || !Number.isSafeInteger(refs_revision) || refs_revision < 1 ||
+		receipt?.transaction_id !== signed.push_id || receipt.root !== signed.root || receipt.base !== update.r0) {
+		throw new Error('Transaction does not match the signed commit and batch')
+	}
+	const publication = { status, refs_revision, receipt, candidate: signed, commit: signed }
+	if (status === 'branched') {
+		const { head, branch, merge_base, conflicts } = value
+		return { ...publication, head, branch, merge_base, conflicts }
+	}
+	if (status !== 'fast_forward' || typeof updated_at !== 'string' || Number.isNaN(Date.parse(updated_at)) ||
+		refs_revision < revision || value.branch != null || value.merge_base || !hasNoConflicts(value.conflicts)) {
+		throw new Error('Invalid transaction publication')
+	}
+	const head = { bucket_id: signed.bucket_id, kind: 'main', name: 'main', state: 'open',
+		commit_id, revision, updated_at, root: receipt.root }
+	return { ...publication, head }
 }
 
 function validateBucketPushResult(value, statusCode, request) {

@@ -11,6 +11,20 @@ import {
   writerBackendForRoot
 } from '../lib/malt-client.mjs'
 
+// A live cursor can include unrelated branch changes or a later publication
+// on replay. Patch only a single step from the exact signed main base.
+function transactionRefs(previous, publication) {
+  if (!previous || publication?.status !== 'fast_forward' ||
+      publication.refs_revision !== previous.revision + 1) return
+  const { candidate, head } = publication
+  const [main, ...others] = previous.branches
+  if (main?.kind !== 'main' || main.bucket_id !== head.bucket_id ||
+      main.revision !== candidate.base_revision || main.revision + 1 !== head.revision ||
+      (main.commit_id || '') !== (candidate.parents?.[0] || '') ||
+      (main.root || '') !== (candidate.base_root || '')) return
+  return { ...previous, revision: publication.refs_revision, branches: [{ ...main, ...head }, ...others] }
+}
+
 export function createHeads(state, actions, lifetime, effects) {
   const {
     apiKey,
@@ -71,9 +85,10 @@ export function createHeads(state, actions, lifetime, effects) {
       bucketRefs.value = next
     }
     let covered = false
-    if (publication?.bucket_head) {
+    const snapshot = publication?.bucket_head ?? transactionRefs(bucketRefs.value, publication)
+    if (snapshot) {
       try {
-        const next = publicationBucketRefs(publication, scope.bucketID)
+        const next = publicationBucketRefs({ ...publication, bucket_head: snapshot }, scope.bucketID)
         await observe(next)
         // A racing notification can have installed a newer snapshot.
         if (bucketRefs.value !== next) checkCoverage(bucketRefs.value)
@@ -96,7 +111,8 @@ export function createHeads(state, actions, lifetime, effects) {
             try {
               return await actions.fetchAppOpening(request)
             } catch (error) {
-              if (![404, 413].includes(error?.status) || !current()) throw error
+              if (!current() || request.signal.aborted ||
+                  (error?.code !== 'snapshot_transport' && ![404, 413].includes(error?.status))) throw error
             }
           }
           return { refs: await fetchBucketRefs(request) }

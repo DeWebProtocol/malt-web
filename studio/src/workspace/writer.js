@@ -68,9 +68,13 @@ export function createWriter(state, actions, lifetime, effects) {
     const epoch = lifetime.workspaceEpoch
     const identity = graphIdentity({ bucketID, baseURL, profile, layout: selectedBucket.value.layout,
       writerRelease: writerAssetVersion, consoleRelease: consoleBuildVersion, ipaPreference: ipaWriterPreference.value })
-    const catalog = getCatalog(signal).catch(() => null)
+    const prefetch = new AbortController()
+    const catalog = getCatalog(AbortSignal.any([signal, prefetch.signal])).catch(() => null)
     const result = await fetchBucketOpening({ ...request, root: graphCache.hint(identity),
-      select: appSelection, require: 'app.json', blocks: true })
+      select: appSelection, require: 'app.json', blocks: true }).catch(error => {
+      prefetch.abort()
+      throw error
+    })
     signal.throwIfAborted()
     if (epoch !== lifetime.workspaceEpoch || !actions.bucketScopeIsCurrent(request)) throw writerSessionAbortError()
     opening = { bucketID, baseURL, root: result.main.root, graph: result.graph, catalog, started: performance.now() }

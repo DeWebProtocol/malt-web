@@ -164,7 +164,10 @@ reuses complete already-verified snapshots; HTTP-cache hits and stored UI
 badges alone are not trusted. Idle directory views follow verified updates
 on main. A file preview or detached snapshot offers an explicit refresh.
 Local changes, pending confirmations and retries keep their original base.
-Opening a Bucket fetches its refs from `GET /v1/buckets/{bucket}/branches`.
+Eligible app openings request refs and a signed main commit with the graph
+snapshot. A connection failure before response headers falls back to
+`GET /v1/buckets/{bucket}/branches` and independent verification, just as
+in Files mode. Denied access or a failed signature check stops the opening.
 The browser keeps this snapshot in memory and sends `?since=<revision>` on
 subsequent reads. The revision covers the entire set of refs, so newly
 saved conflicts appear even if main stays unchanged. A Push response can
@@ -172,6 +175,14 @@ include a fresh `bucket_head` snapshot alongside the signed publication
 receipt. The browser reuses that snapshot if it covers the receipt and
 independently verifies a newer main. Missing or invalid snapshots trigger
 a conditional read. A failed read never retries a completed Push.
+
+For atomic app transactions Studio retains the exact signed commit and
+verifies it once against the returned commit ID, then checks the batch
+receipt with the writer. A fast-forward updates main in the cached branch
+list only when the signed base matches and both revisions advance by one.
+Conflicts and gaps in the Bucket cursor require a fresh refs observation.
+Replaying a saved transaction can return a newer cursor than the one at
+publication.
 An auto-merge that adds remote changes follows the same verified update
 path as changes from another device.
 

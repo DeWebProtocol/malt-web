@@ -521,6 +521,7 @@ function installAccountGateway({
   failLogin = false,
   failRegistration = false,
   headGates = {},
+  openingSnapshot = null,
   listRefs = null,
   adminUsers = [],
   failTierUpdate = false,
@@ -712,6 +713,7 @@ function installAccountGateway({
       })
       return jsonResponse({ user: selected })
     }
+    if (openingSnapshot && url.pathname.endsWith('/snapshot')) return openingSnapshot(body)
     const headMatch = url.pathname.match(/^\/api\/v1\/buckets\/([^/]+)\/branches$/)
     if (headMatch) {
       const bucketID = decodeURIComponent(headMatch[1])
@@ -1050,6 +1052,26 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(state.localHead).toEqual(head))
     if (status === 'branched') expect(wrapper.get('.conflict-count').text()).toBe('1 conflict')
     expect(wrapper.text()).not.toContain('Retry push')
+  })
+
+  it.each([8, 9])('patches only consecutive transaction cursors and preserves other branches (%i)', async cursor => {
+    const selected = bucket('tx-refs')
+    const original = populatedHead(selected.id)
+    const head = { ...original, revision: 4, commit_id: 'signed', root: candidateCID }
+    const other = { ...original, kind: 'explicit', name: 'heads/review' }
+    const listRefs = vi.fn((_, since) => jsonResponse(since
+      ? refsSnapshot(cursor, head, other) : refsSnapshot(7, original, other)))
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: original }, listRefs })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    await openBucket(wrapper, selected.id)
+    gatewayState.pushResult = () => ({
+      status: 'fast_forward', head, refs_revision: cursor,
+      candidate: { base_revision: original.revision, parents: [original.commit_id], base_root: original.root }
+    })
+    dispatchFileDrop({ types: ['Files'], items: [], files: [new File(['hello'], 'new.txt')] })
+    await vi.waitFor(() => expect(wrapper.model.bucketRefs).toEqual(refsSnapshot(cursor, head, other)))
+    expect(listRefs.mock.calls.map(([, since]) => since)).toEqual(cursor === 8 ? [0] : [0, 7])
   })
 
   it.each(['unchanged', 'missing ref'])('keeps the saved conflict warning on an incomplete follow-up read (%s)', async response => {
@@ -2671,6 +2693,10 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     expect(wrapper.model.bucketPickerOpen).toBe(false)
     expect(wrapper.model.showFiles).toBe(true)
+    await openPicker(wrapper)
+    await openBucket(wrapper, owned.id)
+    expect(wrapper.model.showFiles).toBe(false)
+    expect(window.location.search).toBe('')
   })
 
   it('offers the same password-free Google action on both account views', async () => {
@@ -4626,9 +4652,10 @@ describe('managed MALT app Bucket login', () => {
     return { pkg, sha256: await packageDigest(pkg) }
   }
 
-  async function installedApp(role = 'writer') {
+  async function installedApp(role = 'writer', openingSnapshot) {
     const selected = bucket('app-tree', role)
-    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) } })
+    if (openingSnapshot) Object.assign(selected, { graph_snapshot: true, open_snapshot: true })
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) }, openingSnapshot })
     gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] : ['app', 'app.json', 'data']
     const { pkg, sha256 } = await fixtureApp()
     gatewayState.files = {
@@ -4641,6 +4668,32 @@ describe('managed MALT app Bucket login', () => {
     await openBucket(wrapper, selected.id)
     return wrapper.model
   }
+
+  it('returns from Files to a verified app after the opening snapshot connection resets', async () => {
+    const reset = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    const app = await installedApp('writer', reset)
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    await buttonByText(wrapper, 'Files').trigger('click')
+    expect(app.showFiles).toBe(true)
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
+    await buttonByText(wrapper, 'Files').trigger('click')
+    await openPicker(wrapper)
+    await openBucket(wrapper, 'bkt_app-tree')
+    await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
+    expect(reset).toHaveBeenCalledTimes(2)
+    expect(app.showFiles).toBe(false)
+    expect(app.appSession.root).toBe(rootCID)
+  })
+
+  it('does not fall back from a denied opening snapshot', async () => {
+    const denied = vi.fn(async () => jsonResponse({ message: 'access denied' }, 403))
+    const app = await installedApp('writer', denied)
+    expect(denied).toHaveBeenCalledOnce()
+    expect(app.bucketPickerOpen).toBe(true)
+    expect(app.appSession).toBeFalsy()
+  })
 
   it('keeps the app mounted if the user cancels leaving an unsaved draft', async () => {
     const app = await installedApp()

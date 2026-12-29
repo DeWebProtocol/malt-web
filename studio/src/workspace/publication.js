@@ -240,7 +240,7 @@ export function createPublication(state, actions, lifetime) {
           writes: transaction.writes,
           writerBinding: operationWriterBinding,
           successMessage: (result) =>
-            `Committed ${intents.length} queued change${intents.length === 1 ? '' : 's'} on main revision ${result.observedHead.revision}.`,
+            `Committed ${intents.length} queued change${intents.length === 1 ? '' : 's'} on main revision ${result.head.revision}.`,
           conflictMessage: (result) =>
             `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`,
           localMessage: 'Computed a local queued candidate root.'
@@ -308,7 +308,7 @@ export function createPublication(state, actions, lifetime) {
         uploadStatus.value = `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`
       } else {
         await actions.selectPublishedHead(result, pending.candidateRoot)
-        actions.showTransientUploadSuccess(`Published changes on main revision ${result.observedHead.revision}.`)
+        actions.showTransientUploadSuccess(`Published changes on main revision ${result.head.revision}.`)
       }
       scheduleBucketWriteIntentDrain(pending.scope)
     } catch (err) {
@@ -405,7 +405,8 @@ export function createPublication(state, actions, lifetime) {
         observedHead = bucketHead.value
       }
     } else {
-      actions.recordObservedBucketHead(result.head, scope)
+      // A retry may acknowledge a commit older than the main already observed.
+      observedHead = actions.recordObservedBucketHead(result.head, scope)
     }
     actions.persistProfile()
     return { ...result, observedHead }
