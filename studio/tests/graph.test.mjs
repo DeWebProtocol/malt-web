@@ -55,6 +55,49 @@ it('shares one request, revalidates persisted snapshots and evicts corrupt data'
   expect(fetchGraph).toHaveBeenCalledTimes(2)
 })
 
+it('keeps a scoped verified projection after publication and rechecks persisted inputs on a cold start', async () => {
+  const { request, graph, cid } = await fixture()
+  const identity = { ...request, profile: 'alice', bucketID: 'demo' }
+  const fetchGraph = vi.fn(async () => graph)
+  let saved
+  const storage = { available: true, createSecret: () => new Uint8Array(32), read: async () => saved,
+    write: async (_, data) => { saved = data }, remove: vi.fn(async () => {}) }
+  const cache = createAppGraph({ storage, fetchGraph, createReader: reader })
+  const old = await cache.load(identity, request)
+  const state = structuredClone(graph.sets[request.root])
+  state.entries.push({ label: label('app.json'), target: cid })
+  const candidate = decode(await reader().prepareAuthentication('kzg', encode(state)))
+  const next = { ...identity, root: candidate.root }
+  cache.accept(next, { ...next, objects: new Map([[candidate.root, { candidate }]]) }, () => undefined)
+  cache.leave()
+  expect(cache.hint(identity)).toBe(candidate.root)
+  expect(cache.hint({ ...identity, profile: 'bob' })).toBe('')
+  const accepted = await cache.load(next, next)
+  expect(accepted.resolve({ ...next, path: 'data/task.json' }).payload).toBe(cid)
+  expect(accepted.blocks.get(cid)).toEqual(old.blocks.get(cid))
+  await vi.waitFor(() => expect(JSON.parse(saved.snapshot).root).toBe(candidate.root))
+  cache.clear()
+  expect(cache.hint(next)).toBe('')
+  expect((await cache.load(next, next)).resolve({ ...next, path: 'app.json' }).payload).toBe(cid)
+  expect(fetchGraph).toHaveBeenCalledOnce()
+})
+
+it('requires a verified main commit even when the opening response omits cached data', async () => {
+  const { fetchBucketOpening } = await import('../src/lib/malt-client.mjs')
+  const { request } = await fixture()
+  const main = { bucket_id: 'demo', name: 'main', kind: 'main', state: 'open', revision: 1,
+    root: request.root, commit_id: 'unverified' }
+  const refs = { default_branch: 'main', revision: 2, branches: [main] }
+  const fetch = vi.fn(async () => Response.json({ refs, graph: null, signing: { author: 'user', merge_key: 'test' } }))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    await expect(fetchBucketOpening({ baseURL: 'https://example.org', bucketID: 'demo', ...request })).rejects.toThrow(/commit/i)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ open: true, root: request.root })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('serves the workspace root and a nested app read without waiting for an editable Writer', async () => {
   const { request, graph, cid } = await fixture()
   const { createWriter } = await import('../src/workspace/writer.js')

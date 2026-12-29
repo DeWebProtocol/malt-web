@@ -14,9 +14,14 @@ export function createVerifier(state, actions, lifetime) {
     return new DOMException('local verifier request was cancelled', 'AbortError')
   }
 
+  let checkedAt = -Infinity
   async function guardConsoleAssetStart() {
     if (!lifetime.componentActive) throw verifierAbortError()
+    // One successful release check covers the Worker starts in this burst.
+    // Error recovery and explicit release checks bypass this short window.
+    if (performance.now() - checkedAt < 3000) return
     await actions.ensureCurrentConsoleRelease()
+    checkedAt = performance.now()
     if (!lifetime.componentActive) throw verifierAbortError()
   }
 

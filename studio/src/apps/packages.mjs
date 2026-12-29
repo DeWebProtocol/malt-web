@@ -111,8 +111,9 @@ export async function getPackage(entry, signal = new AbortController().signal) {
   return app
 }
 
-export async function resolveBinding(lock, signal) {
-  const entries = await getCatalog(signal)
+export async function resolveBinding(lock, signal, catalog) {
+  const entries = (await catalog) ?? await getCatalog(signal)
+  signal?.throwIfAborted()
   const entry = findRelease(entries, lock)
   const app = await getPackage(entry, signal)
   return { ...app, update: availableUpdate(entries, app) }

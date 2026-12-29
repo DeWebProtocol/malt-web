@@ -59,12 +59,12 @@ export function createHeads(state, actions, lifetime, effects) {
         publicationBucketRefs({ ...lifetime.unobservedPublication, bucket_head: snapshot }, scope.bucketID)
       }
     }
-    async function observe(next) {
+    async function observe(next, verified) {
       if (!current()) throw actions.writerSessionAbortError()
       if (next.unchanged || next.revision <= (bucketRefs.value?.revision ?? 0)) return
       checkCoverage(next)
       const main = next.branches.find((branch) => branch.name === next.default_branch)
-      await verifyAndObserveHead(main, scope, signal)
+      await verifyAndObserveHead(main, scope, signal, verified)
       if (!current()) throw actions.writerSessionAbortError()
       if (next.revision <= (bucketRefs.value?.revision ?? 0)) return
       if (main.revision < bucketHead.value.revision) throw new Error('Stale Bucket snapshot')
@@ -85,19 +85,25 @@ export function createHeads(state, actions, lifetime, effects) {
     }
     if (!covered) {
       const since = bucketRefs.value?.revision
-      const next = await actions.withDaemonTimeout(
+      const opening = !publication && !since && !token && state.selectedBucket.value?.open_snapshot &&
+        !state.showFiles.value && state.canWriteBucket.value
+      const { refs, main } = await actions.withDaemonTimeout(
         'fetch Bucket branches',
-        (timeout) =>
-          fetchBucketRefs({
-            baseURL: scope.baseURL,
-            bucketID: scope.bucketID,
-            apiKey: token,
-            since,
-            signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-          }),
+        async (timeout) => {
+          const request = { ...scope, apiKey: token, since,
+            signal: signal ? AbortSignal.any([signal, timeout]) : timeout }
+          if (opening) {
+            try {
+              return await actions.fetchAppOpening(request)
+            } catch (error) {
+              if (![404, 413].includes(error?.status) || !current()) throw error
+            }
+          }
+          return { refs: await fetchBucketRefs(request) }
+        },
         30_000
       )
-      await observe(next)
+      await observe(refs, main)
     }
     if (!current()) throw actions.writerSessionAbortError()
     // A read started before the latest publication cannot acknowledge it.
@@ -147,14 +153,14 @@ export function createHeads(state, actions, lifetime, effects) {
   let verifiedMain
   effects.observe([state.signedIn, state.activeProfile, apiKey], () => { verifiedMain = undefined })
 
-  async function verifyAndObserveHead(head, scope, signal) {
+  async function verifyAndObserveHead(head, scope, signal, verified) {
     const merged = calculateObservedBucketHead(head, scope)
     if (bucketHead.value && merged.revision <= bucketHead.value.revision) return bucketHead.value
     const epoch = lifetime.workspaceEpoch
     const key = state.selectedBucket.value?.graph_snapshot && !apiKey.value && head.commit_id
       ? JSON.stringify([scope.profile, scope.baseURL, scope.bucketID, head.commit_id, head.root, head.revision])
       : null
-    if (head.commit_id && (!key || key !== verifiedMain)) {
+    if (head.commit_id && head !== verified && (!key || key !== verifiedMain)) {
       await actions.withDaemonTimeout('verify Bucket commit', (timeout) =>
         fetchBranchCommit(
           {

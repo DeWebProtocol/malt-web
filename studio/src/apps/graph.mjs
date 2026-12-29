@@ -56,8 +56,18 @@ export async function verifyGraph(graph, { root, layout }, createReader, signal)
 // Rebuild the ArcSets from the untrusted transport, including on IndexedDB
 // restore. Keep only the last verified graph in this workspace instance.
 export function createAppGraph({ storage, fetchGraph, createReader }) {
-  let current
+  let current, retained
+  const scopeKey = identity => JSON.stringify({ ...identity, root: '' })
+
+  function persist(identity, graph) {
+    if (!storage.available) return
+    const secret = storage.createSecret()
+    void storage.write(identity, { secret, snapshot: JSON.stringify(graph) })
+      .catch(() => {}).finally(() => secret.fill(0))
+  }
+
   async function open(identity, request) {
+    if (retained?.key === JSON.stringify(identity)) return retained.graph
     const { signal } = request
     const cached = storage.available && await storage.read(identity).catch(() => null)
     if (cached) {
@@ -73,11 +83,7 @@ export function createAppGraph({ storage, fetchGraph, createReader }) {
     if (graph.matched === false) return null
     const verified = await verifyGraph(graph, request, createReader, signal)
     signal?.throwIfAborted()
-    if (storage.available) {
-      const secret = storage.createSecret()
-      void storage.write(identity, { secret, snapshot: JSON.stringify(graph) })
-        .catch(() => {}).finally(() => secret.fill(0))
-    }
+    persist(identity, graph)
     return verified
   }
   return {
@@ -88,15 +94,69 @@ export function createAppGraph({ storage, fetchGraph, createReader }) {
         current = { key, pending }
         pending.catch(() => { if (current?.pending === pending) current = null })
       }
-      const graph = await current.pending
+      const loading = current
+      const graph = await loading.pending
       request.signal?.throwIfAborted()
-      if (current?.key !== key) throw new DOMException('Snapshot changed', 'AbortError')
+      if (current !== loading) throw new DOMException('Snapshot changed', 'AbortError')
       current.graph = graph
+      if (graph) retained = { key, scope: scopeKey(identity), root: identity.root, graph }
       return graph
     },
     get(identity) {
       if (current?.key === JSON.stringify(identity)) return current.graph
     },
-    clear() { current = null }
+    hint(identity) {
+      return retained?.scope === scopeKey(identity) ? retained.root : ''
+    },
+    // Session objects have already been imported by the Writer and its
+    // receipt verified. Use only the projection linked to the accepted Head.
+    accept(identity, session, uploaded) {
+      const { root, layout } = identity
+      if (session.root !== root || session.layout !== layout || !this.hint(identity)) return
+      const objects = new Map(), blocks = new Map()
+      const pending = [[root, '']]
+      let size = 0
+      while (pending.length) {
+        const [cid, path] = pending.pop()
+        if (objects.has(cid)) continue
+        const candidate = session.objects.get(cid)?.candidate ?? retained.graph.objects.get(cid)?.candidate
+        if (candidate?.root !== cid || objects.size >= 32) return
+        objects.set(cid, { candidate })
+        for (const [name, target] of authenticationDirectoryEntries(candidate)) {
+          const child = path ? path + '/' + name : name
+          if (name !== '@payload' && child !== 'app.json' && child !== 'data' &&
+              !(child.startsWith('data/') && child.split('/').length <= 5)) continue
+          if (target.kind === 'prefix') {
+            pending.push([target.cid, child])
+          } else if (target.kind === 'cas' && !blocks.has(target.cid)) {
+            const bytes = uploaded(target.cid) ?? retained.graph.blocks.get(target.cid)
+            if (!bytes) continue // Optional hints. Payload reads still rehash each block.
+            size += bytes.byteLength
+            if (size > 5 * 1024 * 1024 || blocks.size >= 576) return
+            blocks.set(target.cid, bytes)
+          }
+        }
+      }
+      const selected = { root, layout, objects }
+      const graph = { objects, blocks, resolve: request => resolveWriterBinding(selected, request) }
+      const key = JSON.stringify(identity)
+      retained = { key, scope: scopeKey(identity), root, graph }
+      current = { key, graph, pending: Promise.resolve(graph) }
+      if (!storage.available) return
+      // Keep serialization off the acknowledgement path and skip superseded saves.
+      setTimeout(() => {
+        if (retained?.graph !== graph) return
+        const sets = Object.fromEntries([...objects].map(([id, value]) => [id, value.candidate.state]))
+        const encoded = {}
+        for (const [id, bytes] of blocks) {
+          let binary = ''
+          for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384))
+          encoded[id] = btoa(binary)
+        }
+        persist(identity, { root, layout, sets, blocks: encoded })
+      }, 0)
+    },
+    leave() { current = null },
+    clear() { current = retained = null }
   }
 }

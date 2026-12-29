@@ -102,6 +102,7 @@ export function createApplications(state, actions, lifetime, effects) {
       appLoading.value = true
       try {
         const app = await readApplication({
+          catalog: actions.takeOpeningCatalog?.(snapshot),
           entries: entries.value,
           signal: controller.signal,
           local,

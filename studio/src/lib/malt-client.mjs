@@ -422,11 +422,11 @@ export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
 	return deleted
 }
 
-export async function fetchBucketGraph({ baseURL, bucketID, apiKey, signal, root, select, blocks, require }) {
+export async function fetchBucketGraph({ baseURL, bucketID, apiKey, signal, root, select, blocks, require, open }) {
   const url = buildBucketURL(baseURL, bucketID, ['snapshot'])
   const response = await fetch(url, gatewayRequestOptions(url, apiKey, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ root, select, blocks, require })
+    body: JSON.stringify({ root, select, blocks, require, open })
   }))
   const reader = response.body?.getReader()
   if (!reader) throw new Error('Empty snapshot response')
@@ -533,12 +533,26 @@ export function createBranchCommitReader({ baseURL, bucketID, apiKey, signal }) 
 			fetch(url, gatewayRequestOptions(url, apiKey, { signal })).then(readJSONResponse),
 			identity ??= signingInfo(baseURL, bucketID, apiKey, signal)
 		])
-		const commit = validateBucketCommit(result, bucketID, 'branch commit')
-		if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
-			throw new Error('Commit does not match selected branch')
-		}
-		return verifyBranchCommit(commit, info)
+		return checkedBranch(result, bucketID, branch, info)
 	}
+}
+
+function checkedBranch(result, bucketID, branch, info) {
+	if (!info?.author || !info.merge_key) throw new Error('Missing Gateway signing identity')
+	const commit = validateBucketCommit(result, bucketID, 'branch commit')
+	if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
+		throw new Error('Commit does not match selected branch')
+	}
+	return verifyBranchCommit(commit, info)
+}
+
+export async function fetchBucketOpening(request) {
+	const result = await fetchBucketGraph({ ...request, open: true })
+	const refs = validateBucketRefs(result.refs, request.bucketID)
+	const main = refs.branches[0]
+	if (main.commit_id) await checkedBranch(result.commit, request.bucketID, main, result.signing)
+	if (result.graph && result.graph.root !== main.root) throw new Error('Snapshot differs from main')
+	return { refs, main, graph: result.graph }
 }
 
 async function verifyBranchCommit(commit, info) {
@@ -685,7 +699,8 @@ function validateBucketView(value) {
 	const bucket = {
 		...(value.encryption ? {encryption:value.encryption} : {}),
 		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
-		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true } : {}),
+		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true,
+			...(value.open_snapshot === true ? { open_snapshot: true } : {}) } : {}),
 		id: String(value.id || '').trim(),
 		tenant_id: String(value.tenant_id || '').trim(),
 		name: String(value.name || '').trim(),

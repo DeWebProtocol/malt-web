@@ -45,14 +45,14 @@ export function installation(app, current, migration) {
   return { files, deletions: [] }
 }
 
-async function binding({ entries, readFile, signal, local }, loadRecords) {
+async function binding({ entries, readFile, signal, local, catalog }, loadRecords) {
   if (!hasAppLayout(entries)) return null
   const bytes = await readFile('app.json')
   if (bytes.byteLength > 1024) return null
   let lock
   try { lock = JSON.parse(decoder.decode(bytes)) } catch { return null }
   if (lock?.root && lock?.id && lock?.version) {
-    const release = resolveBinding(validateLock(lock), signal)
+    const release = resolveBinding(validateLock(lock), signal, catalog)
     if (local) return release
     // After verifying the store lock, the host can verify this snapshot's
     // data while checking the catalog and package. Neither reaches an app

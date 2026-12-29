@@ -2,6 +2,7 @@ import {
   assertBucketScope,
   buildBucketURL,
   fetchBucketGraph,
+  fetchBucketOpening,
   loadWriterBinding,
   preloadUnixFSWriterSession,
   writerBackendForRoot
@@ -12,7 +13,8 @@ import { ipaWriterPreferenceStorageKey } from '../lib/malt-writer-preference.mjs
 import { restoreUnixFSWriterSession, snapshotUnixFSWriterSession } from '../lib/unixfs-writer.mjs'
 import { afterRender } from '../state/store.js'
 import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
-import { createAppGraph } from '../apps/graph.mjs'
+import { appSelection, createAppGraph } from '../apps/graph.mjs'
+import { getCatalog } from '../apps/packages.mjs'
 import { createReleaseWriter } from '../apps/release-root.mjs'
 
 export function createWriter(state, actions, lifetime, effects) {
@@ -41,9 +43,18 @@ export function createWriter(state, actions, lifetime, effects) {
     canWriteBucket
   } = state
 
+  let opening
   const graphCache = createAppGraph({
     storage: writerSnapshotCache,
-    fetchGraph: request => fetchBucketGraph(request),
+    fetchGraph(request) {
+      if (opening?.bucketID === request.bucketID && opening.baseURL === request.baseURL &&
+          opening.graph?.root === request.root) {
+        const graph = opening.graph
+        opening.graph = null
+        return graph
+      }
+      return fetchBucketGraph(request)
+    },
     createReader: createReleaseWriter
   })
   function graphIdentity(target) {
@@ -52,6 +63,30 @@ export function createWriter(state, actions, lifetime, effects) {
       profile: JSON.stringify([target.profile, tenant_id, principal_id, 'app-graph']),
       backend: 'app-graph' }
   }
+  async function fetchAppOpening(request) {
+    const { bucketID, baseURL, profile, signal } = request
+    const epoch = lifetime.workspaceEpoch
+    const identity = graphIdentity({ bucketID, baseURL, profile, layout: selectedBucket.value.layout,
+      writerRelease: writerAssetVersion, consoleRelease: consoleBuildVersion, ipaPreference: ipaWriterPreference.value })
+    const catalog = getCatalog(signal).catch(() => null)
+    const result = await fetchBucketOpening({ ...request, root: graphCache.hint(identity),
+      select: appSelection, require: 'app.json', blocks: true })
+    signal.throwIfAborted()
+    if (epoch !== lifetime.workspaceEpoch || !actions.bucketScopeIsCurrent(request)) throw writerSessionAbortError()
+    opening = { bucketID, baseURL, root: result.main.root, graph: result.graph, catalog, started: performance.now() }
+    return result
+  }
+  function takeOpeningCatalog(snapshot) {
+    if (opening?.bucketID !== snapshot.bucketID || opening.root !== snapshot.root ||
+        performance.now() - opening.started > 5000) return
+    const catalog = opening.catalog
+    opening.catalog = null
+    return catalog
+  }
+  effects.observe([signedIn, activeProfile, apiKey], () => {
+    opening = null
+    graphCache.clear()
+  })
   let writerLoaderPromise = null
 
   let writerRuntime = null
@@ -480,6 +515,14 @@ export function createWriter(state, actions, lifetime, effects) {
           })
         }
         if (!writerSessionStillCurrent(binding)) throw writerSessionAbortError()
+        // Keep authenticated child inputs available for lazy imports on
+        // the first edit. Handles still belong only to this Writer.
+        if (binding.session.lazy && selectedBucket.value?.graph_snapshot && !target.apiKey) {
+          const graph = graphCache.get(graphIdentity(target))
+          for (const [cid, { candidate }] of graph?.objects ?? []) {
+            if (!binding.session.objects.has(cid)) binding.session.objects.set(cid, { candidate, handle: '' })
+          }
+        }
         binding.ready = true
         writerSessionReadyState.value = {
           state: 'ready',
@@ -639,6 +682,15 @@ export function createWriter(state, actions, lifetime, effects) {
       timing: binding.session.timing || writerSessionReadyState.value.timing || null
     }
     binding.snapshotRestored = false
+    if (selectedBucket.value?.graph_snapshot && !binding.target.apiKey && !state.showFiles.value) {
+      try {
+        graphCache.accept(graphIdentity(binding.target), binding.session,
+          cid => state.verifiedContentCache.uploadedBlock({ ...binding.target, cid }))
+      } catch {
+        // Cache failure cannot invalidate an accepted publication.
+        graphCache.clear()
+      }
+    }
     void persistBrowserWriterSnapshot(binding)
     return true
   }
@@ -861,7 +913,9 @@ export function createWriter(state, actions, lifetime, effects) {
     persistBrowserWriterSnapshot,
     invalidateBrowserWriterSession,
     writerSessionStillCurrent,
-    clearAppGraph: () => graphCache.clear(),
+    clearAppGraph() { opening = null; graphCache.leave() },
+    fetchAppOpening,
+    takeOpeningCatalog,
     ensureBrowserWriterBackend,
     ensureBrowserWriterSession,
     readWriterBinding,
