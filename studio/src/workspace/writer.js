@@ -685,6 +685,9 @@ export function createWriter(state, actions, lifetime, effects) {
       await actions.guardConsoleAssetStart()
       return createBrowserMaltWriter({
         ...actions.writerAssets(),
+        // Application edits are small. A new app Writer uses direct KZG
+        // instead of fetching the optional 8 MiB table before the first save.
+        ...(state.appSession.value && !state.showFiles.value ? { kzgPrecompute: 'disabled' } : {}),
         browserOrigin: window.location.origin,
         ipaPreference: ipaWriterPreference.value,
         beforeWorkerStart: actions.guardConsoleAssetStart,

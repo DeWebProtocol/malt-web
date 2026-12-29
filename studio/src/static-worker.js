@@ -13,7 +13,7 @@ self.addEventListener('fetch', event => {
 
 async function deliver(request, path) {
   const abort = new AbortController()
-  const timer = setTimeout(() => abort.abort(), 1500)
+  const timer = setTimeout(() => abort.abort(), path.endsWith('.js') ? 3000 : 1500)
   try {
     const response = await fetch(cdn + path, {
       credentials: 'omit', redirect: 'error', integrity: request.integrity, signal: abort.signal

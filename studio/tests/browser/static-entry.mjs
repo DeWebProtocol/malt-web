@@ -31,6 +31,9 @@ test('production Studio entry loads once with or without the CDN', { timeout: 90
     if (remote || path.startsWith('/assets/index-')) requests.push((remote ? 'cdn' : 'studio') + ext)
     if (!types[ext] || path.includes('..')) return res.writeHead(404).end()
     if (remote && mode === 'timeout') return
+    if (remote && mode === 'slow script' && ext === '.js') {
+      await new Promise(resolve => setTimeout(resolve, 1800))
+    }
     try {
       let body = await readFile(join(dir, path))
       if (path === '/studio-static.js') body = body.toString().replace('https://static.example', cdn)
@@ -44,7 +47,7 @@ test('production Studio entry loads once with or without the CDN', { timeout: 90
   const executablePath = process.env.CHROMIUM_PATH
   const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
   t.after(() => browser.close())
-  for (mode of ['healthy', 'quota', 'corrupt', 'timeout', 'unavailable']) {
+  for (mode of ['healthy', 'slow script', 'quota', 'corrupt', 'timeout', 'unavailable']) {
     await t.test(mode, async t => {
       requests.length = 0
       const context = await browser.newContext()
@@ -63,8 +66,8 @@ test('production Studio entry loads once with or without the CDN', { timeout: 90
       assert.deepEqual(errors, [])
       assert.equal(await page.locator('script[src^="/assets/index-"]').count(), 1)
       const expected = mode === 'unavailable' ? [] : ['cdn.js', 'cdn.css']
-      if (mode !== 'healthy') expected.push('studio.js')
-      if (!['healthy', 'corrupt'].includes(mode)) expected.push('studio.css')
+      if (!['healthy', 'slow script'].includes(mode)) expected.push('studio.js')
+      if (!['healthy', 'slow script', 'corrupt'].includes(mode)) expected.push('studio.css')
       assert.deepEqual(requests.sort(), expected.sort())
     })
   }

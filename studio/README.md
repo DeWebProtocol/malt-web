@@ -412,12 +412,13 @@ SHA-256 digest. A failed request, redirect, incorrect type, integrity failure
 or timeout selects the same path on Studio for that file for the rest of
 the page lifetime. The download deadline is 3 seconds for each WASM file
 and 5 seconds for the larger table. KZG requests both files in parallel.
-IPA skips the table. Worker scripts, the writer controller and `/api` stay on
+IPA and Writers initialized in the app view skip the table. Worker scripts,
+the writer controller and `/api` stay on
 the Studio origin.
 
 With a static origin configured, a small same-origin startup module loads
 the entry JS and CSS with build-time integrity hashes. A service worker
-tries the CDN for those two files with independent 1.5 second deadlines.
+tries the CDN for up to 3 seconds for JS and 1.5 seconds for CSS.
 It returns verified bytes at the original URLs so module imports and Worker
 URLs still resolve against Studio. Unsupported browsers and installations
 with another service worker use the original URLs directly. Serve
