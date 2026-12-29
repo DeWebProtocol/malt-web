@@ -103,7 +103,8 @@ export function buildTree(tasks) {
       t.height = Math.max(t.height, 1 + child.height)
     }
     t.done = t.finished === t.total
-    t.inProgress = t.children.length ? t.children.some(child => child.inProgress)
+    t.inProgress = t.children.length ? !t.done && (t.children.some(child => child.inProgress) ||
+      (t.doing ?? (t.finished > 0)))
       : !t.done && !!t.doing && (t.stage ?? 'ready') === 'ready'
   }
   for (const root of roots) walk(root, [], 0)

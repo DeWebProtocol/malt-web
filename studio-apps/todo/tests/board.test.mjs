@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { applyBoardMove, boardMove, boardRows, boardTasks, planBoardMove } from '../src/board.mjs'
+import { applyBoardMove, boardMove, checklist, boardTasks, planBoardMove } from '../src/board.mjs'
 import { buildTree, editTask, validateTodo } from '../src/model.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 import { todoChanges, readTodo } from '../src/records.mjs'
@@ -9,8 +9,8 @@ import { project } from '../src/planner.mjs'
 it('moves several leaves independently and round trips them without writing aggregate parents', () => {
   const before = sampleTodo()
   const start = buildTree(before.tasks)
-  assert.equal(boardTasks(start).doing.length, 0)
-  assert.equal(boardTasks(start, 'release').todo.length, 3)
+  assert.deepEqual(boardTasks(start).doing.map(t => t.id), ['2'])
+  assert.equal(boardTasks(start, 'release').todo.length, 2)
   assert.equal(boardMove(start.nodes.get('2'),'doing'), null)
   let state = before
   for (const id of ['4','5']) state = editTask(state, id, boardMove(start.nodes.get(id), 'doing'))
@@ -40,46 +40,71 @@ it('respects blockers and the waiting and acceptance workflow', () => {
   assert.throws(() => validateTodo(editTask(state,'5',{doing:'yes'})))
 })
 
-it('groups nested tasks by lane, retaining the parent drag target when folded', () => {
-  const tree = buildTree(sampleTodo().tasks)
-  const lanes = boardTasks(tree, 'release')
-  const visible = (lane, hidden = []) => boardRows(tree, lanes[lane], new Set(hidden)).map(t => t.id)
-  assert.deepEqual(visible('todo'), ['1','2','4','5','6'])
-  assert.deepEqual(visible('todo',['2']), ['1','2','5','6'])
-  assert.deepEqual(visible('todo',['1']), ['1'])
-  assert.deepEqual(visible('done'), ['1','2','3'])
-})
-
-it('moves a parent across nested levels in one patch and reopens only from Done', () => {
-  const state = editTask(sampleTodo(), '5', { doing:true })
+it('shows exactly one card per direct project child and keeps independent tasks', () => {
+  const state = sampleTodo()
   const tree = buildTree(state.tasks)
-  const plan = planBoardMove(tree.nodes.get('1'), 'todo', 'done')
-  assert.equal(plan.otherLane, 1)
-  const after = validateTodo(applyBoardMove(state, plan.changes))
-  assert.deepEqual(todoChanges(state,after).map(c => c.path), ['tasks/4.json','tasks/5.json','tasks/6.json'])
-  const complete = buildTree(after.tasks)
-  assert.equal(complete.nodes.get('1').done, true)
-  assert.equal(planBoardMove(complete.nodes.get('1'), 'todo', 'doing'), null)
-  const reopen = planBoardMove(complete.nodes.get('2'), 'done', 'todo')
-  assert.deepEqual([...reopen.changes.keys()], ['3','4'])
-  const restart = planBoardMove(tree.nodes.get('1'), 'todo', 'doing')
-  assert.deepEqual([...restart.changes.keys()], ['4','6'])
-  assert.equal(planBoardMove(tree.nodes.get('1'), 'todo', 'todo'), null)
+  const cards = boardTasks(tree)
+  assert.deepEqual(cards.todo.map(t=>t.id), ['5','6','8','9','10'])
+  assert.deepEqual(cards.doing.map(t=>t.id), ['2'])
+  assert.deepEqual(cards.done, [])
+  assert.deepEqual(boardTasks(tree, 'web').todo.map(t=>t.id), ['8','9'])
+  const nested = editTask(state, '5', { parentId:'4' })
+  const [card] = boardTasks(buildTree(nested.tasks)).doing
+  assert.deepEqual(checklist(card, new Set()).map(t=>t.id), ['3','4'])
+  assert.deepEqual(checklist(card, new Set(['4'])).map(t=>t.id), ['3','4','5'])
 })
 
-it('skips protected descendants and rejects an otherwise empty group update', () => {
-  let state = editTask(sampleTodo(), '4', { stage:'waiting', waitingFor:'审核' })
-  state = editTask(state, '5', { stage:'review' })
-  const parent = () => buildTree(state.tasks).nodes.get('1')
-  const plan = planBoardMove(parent(), 'todo', 'done')
-  assert.equal(plan.skipped, 2)
-  assert.deepEqual([...plan.changes.keys()], ['6'])
-  state = editTask(state, '6', { dependsOn:['8'] })
-  assert.equal(planBoardMove(parent(), 'todo', 'doing'), null)
-  assert.equal(planBoardMove(parent(), 'todo', 'done'), null)
-  state = editTask(state, '5', { stage:'ready', doing:true })
-  assert.equal(planBoardMove(parent(), 'todo', 'done'), null)
-  assert.equal(planBoardMove(parent(), 'doing', 'done').changes.size, 1)
+it('keeps partial work on the same card until its last checkbox is checked', () => {
+  const before = editTask(sampleTodo(), '5', { parentId:'2' })
+  const first = planBoardMove(buildTree(before.tasks).nodes.get('4'),'todo','done')
+  const state = applyBoardMove(before,first.changes)
+  const tree = buildTree(state.tasks)
+  assert.equal(boardTasks(tree).doing[0].finished,2)
+  assert.equal(boardTasks(tree).done.length,0)
+  const last = planBoardMove(tree.nodes.get('5'),'todo','done')
+  const after = applyBoardMove(state,last.changes)
+  const result = boardTasks(buildTree(after.tasks))
+  assert.equal(result.doing.length,0)
+  assert.deepEqual(result.done.map(t=>t.id),['2'])
+  assert.deepEqual(todoChanges(state,after).map(c=>c.path),['tasks/5.json'])
+})
+
+it('moves a nested card without touching its siblings or reopening completed work', () => {
+  let state = editTask(sampleTodo(), '5', { parentId:'4' })
+  const move = (from,to) => {
+    const card = buildTree(state.tasks).nodes.get('2')
+    const plan = planBoardMove(card, from, to)
+    state = validateTodo(applyBoardMove(state, plan.changes))
+    const groups = boardTasks(buildTree(state.tasks))
+    assert.ok(groups[to].some(t=>t.id==='2'))
+    assert.ok(!groups[from].some(t=>t.id==='2'))
+  }
+  move('doing','todo')
+  assert.equal(buildTree(state.tasks).nodes.get('3').done,true)
+  move('todo','doing')
+  assert.equal(buildTree(state.tasks).nodes.get('5').inProgress,true)
+  move('doing','done')
+  assert.equal(buildTree(state.tasks).nodes.get('2').done,true)
+  assert.equal(buildTree(state.tasks).nodes.get('6').done,false)
+  move('done','todo')
+  assert.equal(buildTree(state.tasks).nodes.get('2').finished,0)
+})
+
+it('does not partially complete cards containing protected work', () => {
+  for (const patch of [{stage:'waiting'}, {stage:'review'}, {dependsOn:['8']}]) {
+    let state = editTask(sampleTodo(),'4',patch)
+    state = editTask(state,'5',{parentId:'2'})
+    const card = buildTree(state.tasks).nodes.get('2')
+    assert.equal(planBoardMove(card, 'doing', 'done'),null)
+    assert.equal(planBoardMove(card, 'todo', 'doing'),null)
+    assert.equal(planBoardMove(card, 'doing', 'doing'),null)
+  }
+})
+
+it('cannot start a parked card that has no actionable children', () => {
+  const state = editTask(editTask(sampleTodo(),'2',{doing:false}),'4',{stage:'waiting'})
+  const card = buildTree(state.tasks).nodes.get('2')
+  assert.equal(planBoardMove(card,'todo','doing'),null)
 })
 
 it('includes an active task scheduled for later in Now without changing its schedule', () => {

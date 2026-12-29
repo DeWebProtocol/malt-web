@@ -4,19 +4,35 @@ export const columns = [
   { id: 'done', name: '已完成' }
 ]
 
-// Waiting and review have their own actions. Never bypass them by dragging.
 export function columnOf(task) {
   if (task.done) return 'done'
   if (task.stage === 'waiting' || task.stage === 'review') return 'waiting'
   return task.inProgress ? 'doing' : 'todo'
 }
 
+// A project supplies one card per immediate child. An independent task
+// without a project is a card in its own right, regardless of list.
 export function boardTasks(tree, listId = '') {
   const groups = { todo: [], doing: [], done: [], waiting: [] }
-  for (const t of tree.leaves) {
-    if (!listId || t.listId === listId) groups[columnOf(t)].push(t)
+  for (const root of tree.roots) {
+    if (listId && root.listId !== listId) continue
+    for (const card of root.children.length ? root.children : [root]) {
+      const column = columnOf(card)
+      if (column !== 'waiting') groups[column].push(card)
+    }
   }
+  groups.waiting = tree.leaves.filter(t => (!listId || t.listId === listId) && columnOf(t) === 'waiting')
   return groups
+}
+
+export function checklist(task, expanded) {
+  const rows = []
+  function visit(t) {
+    rows.push(t)
+    if (expanded.has(t.id)) t.children.forEach(visit)
+  }
+  task.children.forEach(visit)
+  return rows
 }
 
 export function boardMove(task, column) {
@@ -26,43 +42,32 @@ export function boardMove(task, column) {
   return { completed: column === 'done', doing: column === 'doing', deferred: '' }
 }
 
-// Leaves are already in depth-first order. A parent appears once in every
-// lane containing some of its work, without increasing the task counts.
-export function boardRows(tree, leaves, collapsed) {
-  const rows = []
-  const seen = new Set()
-  for (const leaf of leaves) {
-    for (const id of leaf.path) {
-      if (!seen.has(id)) {
-        rows.push(tree.nodes.get(id))
-        seen.add(id)
-      }
-      if (collapsed.has(id)) break
-    }
-    if (!leaf.path.some(id => collapsed.has(id))) rows.push(leaf)
-  }
-  return rows
-}
-
-// Moving a live group includes all its open work. Only a deliberate drag
-// from Done reopens completed leaves. Never patch derived parent progress.
+// A move and a checklist toggle use the same subtree operation. Protected
+// leaves can stay put when starting work, but completion is all or nothing.
 export function planBoardMove(task, from, to) {
-  if (!task || from === to || !columns.some(c => c.id === from) || !columns.some(c => c.id === to)) return null
+  if (!task || from !== columnOf(task) || from === 'waiting' || from === to ||
+      !columns.some(c => c.id === to)) return null
   const changes = new Map()
-  let skipped = 0, otherLane = 0
+  let skipped = 0, count = 0
   function visit(node) {
-    if (node.children.length) return node.children.forEach(visit)
-    const current = columnOf(node)
-    if (current === to || node.done !== (from === 'done')) return
+    if (node.done && from !== 'done') return
+    if (node.children.length) {
+      node.children.forEach(visit)
+      // A partially finished group can be explicitly parked in To do.
+      // Store intent only when it differs from the normal rollup.
+      if (to === 'todo' && (node.finished || node.doing)) changes.set(node.id, { doing: false })
+      if (to === 'doing' && node.doing === false) changes.set(node.id, { doing: true })
+      return
+    }
+    if (columnOf(node) === to) return
     const patch = boardMove(node, to)
     if (!patch) { skipped++; return }
-    if (current !== from) otherLane++
     changes.set(node.id, patch)
+    count++
   }
   visit(task)
-  // Never let dragging a blocked group affect only work in another lane.
-  if (changes.size === otherLane) return null
-  return { changes, skipped, otherLane }
+  if (!changes.size || (skipped && (to === 'done' || from === 'done' || (!count && to === 'doing')))) return null
+  return { changes, skipped }
 }
 
 export function applyBoardMove(state, changes) {

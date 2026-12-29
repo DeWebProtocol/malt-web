@@ -7,6 +7,15 @@ import { sampleTodo } from './sample.mjs'
 
 const preview = window.parent === window
 const storageKey = 'malt.todo.preview'
+const hintPath = 'ui/tree-drag.json'
+let hintSeen = false
+let hintStored = false
+function markTreeHintSeen() {
+  hintSeen = true
+  if (preview) {
+    try { localStorage.setItem(storageKey + '.treeHint', 'seen') } catch { /* This session only. */ }
+  }
+}
 const state = shallowRef(null)
 const writable = ref(false)
 const busy = ref(false)
@@ -32,12 +41,16 @@ async function save(next) {
     return
   }
   const changes = todoChanges(state.value, next)
+  // The sandbox has no localStorage. Remember the hint with the next real
+  // change, without creating a Bucket revision for a read-only visit.
+  if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
   if (changes.length) await studio.data.commit(changes)
 }
 
 if (preview) {
   writable.value = true
   try {
+    hintSeen = localStorage.getItem(storageKey + '.treeHint') === 'seen'
     const saved = localStorage.getItem(storageKey)
     if (saved) state.value = validateTodo(JSON.parse(saved))
   } catch {
@@ -59,7 +72,10 @@ if (preview) {
     try {
       const { items } = await studio.data.list('', { limit: 512 })
       if (loadedRoot !== snapshot.root) return
-      state.value = readTodo(Object.fromEntries(items.map(({ path, value }) => [path, value])))
+      const records = Object.fromEntries(items.map(({ path, value }) => [path, value]))
+      hintStored = Object.hasOwn(records, hintPath)
+      hintSeen ||= hintStored
+      state.value = readTodo(records)
       error.value = ''
     } catch (err) {
       if (loadedRoot !== snapshot.root) return
@@ -76,6 +92,6 @@ createApp({
   render: () => state.value ? h(TodoApp, {
     state: state.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
-    save, onEditing: studio.setEditing
+    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: studio.setEditing
   }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
 }).mount('#app')

@@ -1,22 +1,14 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
-import { columns, boardTasks, boardRows, planBoardMove } from './board.mjs'
+import { columns, boardTasks, checklist, columnOf, planBoardMove } from './board.mjs'
+import { summary } from './markdown.mjs'
 import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
-const props = defineProps({ tree: Object, lists: Array, today: String, writable: Boolean, filter: String })
+const props = defineProps({ tree: Object, today: String, writable: Boolean, filter: String })
 const emit = defineEmits(['open', 'move', 'waiting'])
 const groups = computed(() => boardTasks(props.tree, props.filter))
-const names = computed(() => new Map(props.lists.map(l => [l.id, l.name])))
-const collapsed = ref({ todo: new Set(), doing: new Set(), done: new Set() })
-const lanes = computed(() => columns.map(c => ({
-  ...c, rows: boardRows(props.tree, groups.value[c.id], collapsed.value[c.id])
-})))
-function toggle(column, id) {
-  const hidden = collapsed.value[column]
-  if (hidden.has(id)) hidden.delete(id)
-  else hidden.add(id)
-}
+const expanded = ref(new Set())
 const moving = ref(null)
 const over = ref('')
 const mobileLayout = window.matchMedia('(max-width: 680px), (hover: none) and (pointer: coarse)')
@@ -27,41 +19,48 @@ function updateLayout() {
 }
 mobileLayout.addEventListener('change', updateLayout)
 onUnmounted(() => mobileLayout.removeEventListener('change', updateLayout))
+
+function toggle(id) {
+  if (expanded.value.has(id)) expanded.value.delete(id)
+  else expanded.value.add(id)
+}
 function open(id) { emit('open', id) }
-function plan(t, from, to) {
-  return props.writable && planBoardMove(t, from, to)
+function dateLabel(day) { return day === props.today ? '今天' : day.slice(5) }
+function protectedLabel(t) {
+  if (t.done) return ''
+  if (t.blockers.length) return '等待前置任务'
+  if (t.stage === 'waiting') return '等待结果'
+  if (t.stage === 'review') return '待验收'
+  return ''
 }
-function canDrag(t, from) {
-  return !mobile.value && columns.some(c => plan(t, from, c.id))
+function plan(t, to) {
+  return props.writable && t && planBoardMove(t, columnOf(t), to)
 }
-function move(id, from, to) {
-  const task = props.tree.nodes.get(id)
-  if (plan(task, from, to)) {
-    emit('move', id, from, to)
-    for (const parent of task.path) collapsed.value[to].delete(parent)
-    if (task.children.length) collapsed.value[to].delete(id)
-  }
+function canMove(t) { return columns.some(c => plan(t, c.id)) }
+function move(t, to) {
+  if (plan(t, to)) emit('move', t.id, columnOf(t), to)
   stop()
 }
-function drag(event, task, from) {
-  if (!canDrag(task, from)) {
+function check(t) {
+  // Unchecking a row resumes it in this card, even if it was the only
+  // completed row and no other descendant had an explicit doing flag.
+  move(t, t.done ? (plan(t, 'doing') ? 'doing' : 'todo') : 'done')
+}
+function drag(event, t) {
+  if (mobile.value || !canMove(t)) {
     event.preventDefault()
     return
   }
-  moving.value = { id: task.id, from }
+  moving.value = { id:t.id, from:columnOf(t) }
   event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', task.id)
+  event.dataTransfer.setData('text/plain', t.id)
 }
-const previews = computed(() => {
-  if (!moving.value) return {}
-  const { id, from } = moving.value
-  const t = props.tree.nodes.get(id)
-  return Object.fromEntries(columns.map(c => [c.id, plan(t, from, c.id)]))
+const dragged = computed(() => {
+  if (!moving.value) return
+  const t = props.tree.nodes.get(moving.value.id)
+  if (t && columnOf(t) === moving.value.from) return t
 })
-function preview(p) {
-  return '移动 ' + p.changes.size + ' 项' + (p.otherLane ? '，含其他列 ' + p.otherLane + ' 项' : '') +
-    (p.skipped ? '，跳过 ' + p.skipped + ' 项' : '')
-}
+const previews = computed(() => Object.fromEntries(columns.map(c => [c.id, plan(dragged.value,c.id)])))
 function enter(event, column) {
   if (!previews.value[column]) return
   event.preventDefault()
@@ -70,114 +69,123 @@ function enter(event, column) {
 }
 function stop() { over.value = ''; moving.value = null }
 </script>
+
 <template>
-  <div v-if="groups.waiting.length" class="kanban-tools">
-    <button @click="emit('waiting')">
-      <TodoIcon name="waiting" :size="15" />等待与验收 · {{ groups.waiting.length }} ↗
-    </button>
-  </div>
+  <button v-if="groups.waiting.length" class="kanban-waiting" @click="emit('waiting')">
+    <TodoIcon name="waiting" :size="15" />等待与验收 · {{ groups.waiting.length }} ↗
+  </button>
   <div class="kanban">
-    <section v-for="c in lanes" :key="c.id" :data-column="c.id" :aria-label="c.name" class="lane"
+    <section v-for="c in columns" :key="c.id" :data-column="c.id" :aria-label="c.name" class="lane"
       :class="{target: over===c.id}" @dragover="enter($event,c.id)"
       @dragleave="!$event.currentTarget.contains($event.relatedTarget) && over===c.id && (over='')"
-      @drop.prevent="moving && move(moving.id,moving.from,c.id)">
+      @drop.prevent="move(dragged,c.id)">
       <h3><i></i>{{ c.name }}<span>{{ groups[c.id].length }}</span></h3>
-      <div v-if="previews[c.id] && tree.nodes.get(moving.id)?.children.length" class="batch-preview">{{ preview(previews[c.id]) }}</div>
-      <template v-for="t in c.rows" :key="t.id">
-        <div v-if="t.children.length" class="group-card"
-          :style="{ '--depth':t.path.length }"
-          :class="{ moving: moving?.id===t.id && moving.from===c.id, folded:collapsed[c.id].has(t.id) }"
-          :draggable="canDrag(t,c.id)" @dragstart="drag($event,t,c.id)" @dragend="stop"
-          @click="openBackground($event,open,t.id)">
-          <button class="fold" :aria-label="(collapsed[c.id].has(t.id)?'展开':'折叠')+t.title"
-            :aria-expanded="!collapsed[c.id].has(t.id)" @click="toggle(c.id,t.id)">
-            <TodoIcon name="down" :size="15" />
-          </button>
-          <button class="group-title" @click="open(t.id)">{{ t.title }}</button>
-          <small :title="'已完成 '+t.finished+' / '+t.total+' 项'">{{ t.finished }}/{{ t.total }}</small>
-          <TodoIcon v-if="canDrag(t,c.id)" name="grip" :size="17" />
-          <select v-if="mobile && writable" :aria-label="'整组移动'+t.title" value=""
-            :disabled="!columns.some(dest => plan(t,c.id,dest.id))"
-            @change="move(t.id,c.id,$event.target.value); $event.target.value=''">
-            <option disabled value="">整组移动</option>
-            <template v-for="dest in columns" :key="dest.id">
-              <option v-if="plan(t,c.id,dest.id)" :value="dest.id">
-                {{ dest.name }} · {{ preview(plan(t,c.id,dest.id)) }}
-              </option>
-            </template>
-          </select>
-        </div>
-        <article v-else class="work-card" :style="{ '--depth':t.path.length }"
-          :class="{moving:moving?.id===t.id}" :draggable="canDrag(t,c.id)"
-          @dragstart="drag($event,t,c.id)" @dragend="stop" @click="openBackground($event,open,t.id)">
-          <div class="card-source">
-            <span>{{ names.get(t.listId) }}</span>
-            <b v-if="t.effective && !t.done" :class="'p'+t.effective">P{{ t.effective }}</b>
-          </div>
-          <button class="card-title" :class="{done:t.done}" @click="open(t.id)">{{ t.title }}</button>
-          <button v-if="!t.done && t.blockers.length" class="blocker" @click="open(t.blockers[0])">
-            等待 · {{ tree.nodes.get(t.blockers[0]).title }} ↗
-          </button>
-          <footer v-if="t.dueDate || (mobile && writable)">
-            <time v-if="t.dueDate" :datetime="t.dueDate" :class="{late:!t.done && t.dueDate<today}">
-              {{ t.dueDate===today?'今天':t.dueDate.slice(5) }}截止
-            </time>
-            <select v-if="mobile && writable" :aria-label="t.title+'的状态'" :value="c.id" :disabled="!!t.blockers.length && c.id==='todo'"
-              @change="move(t.id,c.id,$event.target.value)">
+      <div v-if="dragged?.children.length && c.id!==moving.from" class="batch-preview">
+        {{ previews[c.id] ? (previews[c.id].skipped ? '保留 '+previews[c.id].skipped+' 项受限任务' : '整卡移动') : '请先处理前置、等待或验收任务' }}
+      </div>
+      <article v-for="t in groups[c.id]" :key="t.id" class="work-card" :class="{moving:moving?.id===t.id}"
+        :draggable="!mobile && canMove(t)" @dragstart="drag($event,t)" @dragend="stop"
+        @click="openBackground($event,open,t.id)">
+        <div class="card-head">
+          <input v-if="c.id==='doing' && !t.children.length" type="checkbox" :aria-label="'完成'+t.title"
+            :disabled="!plan(t,'done')" @change="check(t)">
+          <button class="card-title" @click="open(t.id)">{{ t.title }}</button>
+          <template v-if="c.id==='doing'">
+            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' 截止'" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
+            <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
+          </template>
+          <label v-if="mobile && writable" class="card-move">
+            <TodoIcon name="down" :size="17" />
+            <select :aria-label="'移动'+t.title" :value="c.id" :disabled="!canMove(t)" @change="move(t,$event.target.value)">
               <option v-for="dest in columns" :key="dest.id" :value="dest.id"
-                :disabled="dest.id!==c.id && !plan(t,c.id,dest.id)">{{ dest.name }}</option>
+                :disabled="dest.id!==c.id && !plan(t,dest.id)">{{ dest.name }}</option>
             </select>
-          </footer>
-        </article>
-      </template>
-      <p v-if="!groups[c.id].length">{{ previews[c.id] ? '放到这里' : '暂无'+c.name+'任务' }}</p>
+          </label>
+        </div>
+        <p v-if="c.id==='todo' && t.description" class="card-desc">{{ summary(t.description) }}</p>
+        <template v-if="c.id==='doing' && t.children.length">
+          <div class="card-progress">
+            <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
+            <span>{{ t.finished }}/{{ t.total }}</span>
+          </div>
+          <div class="card-checklist" :aria-label="t.title+'子任务'" role="group">
+            <div v-for="child in checklist(t,expanded)" :key="child.id" class="check-item"
+              :style="{ '--indent':child.path.length-t.path.length-1 }"
+              @click.stop="openBackground($event,open,child.id)">
+              <input type="checkbox" :checked="child.done" :indeterminate="!child.done && child.finished>0"
+                :disabled="!plan(child,child.done?'todo':'done')" :aria-label="(child.done?'重新打开':'完成')+child.title"
+                @change="check(child)">
+              <button class="check-name" :class="{done:child.done}" @click="open(child.id)">{{ child.title }}</button>
+              <small v-if="protectedLabel(child)" class="check-state">{{ protectedLabel(child) }}</small>
+              <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' 截止'"
+                :class="{late:child.dueDate<today}">{{ dateLabel(child.dueDate) }}</time>
+              <b v-if="child.effective && !child.done" :class="'rank p'+child.effective">P{{ child.effective }}</b>
+              <button v-if="child.children.length" class="check-fold" :aria-expanded="expanded.has(child.id)"
+                :aria-label="(expanded.has(child.id)?'折叠':'展开')+child.title" @click="toggle(child.id)">
+                {{ child.finished }}/{{ child.total }}<TodoIcon name="down" :size="13" />
+              </button>
+            </div>
+          </div>
+        </template>
+      </article>
+      <p v-if="!groups[c.id].length" class="lane-empty">{{ previews[c.id] ? '放到这里' : '暂无'+c.name+'任务' }}</p>
     </section>
   </div>
 </template>
+
 <style>
-.kanban-tools,.lane h3,.card-source,.work-card footer { display:flex; align-items:center; gap:7px }
-.kanban-tools { flex-wrap:wrap; justify-content:space-between; margin:12px 0 }
 .todo .board-filter { max-width:min(40cqi,210px); font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
 .todo .board-heading>div:has(.board-filter) { display:flex; align-items:center; gap:10px }
-.kanban-tools button { color:var(--green) }
-.kanban { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
-.lane { min-height:325px; border-radius:13px; padding:10px; background:#f3f5f6; --accent:#697986 }
+.kanban-waiting { color:var(--green); margin-bottom:8px }
+.kanban { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) minmax(0,.85fr); gap:12px }
+.lane { min-height:325px; border-radius:13px; padding:10px; background:#f3f5f6; --accent:#586977 }
 .lane[data-column=doing] { background:#fef6e7; --accent:#a05b0a }
 .lane[data-column=done] { background:var(--wash); --accent:var(--green) }
 .lane.target { outline:2px dashed var(--accent); outline-offset:-3px }
+.lane h3,.card-head,.card-progress,.check-item { display:flex; align-items:center; gap:7px }
 .lane h3 { margin:3px 4px 13px; color:var(--accent); font-size:14px; font-weight:650 }
 .lane h3 i { width:9px; height:9px; border-radius:50%; background:currentColor }
 .lane h3 span { margin-left:auto; font-size:12px; border-radius:20px; padding:1px 8px; background:#ffffffc9 }
-.lane p { text-align:center; font-size:12px; color:var(--muted); padding:25px 0; border:1px dashed #64787045; border-radius:9px }
-.work-card { padding:12px; border:1px solid #162f2315; border-radius:10px; background:white; cursor:pointer; box-shadow:0 2px 3px #153a2806 }
-.group-card,.work-card { margin-left:calc(var(--depth) * 9px); margin-top:8px }
-.group-card { display:flex; align-items:center; gap:3px; border-radius:8px; padding:2px 4px; color:var(--accent); cursor:pointer; background:#ffffff90 }
-.group-card[draggable=true],.group-card[draggable=true] .group-title { cursor:grab }
-.group-card.moving { opacity:.5 }
-.group-card:hover { background:#fff }
-.group-card .group-title { flex:1; font-weight:650; font-size:13px; text-align:left; justify-content:flex-start; overflow-wrap:anywhere; padding:3px; min-height:30px }
-.group-card .fold { padding:4px; flex:none; min-height:30px }
-.group-card.folded .fold svg { transform:rotate(-90deg) }
-.group-card small { padding:0 3px; flex:none; font-variant-numeric:tabular-nums }
-.group-card select { width:84px; min-height:36px; border:1px solid #d8e0dc; color:inherit; background:white; border-radius:7px; font-size:12px }
-.batch-preview { font-size:12px; color:var(--accent); padding:6px; text-align:center; background:white; border-radius:7px; position:sticky; top:4px }
+.lane-empty { text-align:center; font-size:12px; color:var(--muted); padding:25px 0; border:1px dashed #64787045; border-radius:9px }
+.work-card { padding:10px 12px; border:1px solid #162f2315; border-radius:10px; background:white; cursor:pointer; box-shadow:0 2px 3px #153a2806; container:card / inline-size }
+.work-card + .work-card { margin-top:9px }
+.batch-preview { font-size:12px; color:var(--accent); padding:6px; text-align:center; background:white; border-radius:7px; position:sticky; top:4px; z-index:1 }
 .work-card[draggable=true] { cursor:grab }
 .work-card:hover { border-color:var(--accent) }
 .work-card.moving { opacity:.48 }
-.card-source,.work-card time { font-size:11px; color:var(--muted) }
-.card-source span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.card-source b { margin-left:auto }
-.card-source b.p1,.work-card .late { color:#b0392c }
-.todo .work-card .card-title,.todo .work-card .blocker { display:block; text-align:left; width:100%; overflow-wrap:anywhere; padding:6px 0; font-size:14px; font-weight:620; background:none }
-.todo .work-card .blocker { font-size:12px; font-weight:450; color:#935218; min-height:0 }
-.work-card footer { flex-wrap:wrap; justify-content:space-between }
-.todo .work-card select { margin-left:auto; width:auto; min-height:38px; font-size:14px; border:1px solid #d8e0dc; border-radius:7px; padding:3px 8px; color:var(--accent); cursor:pointer; background:#fafbf9 }
-.todo .work-card select:disabled { cursor:default }
+.todo .work-card :is(.card-title,.check-name) { display:block; flex:1; text-align:left; padding:2px 0; min-height:23px; overflow-wrap:anywhere; font-size:14px; font-weight:650; background:none }
+.todo .work-card .check-name { font-size:13px; font-weight:450; min-height:32px }
+.todo .work-card .check-name:hover { color:var(--green); text-decoration:underline }
+.work-card .card-desc { color:var(--muted); margin:4px 0 1px; font-size:12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.card-progress { margin:5px 0 6px; gap:10px; color:var(--accent); font:500 11px/1.4 system-ui }
+.card-progress progress { flex:1; min-width:0; appearance:none; height:5px; border:0; border-radius:5px; overflow:hidden; background:#f2efe9; accent-color:#d58b26 }
+.card-progress progress::-webkit-progress-bar { background:#f2efe9 }
+.card-progress progress::-webkit-progress-value { background:#d58b26; border-radius:5px }
+.check-item { padding-left:calc(var(--indent) * 12px); min-height:34px }
+.check-item + .check-item { border-top:1px solid #f0f2f1 }
+.work-card input[type=checkbox] { flex:none; width:16px; height:16px; margin:0 1px; accent-color:var(--green); cursor:pointer }
+.work-card input:disabled { cursor:default }
+.work-card time,.check-state { font-size:11px; color:var(--muted); white-space:nowrap }
+.work-card .late,.work-card .check-state { color:#aa5024 }
+.work-card .rank { border-radius:5px; font-size:10px; font-weight:650; padding:2px 5px; color:#375777; background:#eaf2fb; line-height:1.4 }
+.work-card .rank.p1 { color:#b0392c; background:#ffeded }
+.work-card .rank.p2 { color:#955608; background:#fff3dc }
+.work-card .check-fold { padding:0; gap:3px; font-size:11px; color:var(--muted); flex:none }
+.work-card .check-fold[aria-expanded=false] svg { transform:rotate(-90deg) }
+.card-move { flex:none; display:grid; position:relative; place-items:center; width:34px; height:34px; border-radius:6px; color:var(--accent); background:#f5f7f6 }
+.card-move:focus-within { outline:2px solid var(--accent) }
+.card-move select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .doing-label { color:#99570e; background:#fef4df; padding:1px 6px; border-radius:5px; white-space:nowrap }
+@container card (max-width:255px) {
+  .check-item time { display:none }
+  .check-item { gap:5px; padding-left:calc(var(--indent) * 6px) }
+}
 @container board (max-width:620px) {
   .kanban { grid-template-columns:1fr }
   .lane { min-height:0 }
   .lane[data-column=doing] { order:-1 }
-  .lane p { padding:10px }
+  .lane-empty { padding:10px }
+  .check-item { min-height:42px }
+  .work-card input[type=checkbox] { width:20px; height:20px }
 }
 </style>
