@@ -1,16 +1,23 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { columns, boardTasks, boardMove } from './board.mjs'
 import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
-const props = defineProps({ tree: Object, lists: Array, today: String, writable: Boolean })
-const filter = defineModel('filter', { type: String, default: '' })
+const props = defineProps({ tree: Object, lists: Array, today: String, writable: Boolean, filter: String })
 const emit = defineEmits(['open', 'patch', 'waiting'])
-const groups = computed(() => boardTasks(props.tree, filter.value))
+const groups = computed(() => boardTasks(props.tree, props.filter))
 const names = computed(() => new Map(props.lists.map(l => [l.id, l.name])))
 const moving = ref('')
 const over = ref('')
+const mobileLayout = window.matchMedia('(max-width: 680px), (hover: none) and (pointer: coarse)')
+const mobile = ref(mobileLayout.matches)
+function updateLayout() {
+  stop()
+  mobile.value = mobileLayout.matches
+}
+mobileLayout.addEventListener('change', updateLayout)
+onUnmounted(() => mobileLayout.removeEventListener('change', updateLayout))
 function open(id) { emit('open', id) }
 function canMove(task, column) { return props.writable && !!boardMove(task, column) }
 function move(id, column) {
@@ -20,7 +27,7 @@ function move(id, column) {
   stop()
 }
 function drag(event, t) {
-  if (!props.writable || event.target.closest('select') || !columns.some(c => canMove(t, c.id))) {
+  if (mobile.value || !props.writable || !columns.some(c => canMove(t, c.id))) {
     event.preventDefault()
     return
   }
@@ -37,12 +44,8 @@ function enter(event, column) {
 function stop() { over.value = moving.value = '' }
 </script>
 <template>
-  <div class="kanban-tools">
-    <select v-model="filter" aria-label="筛选清单">
-      <option value="">全部清单</option>
-      <option v-for="list in lists" :value="list.id" :key="list.id">{{ list.name }}</option>
-    </select>
-    <button v-if="groups.waiting.length" @click="emit('waiting')">
+  <div v-if="groups.waiting.length" class="kanban-tools">
+    <button @click="emit('waiting')">
       <TodoIcon name="waiting" :size="15" />等待与验收 · {{ groups.waiting.length }} ↗
     </button>
   </div>
@@ -53,7 +56,7 @@ function stop() { over.value = moving.value = '' }
       @drop.prevent="move(moving,c.id)">
       <h3><i></i>{{ c.name }}<span>{{ groups[c.id].length }}</span></h3>
       <article v-for="t in groups[c.id]" :key="t.id" class="work-card"
-        :class="{moving:moving===t.id}" :draggable="writable && (!t.blockers.length || c.id!=='todo')"
+        :class="{moving:moving===t.id}" :draggable="!mobile && writable && (!t.blockers.length || c.id!=='todo')"
         @dragstart="drag($event,t)" @dragend="stop" @click="openBackground($event,open,t.id)">
         <div class="card-source">
           <span>{{ names.get(t.listId) }}{{ t.parentId ? ' / '+tree.nodes.get(t.parentId).title : '' }}</span>
@@ -63,11 +66,11 @@ function stop() { over.value = moving.value = '' }
         <button v-if="!t.done && t.blockers.length" class="blocker" @click="open(t.blockers[0])">
           等待 · {{ tree.nodes.get(t.blockers[0]).title }} ↗
         </button>
-        <footer>
+        <footer v-if="t.dueDate || (mobile && writable)">
           <time v-if="t.dueDate" :datetime="t.dueDate" :class="{late:!t.done && t.dueDate<today}">
             {{ t.dueDate===today?'今天':t.dueDate.slice(5) }}截止
           </time>
-          <select v-if="writable" :aria-label="t.title+'的状态'" :value="c.id" :disabled="!!t.blockers.length && c.id==='todo'"
+          <select v-if="mobile && writable" :aria-label="t.title+'的状态'" :value="c.id" :disabled="!!t.blockers.length && c.id==='todo'"
             @change="move(t.id,$event.target.value)">
             <option v-for="dest in columns" :key="dest.id" :value="dest.id"
               :disabled="dest.id!==c.id && !canMove(t,dest.id)">{{ dest.name }}</option>
@@ -81,7 +84,8 @@ function stop() { over.value = moving.value = '' }
 <style>
 .kanban-tools,.lane h3,.card-source,.work-card footer { display:flex; align-items:center; gap:7px }
 .kanban-tools { flex-wrap:wrap; justify-content:space-between; margin:12px 0 }
-.todo .kanban-tools select { width:auto; max-width:100%; font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
+.todo .board-filter { max-width:min(40cqi,210px); font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
+.todo .board-heading>div:has(.board-filter) { display:flex; align-items:center; gap:10px }
 .kanban-tools button { color:var(--green) }
 .kanban { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
 .lane { min-height:325px; border-radius:13px; padding:10px; background:#f3f5f6; --accent:#697986 }
@@ -104,7 +108,7 @@ function stop() { over.value = moving.value = '' }
 .todo .work-card .card-title,.todo .work-card .blocker { display:block; text-align:left; width:100%; overflow-wrap:anywhere; padding:6px 0; font-size:14px; font-weight:620; background:none }
 .todo .work-card .blocker { font-size:12px; font-weight:450; color:#935218; min-height:0 }
 .work-card footer { flex-wrap:wrap; justify-content:space-between }
-.todo .work-card select { margin-left:auto; width:auto; min-height:29px; font-size:12px; border:1px solid #d8e0dc; border-radius:7px; padding:3px 6px; color:var(--accent); cursor:pointer; background:#fafbf9 }
+.todo .work-card select { margin-left:auto; width:auto; min-height:38px; font-size:14px; border:1px solid #d8e0dc; border-radius:7px; padding:3px 8px; color:var(--accent); cursor:pointer; background:#fafbf9 }
 .todo .work-card select:disabled { cursor:default }
 .doing-label { color:#99570e; background:#fef4df; padding:1px 6px; border-radius:5px; white-space:nowrap }
 @container board (max-width:620px) {
@@ -112,6 +116,5 @@ function stop() { over.value = moving.value = '' }
   .lane { min-height:0 }
   .lane[data-column=doing] { order:-1 }
   .lane p { padding:10px }
-  .todo .work-card select { min-height:36px }
 }
 </style>

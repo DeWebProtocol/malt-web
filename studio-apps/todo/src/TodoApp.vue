@@ -262,7 +262,7 @@ function pathLabel(t) {
           <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="view===key" @click="show(key)">
             <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
             <small v-if="key==='waiting' && day.waiting.length">{{ day.waiting.length }}</small>
-            <small v-if="key==='board' && doingCount">{{ doingCount }}</small>
+            <small v-if="key==='board' && view!=='board' && doingCount">{{ doingCount }}</small>
             <small v-if="key==='today'">{{ day.today.filter(t=>!t.done).length }}</small>
             <small v-if="key==='next'">{{ tree.next.length }}</small>
           </button>
@@ -289,7 +289,10 @@ function pathLabel(t) {
           <div class="board-heading">
             <div>
               <h2>{{ current?.name || tabs[view] }}</h2>
-              <small v-if="view==='board'">{{ writable ? '拖动卡片或选择状态，可同时开始多项任务' : '按状态查看任务' }}</small>
+              <select v-if="view==='board'" class="board-filter" v-model="boardList" aria-label="筛选清单">
+                <option value="">全部清单</option>
+                <option v-for="list in state.lists" :value="list.id" :key="list.id">{{ list.name }}</option>
+              </select>
               <small v-else-if="planner">{{ today }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
               <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
             </div>
@@ -313,7 +316,7 @@ function pathLabel(t) {
             </dialog>
             <CalendarBoard v-if="view==='calendar'" :tree="tree" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
-            <TaskBoard v-else-if="view==='board'" :tree="tree" :lists="state.lists" :today="today" v-model:filter="boardList"
+            <TaskBoard v-else-if="view==='board'" :tree="tree" :lists="state.lists" :today="today" :filter="boardList"
               :writable="writable" @open="openTask" @patch="patch" @waiting="show('waiting')" />
             <TaskGraph v-else-if="view==='graph'" :tree="tree" :writable="writable"
               @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
