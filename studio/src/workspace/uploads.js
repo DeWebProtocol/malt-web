@@ -483,6 +483,7 @@ export function createUploads(state, actions, lifetime) {
   }
 
   async function publishUnixFSWrites({
+    committed,
     mergePolicy,
     takeSigningInfo,
     uploadContext,
@@ -521,7 +522,7 @@ export function createUploads(state, actions, lifetime) {
     let publication = null
     if (bucketConfigured.value) {
       assertBucketScope({ scope: materializationScope }, actions.currentBucketScope())
-      const pushed = await actions.pushUploadedCandidate(
+      const pushed = committed ?? await actions.pushUploadedCandidate(
         currentRoot,
         bucketBase,
         finalTransactionID,
@@ -597,6 +598,7 @@ export function createUploads(state, actions, lifetime) {
           `upload ${files.length} item${files.length === 1 ? '' : 's'}`,
           (signal) =>
             uploadUnixFSPayloads({
+              inline: Boolean(context.atomic && selectedBucket.value?.atomic_transactions),
               ...context.access,
               contentCache: verifiedContentCache,
               files,
@@ -606,7 +608,7 @@ export function createUploads(state, actions, lifetime) {
           uploadRequestTimeoutMs
         )
       : []
-    const puts = transaction.map(({ path, payloadCID }) => ({ kind: 'put-file', path, payloadCID }))
+    const puts = transaction.map((item) => ({ kind: 'put-file', ...item }))
     if (puts.length || deletions.length) await actions.enqueueBucketWriteIntents(context, [...puts, ...deletions])
   }
 

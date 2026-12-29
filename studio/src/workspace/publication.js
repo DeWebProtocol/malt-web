@@ -1,4 +1,5 @@
 import { providerKey } from '../lib/key-provider.mjs'
+import { verifyWriterReceipt, writerBackendForRoot } from '../lib/unixfs-writer.mjs'
 import {
   appendBucketWriteIntents,
   assertBucketScope,
@@ -171,6 +172,7 @@ export function createPublication(state, actions, lifetime) {
       actions.cancelSelectedWriterSessionWarmup()
       let operationWriterBinding = null
       let takeSigningInfo
+      let combined
       try {
         await actions.requireSession('write', scope)
         if (!actions.bucketScopeIsCurrent(scope)) throw new Error('Bucket changed during the write')
@@ -196,13 +198,24 @@ export function createPublication(state, actions, lifetime) {
               onPhase: (phase) => actions.updateUploadPhaseStatus(phase, writeTransactionStatus)
             })
             operationWriterBinding = preparedWriter.binding
-            takeSigningInfo = prefetchBucketSigning(
+            const atomic = intents[0].atomicGroup && selectedBucket.value?.atomic_transactions &&
+              intents.every(item => item.kind !== 'put-file' || item.inlineBytes)
+            if (!atomic) takeSigningInfo = prefetchBucketSigning(
               uploadContext.access, AbortSignal.any([signal, AbortSignal.timeout(3000)])
             )
             const result = await materializeUnixFSWriteIntents({
               ...actions.unixFSWriteOptions(uploadContext.access, uploadContext.root),
               writer: preparedWriter.writer,
               writerSession: preparedWriter.writerSession,
+              commitTransaction: atomic ? async (tx) => {
+                signal.throwIfAborted()
+                const pending = stagePush(tx.batch.root, uploadContext.base, tx.batch.transaction_id, intents, 'preserve', tx)
+                // From here on, even a lost reply must retry this same signed version.
+                updateQueuedWriteIntentCount(completeBucketWriteIntentBatch(writeQueues, scope, batchID))
+                const result = await requestPendingPush(pending, undefined, signal)
+                combined = { pending, result }
+                return result
+              } : undefined,
               intents,
               signal,
               onPhase: (phase) => actions.updateUploadPhaseStatus(phase, writeTransactionStatus)
@@ -216,9 +229,10 @@ export function createPublication(state, actions, lifetime) {
         if (!actions.bucketScopeIsCurrent(scope)) throw new Error('Bucket changed during the write')
         // Once the receipt is verified, only the Push may be retried. Never
         // materialize these changes again if publication or refreshing fails.
-        updateQueuedWriteIntentCount(completeBucketWriteIntentBatch(writeQueues, scope, batchID))
+        if (!combined) updateQueuedWriteIntentCount(completeBucketWriteIntentBatch(writeQueues, scope, batchID))
         writeTransactionStatus.value = ''
         await actions.publishUnixFSWrites({
+          committed: combined ? await sendPendingPush(combined.pending, undefined, combined.result) : undefined,
           takeSigningInfo,
           mergePolicy: intents[0].atomicGroup ? 'preserve' : undefined,
           uploadContext,
@@ -305,9 +319,9 @@ export function createPublication(state, actions, lifetime) {
     }
   }
 
-  function sendPendingPush(pending, takeSigningInfo) {
+  function sendPendingPush(pending, takeSigningInfo, verifiedResult) {
     const epoch = lifetime.workspaceEpoch
-    const result = publishPendingPush(pending, takeSigningInfo)
+    const result = publishPendingPush(pending, takeSigningInfo, verifiedResult)
     const refresh = result.then(
       async (publication) => {
         const { scope } = pending
@@ -337,7 +351,7 @@ export function createPublication(state, actions, lifetime) {
     return result
   }
 
-  async function publishPendingPush(pending, takeSigningInfo) {
+  async function requestPendingPush(pending, takeSigningInfo, parentSignal) {
     const { scope, paths, provider, ...request } = pending
     const key = bucketWriteScopeKey(scope)
     await actions.requireSession('write', scope)
@@ -349,7 +363,7 @@ export function createPublication(state, actions, lifetime) {
       )
     }
     uploadStatus.value = 'Publishing the new root to the Bucket…'
-    const result = await actions.withDaemonTimeout(
+    return actions.withDaemonTimeout(
       'push Bucket root',
       (signal) =>
         pushBucketRoot({
@@ -359,10 +373,23 @@ export function createPublication(state, actions, lifetime) {
           baseURL: scope.baseURL,
           bucketID: scope.bucketID,
           apiKey: apiKey.value,
-          signal
+          transactionAuthor: identity.value?.principal_id,
+          signal: parentSignal ? AbortSignal.any([parentSignal, signal]) : signal
         }),
       uploadRequestTimeoutMs
     )
+  }
+
+  async function publishPendingPush(pending, takeSigningInfo, verifiedResult) {
+    const { scope, transaction } = pending
+    const key = bucketWriteScopeKey(scope)
+    const result = verifiedResult ?? await requestPendingPush(pending, takeSigningInfo)
+    if (transaction && !verifiedResult) {
+      // On manual retry the original writer session has been invalidated.
+      const backend = writerBackendForRoot(transaction.batch.root)
+      const writer = await actions.ensureBrowserWriterBackend(backend)
+      await verifyWriterReceipt(writer, backend, transaction.batch, result.receipt)
+    }
     // A verified conflict branch also completes publication. A later UI or
     // head refresh error must not resurrect an already accepted Push.
     if (pendingPushes.get(key) === pending) runInAction(() => pendingPushes.delete(key))
@@ -385,7 +412,6 @@ export function createPublication(state, actions, lifetime) {
   }
 
   function pushUploadedCandidate(candidateRoot, base, transactionID, write, writes, mergePolicy, takeSigningInfo) {
-    const scope = assertBucketScope(base, actions.currentBucketScope())
     const receipt = write?.response?.receipt
     if (
       !transactionID ||
@@ -397,6 +423,12 @@ export function createPublication(state, actions, lifetime) {
     ) {
       throw new Error('Writer receipt does not match the Bucket transaction')
     }
+    const pending = stagePush(candidateRoot, base, transactionID, writes, mergePolicy)
+    return sendPendingPush(pending, takeSigningInfo)
+  }
+
+  function stagePush(candidateRoot, base, transactionID, writes, mergePolicy, transaction) {
+    const scope = assertBucketScope(base, actions.currentBucketScope())
     const key = bucketWriteScopeKey(scope)
     if (pendingPushes.has(key)) throw new Error('Retry the pending Bucket push first')
     const pending = Object.freeze({
@@ -405,7 +437,8 @@ export function createPublication(state, actions, lifetime) {
       ...(mergePolicy ? { mergePolicy } : {}),
       retryState: {},
       paths: writes.map((item) => item.path),
-      pushID: `web_writer_${transactionID}`,
+      ...(transaction ? { transaction } : {}),
+      pushID: transaction ? transactionID : `web_writer_${transactionID}`,
       createdAt: new Date().toISOString(),
       baseCommit: base.commit_id,
       baseRoot: base.root,
@@ -414,7 +447,7 @@ export function createPublication(state, actions, lifetime) {
       message: 'web upload'
     })
     runInAction(() => pendingPushes.set(key, pending))
-    return sendPendingPush(pending, takeSigningInfo)
+    return pending
   }
   return {
     newWriteID,

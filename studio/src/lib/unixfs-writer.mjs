@@ -31,6 +31,12 @@ const targetKind = (value) => {
 }
 const literalRef = (cid) => Object.freeze({ type: 'literal', cid: cidText(cid), kind: targetKind(cid) })
 
+export async function verifyWriterReceipt(writer, backend, result, receipt) {
+  const checked = await writer.validateAuthenticationReceipt(backend, jsonBytes(result), jsonBytes(receipt))
+  authenticationReceiptShape(result, receipt)
+  if (!sameCID(checked, result.root)) throw new Error('writer validated an unexpected receipt Root')
+}
+
 export function writerBackendForRoot(root) {
   if (!String(root || '').trim()) return 'kzg'
   const descriptor = maltRootLayoutFromCID(CID.parse(root))
@@ -452,9 +458,7 @@ export async function materializeUnixFSWithWriter({ oldRoot, node, layout = unix
     onPhase?.({ phase: 'submitting-root', backend: state.backend, candidate })
     const digest = await writer.validateAuthenticationBatch(state.backend, jsonBytes(result))
     const submitted = await submitBatch(result, changes, digest)
-    const checked = await writer.validateAuthenticationReceipt(state.backend, jsonBytes(result), jsonBytes(submitted.receipt))
-    authenticationReceiptShape(result, submitted.receipt)
-    if (!sameCID(checked, candidate)) throw new Error('writer validated an unexpected receipt Root')
+    await verifyWriterReceipt(writer, state.backend, result, submitted.receipt)
     Object.assign(session, { root: candidate, bootstrap: false, updateEndpoint: candidateURL(candidate) })
     return { cid: candidate, arcCount: state.arcCount, endpoint: submitted.endpoint, status: submitted.status, receipt: submitted.receipt, transactionID, timing: Object.freeze({ totalMs: elapsed(started) }) }
   } finally {

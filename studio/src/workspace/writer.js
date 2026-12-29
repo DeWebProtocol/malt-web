@@ -819,6 +819,7 @@ export function createWriter(state, actions, lifetime, effects) {
     persistBrowserWriterSnapshot,
     invalidateBrowserWriterSession,
     writerSessionStillCurrent,
+    ensureBrowserWriterBackend,
     ensureBrowserWriterSession,
     readWriterBinding,
     advanceBrowserWriterSession,

@@ -660,6 +660,7 @@ function validateBucketView(value) {
 	if (value.encryption !== undefined && !['','e2ee'].includes(value.encryption)) throw new Error('Unknown Bucket encryption mode')
 	const bucket = {
 		...(value.encryption ? {encryption:value.encryption} : {}),
+		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
 		id: String(value.id || '').trim(),
 		tenant_id: String(value.tenant_id || '').trim(),
 		name: String(value.name || '').trim(),
@@ -729,6 +730,8 @@ async function sendIdempotentWrite(url, options) {
 }
 
 export async function pushBucketRoot({
+	transaction,
+	transactionAuthor,
 	kms,
 	takeSigningInfo,
 	retryState,
@@ -763,8 +766,16 @@ export async function pushBucketRoot({
 	const emptyBase = !selectedBaseCommit && !selectedBaseRoot && selectedBaseRevision === 0
 	const populatedBase = Boolean(selectedBaseCommit && selectedBaseRoot && selectedBaseRevision >= 1)
 	if (!emptyBase && !populatedBase) throw new Error('Bucket base commit, root, and revision must describe one observation')
-	const url = buildBucketURL(baseURL, bucketID, ['push'])
-	const info = (!retryState?.signed && takeSigningInfo?.({ baseURL, bucketID: selectedBucket, apiKey })) ||
+	const url = buildBucketURL(baseURL, bucketID, [transaction ? 'transactions' : 'push'])
+	if (transaction && (!transactionAuthor || mergePolicy !== 'preserve' ||
+		transaction.update.delta.transaction_id !== selectedPushID || transaction.update.r1 !== selectedCandidateRoot ||
+		(selectedBaseRoot && transaction.update.r0 !== selectedBaseRoot))) {
+		throw new Error('Transaction does not match the signed Bucket version')
+	}
+	// A preserved edit only accepts a client commit. The authenticated session
+	// already identifies its author and no Gateway merge key is needed.
+	const info = transaction ? { author: transactionAuthor } :
+		(!retryState?.signed && takeSigningInfo?.({ baseURL, bucketID: selectedBucket, apiKey })) ||
 		await signingInfo(baseURL, selectedBucket, apiKey, signal)
 	// The policy must be identical on the wire, in the signature and on retry.
 	// Leave it absent for ordinary Files pushes, which allow automatic merges.
@@ -786,9 +797,10 @@ export async function pushBucketRoot({
 		throw new Error('The signing provider did not sign the requested merge policy.')
 	}
 	if (retryState) Object.assign(retryState, { binding, signed })
+	const push = { ...request, signed_commit: signed }
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
-		method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Malt-Device-Name': browserDeviceName() },
-		body: JSON.stringify({ ...request, signed_commit: signed }), signal
+		method: 'POST', headers: { ...writeHeaders('application/json', bucketID, transaction?.layout), 'X-Malt-Device-Name': browserDeviceName() },
+		body: JSON.stringify(transaction ? { cas: transaction.cas, update: transaction.update, push } : push), signal
 	}))
 	let payload
 	try {
@@ -812,6 +824,9 @@ export async function pushBucketRoot({
 		mergePolicy,
 		message: selectedMessage
 	})
+	if (transaction && result.status === 'fast_forward' && result.head.revision !== selectedBaseRevision + 1) {
+		throw new Error('Transaction did not advance exactly one revision')
+	}
 	await verifyCommit(result.candidate, info.merge_key)
 	await verifyCommit(result.commit, info.merge_key)
 	const candidate = result.candidate
@@ -823,7 +838,7 @@ export async function pushBucketRoot({
 			result.commit.base_revision !== selectedBaseRevision || result.commit.branch || result.commit.merge_policy))) {
 		throw new Error('Signed commit does not match this push')
 	}
-	return result
+	return transaction ? { ...result, receipt: payload.receipt } : result
 }
 
 function validateBucketPushResult(value, statusCode, request) {
@@ -1369,6 +1384,7 @@ function sameBucketScope(left, right) {
 }
 
 export async function uploadUnixFSPayloads({
+	inline = false,
 	baseURL,
 	bucketID,
 	contentCache,
@@ -1392,6 +1408,14 @@ export async function uploadUnixFSPayloads({
 	}
 	if (onPhase != null && typeof onPhase !== 'function') {
 		throw new Error('upload phase callback must be a function')
+	}
+	if (inline && selectedFiles.reduce((sum, item) => sum + item.file.size, 0) <= 1024 * 1024) {
+		return Promise.all(selectedFiles.map(async ({ path, file }) => {
+			signal?.throwIfAborted()
+			const inlineBytes = new Uint8Array(await file.arrayBuffer())
+			const payloadCID = CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
+			return Object.freeze({ path, payloadCID, inlineBytes })
+		}))
 	}
 	const uploaded = await uploadPayloadFiles({
 		baseURL,
@@ -1546,6 +1570,7 @@ export class UnixFSWriteConflict extends Error {
 }
 
 export async function materializeUnixFSWriteIntents({
+	commitTransaction,
 	baseURL,
 	root,
 	intents,
@@ -1610,7 +1635,13 @@ export async function materializeUnixFSWriteIntents({
 			throw new Error(`unsupported queued write intent ${JSON.stringify(intent.kind)}`)
 		}
 	}
+	const inlineBlocks = new Map()
+	for (const { payloadCID, inlineBytes } of selectedIntents) {
+		if (inlineBytes) inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
+	}
 	const materialized = await materializeUnixFSTree({
+		commitTransaction,
+		inlineBlocks,
 		baseURL,
 		bucketID,
 		apiKey,
@@ -1665,7 +1696,8 @@ function normalizeUnixFSWriteIntent(value) {
 	if (kind === 'put-file') {
 		const payloadCID = String(value?.payloadCID || '').trim()
 		parseCID(payloadCID)
-		return Object.freeze({ id, kind, path, payloadCID })
+		const inline = value.inlineBytes instanceof Uint8Array ? { inlineBytes: value.inlineBytes } : {}
+		return Object.freeze({ id, kind, path, payloadCID, ...inline })
 	}
 	if (kind === 'delete-path') {
 		const expectedKind = value?.expectedKind === 'dir' ? 'directory' : String(value?.expectedKind || '').trim()
@@ -2335,8 +2367,7 @@ function removeTreePath(root, segments, expectedKind, intentID) {
   return targetKind === 'dir' ? 'directory' : 'file'
 }
 
-export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
- const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
+function authenticationUpdate(result, changes, digest) {
  authenticationBatchShape(result)
  if (changes?.length !== result.candidates.length) throw new Error('missing authentication changes')
  // Keep the complete Core batch local for WASM receipt verification. Only
@@ -2345,7 +2376,12 @@ export async function submitAuthenticationBatch({ baseURL, bucketID, layout, api
    r0: candidate.previous || '', r1: candidate.root,
    delta: { profile: 'malt.authentication-delta/2', changes: changes[i].map(({ label, before, after }) => ({ label, before, after })) }
  }))
- const request = { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
+ return { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
+}
+
+export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
+ const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
+ const request = authenticationUpdate(result, changes, digest)
  const { response, text } = await sendIdempotentWrite(endpoint, gatewayRequestOptions(endpoint, apiKey, {
   method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
  }))
@@ -2432,6 +2468,8 @@ export async function preloadUnixFSWriterSession({
 }
 
 async function materializeUnixFSTree({
+	commitTransaction,
+	inlineBlocks = new Map(),
 	baseURL,
 	oldRoot,
 	node,
@@ -2449,6 +2487,10 @@ async function materializeUnixFSTree({
 	const manifests = createCASBlockStager({
 		signal,
 		putBlocks: async (blocks) => {
+			if (commitTransaction) {
+				for (const block of blocks) inlineBlocks.set(block.cid, block)
+				return blocks.map(block => block.cid)
+			}
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
 			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
 			confirmed.forEach((cid, i) => remember?.(cid, blocks[i].bytes))
@@ -2468,7 +2510,36 @@ async function materializeUnixFSTree({
 		stageManifest: (entries) => manifests.stage(encodeDirectoryManifest(entries), maltManifestCodecV2),
 		persistManifests: () => manifests.flush(),
 		fetchCandidate: directoryFetcher(candidateURL, bucketID, apiKey, signal),
-		submitBatch: (result, changes, digest) => submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }),
+		submitBatch: async (result, changes, digest) => {
+			const blocks = [...inlineBlocks.values()]
+			// Leave room for the signed commit in the 4 MiB JSON envelope.
+			if (commitTransaction && blocks.length <= maxCASPutBatchBlocks &&
+				blocks.reduce((sum, block) => sum + block.bytes.length, 0) <= 2 * 1024 * 1024) {
+				const update = authenticationUpdate(result, changes, digest)
+				const cas = blocks.length ? { profile: casPutBatchProfile,
+					blocks: blocks.map(({ bytes, codec }) => ({ codec, data: encodeBase64(bytes) })) } : undefined
+				if (new TextEncoder().encode(JSON.stringify({ cas, update })).length <= 3 * 1024 * 1024) {
+					const published = await commitTransaction({ cas, update, batch: result, layout })
+					for (const { cid, bytes } of blocks) remember?.(cid, bytes)
+					return { receipt: published.receipt, status: published.status === 'branched' ? 409 : 201,
+						endpoint: buildBucketURL(baseURL, bucketID, ['transactions']).toString() }
+				}
+			}
+			// Only fall back before sending a transaction, never on an uncertain response.
+			for (let start = 0; start < blocks.length;) {
+				let end = start, size = 0
+				while (end < blocks.length && end - start < maxCASPutBatchBlocks &&
+					size + blocks[end].bytes.length <= maxCASPutBatchDecodedBytes) {
+					size += blocks[end++].bytes.length
+				}
+				if (end === start) throw new Error('CAS block exceeds 64 MiB')
+				const group = blocks.slice(start, end)
+				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks: group, signal })
+				for (const { cid, bytes } of group) remember?.(cid, bytes)
+				start = end
+			}
+			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal })
+		},
 		onPhase
 	})
 }
