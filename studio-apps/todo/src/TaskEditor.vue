@@ -3,9 +3,10 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import PlanFields from './PlanFields.vue'
 import { renderNote } from './markdown.mjs'
 import { addTasks, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
+import { changedFields, deletionImpact } from './interactions.mjs'
 
-const props = defineProps({ editor: Object, state: Object, tree: Object })
-const emit = defineEmits(['save', 'cancel'])
+const props = defineProps({ editor: Object, state: Object, tree: Object, inline: Boolean, blocked: Boolean })
+const emit = defineEmits(['save', 'cancel', 'draft'])
 const editing = props.editor.action === 'edit'
 const target = props.tree.nodes.get(props.editor.id)
 const name = ref(editing ? target.title : '')
@@ -29,28 +30,62 @@ const advanced = ref(editing || !!props.editor.slot)
 const parent = computed(() => props.tree.nodes.get(parentId.value))
 const parents = computed(() => editing ? eligibleParents(props.tree, target) : [])
 const heading = editing ? '编辑任务' : target ? '拆分「' + target.title + '」' : '添加任务'
+const impact = computed(() => deletionImpact(props.tree, target))
+function values() {
+  return {
+    title: name.value, description: description.value, priority: priority.value,
+    parentId: parentId.value, dueDate: due.value || null, ...plan,
+    minutes: plan.minutes === '' ? 0 : plan.minutes,
+    slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn]
+  }
+}
+const initial = values()
+const changes = computed(() => changedFields(initial, values()))
+const modified = computed(() => Object.keys(changes.value).length > 0)
+watch(() => removing.value || modified.value, active => {
+  if (props.inline) emit('draft', active)
+}, { flush: 'sync' })
+
+function escape() {
+  if (removing.value) removing.value = false
+  else if (!props.inline || modified.value) emit('cancel')
+}
+function titleEnter(event) {
+  if (event.isComposing) return
+  event.preventDefault()
+  if (modified.value) save()
+}
 watch(parentId, id => {
   if (!id && priority.value === 'inherit') priority.value = target.effective
 })
-onMounted(() => nextTick(() => field.value?.focus()))
+onMounted(() => { if (!props.inline) nextTick(() => field.value?.focus()) })
 
 function save() {
+  if (props.blocked) return
+  error.value = ''
   try {
     if (!name.value.trim()) throw new Error('请填写任务名称。')
+    if (editing) {
+      const patch = { ...changes.value }
+      if ('title' in patch) patch.title = name.value.trim().replace(/[\r\n]+/g, ' ')
+      if (patch.stage && patch.stage !== 'waiting') patch.followUp = patch.expected = ''
+      if (patch.stage === 'ready') patch.waitingFor = ''
+      const updated = changedFields(initial, patch)
+      if (!Object.keys(updated).length) return emit('cancel')
+      return emit('save', editTask(props.state, target.id, updated), target.id)
+    }
     const fields = { title: name.value.trim(), priority: priority.value, dueDate: due.value || null, parentId: parentId.value }
     const extra = { ...plan, slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn],
       minutes: plan.minutes === '' ? 0 : plan.minutes }
     if (extra.stage !== 'waiting') extra.followUp = extra.expected = ''
     if (extra.stage === 'ready') extra.waitingFor = ''
-    if (props.editor.today && !editing) extra.today = props.editor.today
-    const state = editing
-      ? editTask(props.state, target.id, { ...fields, ...extra, description: description.value })
-      : addTasks(props.state, { ...fields, listId: listId.value })
-    if (!editing && (advanced.value || extra.today)) {
+    if (props.editor.today) extra.today = props.editor.today
+    const state = addTasks(props.state, { ...fields, listId: listId.value })
+    if (advanced.value || extra.today) {
       state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
         slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
     }
-    emit('save', state, editing ? target.id : state.tasks[props.state.tasks.length].id)
+    emit('save', state, state.tasks[props.state.tasks.length].id)
   } catch (err) {
     error.value = err.message
   }
@@ -58,21 +93,32 @@ function save() {
 </script>
 
 <template>
-  <section class="editor" @keydown.esc.stop="emit('cancel')">
-    <strong>{{ heading }}</strong>
+  <section class="editor" :class="{ inline }" @keydown.esc.stop.prevent="escape">
+    <div v-if="!inline" class="editor-head">
+      <strong>{{ heading }}</strong>
+      <button v-if="editing && !removing" class="danger" :disabled="blocked" @click="removing = true">删除</button>
+    </div>
     <template v-if="removing">
-      <p>删除此任务{{ target.children.length ? '及其全部下级任务' : '' }}？</p>
+      <strong>删除「{{ target.title }}」{{ impact.descendants ? '及其 ' + impact.descendants + ' 个子任务' : '' }}？</strong>
+      <p v-if="impact.references.length">请先在以下任务中解除前置依赖：{{ impact.references.map(t => t.title).join('、') }}</p>
+      <p v-else-if="modified">尚未保存的修改也会丢失。</p>
       <div class="actions">
         <button @click="removing = false">取消</button>
-        <button class="danger" @click="emit('save', removeSubtree(state, target.id))">确认删除</button>
+        <button class="danger" :disabled="blocked || !!impact.references.length" @click="emit('save', removeSubtree(state, target.id))">确认删除</button>
       </div>
     </template>
     <template v-else>
-      <input v-if="editing" ref="field" v-model="name" aria-label="任务名称" maxlength="140"
-        @keydown.enter.prevent="!$event.isComposing && save()" />
+      <div v-if="editing" class="editor-head">
+        <textarea v-if="inline" ref="field" v-model="name" rows="1" aria-label="任务名称" maxlength="140" class="edit-title"
+          placeholder="任务名称" @keydown.enter="titleEnter" />
+        <input v-else ref="field" v-model="name" aria-label="任务名称" maxlength="140"
+          @keydown.enter="titleEnter" />
+        <button v-if="inline" class="danger" :disabled="blocked" @click="removing = true">删除</button>
+      </div>
       <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" aria-label="每行一个任务"
         placeholder="每行一项，可粘贴多行。例如「检查手机登录 p1」" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
       <template v-if="editing">
+        <slot />
         <div class="note-tools">
           <strong>Markdown 正文</strong>
           <small>{{ description.length }} / 2000</small>
@@ -105,10 +151,9 @@ function save() {
       <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
       <PlanFields v-if="advanced" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
       <p v-if="error" role="alert">{{ error }}</p>
-      <div class="actions">
-        <button v-if="editing" class="danger" @click="removing = true">删除</button>
-        <button @click="emit('cancel')">取消</button>
-        <button class="primary" @click="save">{{ editing ? '保存' : target ? '添加子任务' : '添加' }}</button>
+      <div v-if="!inline || modified || blocked" class="actions">
+        <button @click="emit('cancel')">{{ inline ? '取消修改' : '取消' }}</button>
+        <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? '保存' : target ? '添加子任务' : '添加' }}</button>
       </div>
     </template>
   </section>

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { openBackground } from './interactions.mjs'
 const props = defineProps({ tree: Object, writable: Boolean })
-defineEmits(['open','edit','split'])
+const emit = defineEmits(['open','edit','split'])
 const root = ref('')
 const diagram = computed(() => {
   const nodes = new Map(), lines = [], layers = []
@@ -42,7 +43,8 @@ const diagram = computed(() => {
         <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="#55847a"/></marker></defs>
         <path v-for="(line,i) in diagram.lines" :key="i" :d="line.d" marker-end="url(#arrow)" stroke-width="1.6" fill="none" :stroke="line.dependency?'#af713b':'#73a298'" :stroke-dasharray="line.dependency?'5 3':null"/>
       </svg>
-      <div class="node" v-for="{t,x,y} in diagram.nodes" :key="t.id" :style="{left:x+'px',top:y+'px'}" :class="{blocked:t.blockers.length,complete:t.done}">
+      <div class="node clickable" v-for="{t,x,y} in diagram.nodes" :key="t.id" :style="{left:x+'px',top:y+'px'}" :class="{blocked:t.blockers.length,complete:t.done}"
+        @click="openBackground($event, id => emit('open',id), t.id)">
         <button :title="t.title" @click="$emit('open',t.id)">{{ t.title }}</button>
         <div><small>{{ t.done?'已完成':t.blockers.length?'受阻 '+t.blockers.length:t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?'等待中':t.stage==='review'?'待验收':'可执行' }}</small>
           <button v-if="writable" @click="$emit('edit',t.id)">编辑</button>

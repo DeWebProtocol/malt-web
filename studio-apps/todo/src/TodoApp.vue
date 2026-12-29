@@ -11,6 +11,7 @@ import TaskEditor from './TaskEditor.vue'
 import TodoIcon from './TodoIcon.vue'
 import { addTasks, addList, buildTree, calendarDay, editTask, moveTask, maxDepth, priorities } from './model.mjs'
 import { useTodoEdits } from './edits.mjs'
+import { openBackground } from './interactions.mjs'
 import './todo.css'
 import './day.css'
 
@@ -39,6 +40,40 @@ const tabs = { now:'现在', today:'今日', calendar:'日程', waiting:'等待�
 const planner = computed(() => ['now','today','calendar','waiting','graph'].includes(view.value))
 const dialog = ref()
 const from = ref('now')
+const fromList = ref(null)
+let returnScroll = 0
+const undoNotice = computed(() => {
+  if (!undo.value) return ''
+  const before = undo.value.tasks
+  const after = state.value.tasks
+  if (before.length > after.length) {
+    const deleted = before.filter(t => !tree.value.nodes.has(t.id))
+    const root = deleted.find(t => !t.parentId || tree.value.nodes.has(t.parentId))
+    return '已删除「' + root.title + '」' + (deleted.length > 1 ? '及 ' + (deleted.length - 1) + ' 个子任务' : '')
+  }
+  if (after.length > before.length) return '已添加 ' + (after.length - before.length) + ' 个任务'
+  if (state.value.lists.length > undo.value.lists.length) return '已新建清单「' + state.value.lists.at(-1).name + '」'
+  const previous = new Map(before.map(t => [t.id,t]))
+  const changed = after.find(t => JSON.stringify(t) !== JSON.stringify(previous.get(t.id)))
+  return changed ? '已更新「' + changed.title + '」' : ''
+})
+let undoTimer
+watch(undo, previous => {
+  clearTimeout(undoTimer)
+  if (previous) undoTimer = setTimeout(() => { undo.value = null }, 12000)
+})
+onUnmounted(() => clearTimeout(undoTimer))
+// Never carry a workspace-level undo into or out of a detail page.
+watch([view,listId,taskId], () => { undo.value = null }, { flush: 'sync' })
+function draft(active) {
+  if (active) editor.value = { action: 'draft', id: taskId.value }
+  else cancel()
+}
+function backToSource(replace = false) {
+  const list = state.value.lists.find(l => l.id === fromList.value)
+  navigate(list ? 'list' : from.value, list?.id ?? null, replace)
+  nextTick(() => window.scrollTo(0, returnScroll))
+}
 watch(editor, async value => {
   if (value && planner.value) {
     await nextTick()
@@ -82,7 +117,8 @@ const rows = computed(() => {
 
 watch(() => !!editor.value || dirty.value, value => emit('editing', value))
 watch(state, () => {
-  if ((listId.value && !current.value) || (taskId.value && !page.value)) navigate('tree', null, true)
+  if (taskId.value && !page.value) backToSource(true)
+  else if (listId.value && !current.value) navigate('tree', null, true)
 })
 watch(() => props.writable, enabled => { if (!enabled) cancel() })
 
@@ -103,8 +139,13 @@ function show(mode, id = null) {
 
 function openTask(id) {
   if (!editor.value) {
-    if (!page.value) from.value = view.value === 'list' ? 'tree' : view.value
+    if (!page.value) {
+      from.value = view.value === 'list' ? 'tree' : view.value
+      fromList.value = current.value?.id ?? null
+      returnScroll = window.scrollY
+    }
     navigate('task', id)
+    nextTick(() => window.scrollTo(0, 0))
   }
 }
 
@@ -139,6 +180,7 @@ function drop(parentId) {
 
 function start(action, id = null, slot = null) {
   if (!writable.value || editor.value) return
+  undo.value = null
   error.value = ''
   editor.value = { action, id, slot, today: view.value === 'today' ? today.value : null, listId: current.value?.id ?? state.value.lists[0].id }
   if (action === 'list') {
@@ -156,7 +198,13 @@ function locate(t) {
 
 function applyEdit(focus) {
   const addedList = editor.value?.action === 'list'
+  const deleted = taskId.value && !page.value && undo.value?.tasks.some(t => t.id === taskId.value)
   cancel()
+  if (deleted) {
+    const previous = undo.value
+    backToSource(true)
+    undo.value = previous
+  } else if (page.value) undo.value = null
   highlight.value = focus
   if (addedList) show('tree', state.value.lists.at(-1).id)
   if (focus) {
@@ -224,10 +272,10 @@ function pathLabel(t) {
             <button :disabled="busy || !!editor" @click="discard">放弃本页修改</button>
           </div>
           <p v-if="error" role="alert">{{ error }}</p>
-          <button v-if="page" :disabled="!!editor" @click="show(from)">← 返回{{ tabs[from] }}</button>
+          <button v-if="page" :disabled="!!editor" @click="backToSource()">← 返回{{ state.lists.find(l => l.id === fromList)?.name || tabs[from] }}</button>
           <TaskPage v-if="page" :key="page.id" :task="page" :tree="tree" :state="state" :editor="editor"
-            :writable="writable" :undo="!!undo" @open="openTask" @list="show('tree', $event)"
-            @start="start" @cancel="cancel" @save="change" @undo="change(undo, null, true)"
+            :writable="writable" @open="openTask" @list="show('tree', $event)"
+            @start="start" @cancel="cancel" @save="change" @draft="draft"
             @toggle="finish(page)" @patch="patch(page,$event)" />
           <template v-else>
           <div class="board-heading">
@@ -237,9 +285,13 @@ function pathLabel(t) {
               <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
             </div>
             <div v-if="writable" class="actions">
-              <button v-if="undo" :disabled="!!editor" @click="change(undo, null, true)">撤销</button>
               <button class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />新任务</button>
             </div>
+          </div>
+          <div v-if="writable && !editor && undoNotice" class="undo-notice" role="status">
+            <span>{{ undoNotice }}</span>
+            <button @click="undo && change(undo, null, true)">{{ undo.tasks.length > state.tasks.length ? '恢复删除' : '撤销' }}</button>
+            <button aria-label="关闭操作提示" @click="undo = null">×</button>
           </div>
           <template v-if="planner">
             <dialog v-if="editor" ref="dialog" @cancel.prevent="cancel">
@@ -272,7 +324,8 @@ function pathLabel(t) {
           <ul>
             <li v-for="t in rows" :key="t.id" :style="{ '--level': flat ? 0 : t.path.length }"
               :class="{ selected: highlight === t.id, nested: !flat && t.path.length, branch: t.children.length }">
-              <div class="task" :class="{ target: dropTarget === t.id, moving: dragging === t.id }"
+              <div class="task" :class="{ clickable: !editor, target: dropTarget === t.id, moving: dragging === t.id }"
+                @click="openBackground($event, openTask, t.id)"
                 :draggable="writable && !editor && !flat" @dragstart="drag($event, t)" @dragend="endDrag"
                 @dragover="over($event, t.id)" @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dropTarget = null)"
                 @drop.prevent="drop(t.id)">

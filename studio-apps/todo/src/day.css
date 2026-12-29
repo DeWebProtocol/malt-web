@@ -67,6 +67,42 @@
 .node>button { display:block; text-align:left; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:610; padding:4px }
 .node>div button { min-height:27px; padding:3px; color:var(--green); font-size:12px }
 .node small { margin-right:auto }
+.todo .clickable { cursor:pointer }
+.todo .clickable .grip { cursor:grab }
+.todo .day-row.clickable:hover { background:#f7faf8 }
+.todo .node.clickable:hover { box-shadow:0 2px 7px #16453735 }
+.editor-head { display:flex; align-items:flex-start; gap:12px; justify-content:space-between }
+.todo .editor-head .danger { flex:none; margin:0 }
+.todo .editor-head .danger:hover { background:#ffedeb }
+.page .editor.inline { padding:0; background:white; border:0; gap:12px; margin-bottom:0 }
+.page .inline .edit-title {
+  field-sizing:content; resize:none; font-size:clamp(20px,4cqi,28px); font-weight:640;
+  line-height:1.35; padding:3px 5px; margin-left:-5px; border:1px solid transparent;
+  min-height:38px; max-height:12em; overflow-wrap:anywhere; color:var(--pine)
+}
+.page .inline .edit-title:hover { border-color:#dce6e2 }
+.page .inline .edit-title:focus { border-color:#78a195; outline:2px solid var(--wash) }
+.page .inline .markdown { margin:0; border:1px solid var(--border); border-radius:7px; padding:0 12px }
+.page .inline .meta button { max-width:100%; overflow-wrap:anywhere; text-align:left }
+.page .inline .note-tools { justify-content:space-between }
+.page .inline .note-tools button { color:var(--green) }
+.page .inline .fields { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.page .inline .actions { background:white; border-top:1px solid var(--border) }
+.undo-notice {
+  position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:5;
+  display:flex; align-items:center; width:max-content; max-width:calc(100% - 24px);
+  border-radius:10px; padding:4px 6px 4px 16px; color:white; background:var(--pine);
+  box-shadow:0 4px 18px #17352922; gap:8px; font-size:13px
+}
+.undo-notice span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.undo-notice button { flex:none; color:var(--lime); padding:6px }
+.undo-notice button:hover:not(:disabled) { background:#ffffff20 }
+.undo-notice button:last-child { color:white; font-size:18px }
+@container board (max-width:520px) {
+  .page .inline .fields { grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)) }
+  .page .inline .fields>label:last-child { grid-column:1/-1 }
+  .page .inline .note-tools { gap:4px }
+}
 @media(max-width:680px) {
   .todo nav { flex-wrap:nowrap; scrollbar-width:thin; overflow-x:auto; padding-bottom:5px }
   .todo nav button { flex:none; white-space:nowrap; max-width:180px }

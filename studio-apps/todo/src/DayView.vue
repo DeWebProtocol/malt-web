@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { minute, clock, addMinutes, checkAt } from './planner.mjs'
 import { summary } from './markdown.mjs'
+import { openBackground } from './interactions.mjs'
 const props = defineProps({ view: String, tree: Object, model: Object, now: Date, writable: Boolean, energy: String })
 const emit = defineEmits(['open','edit','patch','energy','show','finish','quick'])
 const title = ref('')
@@ -45,7 +46,7 @@ function label(t) {
       <span>{{ model.nextEvent ? '距下一项安排还有 '+model.gap+' 分钟' : '今天接下来没有固定安排' }}</span>
       <div><button v-for="option in ['normal','low']" :key="option" :aria-pressed="energy===option" @click="emit('energy',option)">{{ option==='low'?'有点累':'精力正常' }}</button></div>
     </div>
-    <section v-if="top" class="focus">
+    <section v-if="top" class="focus clickable" @click="openBackground($event, id => emit('open',id), top.id)">
       <div class="eyebrow">{{ action === '执行' ? '建议先做' : '需要'+action }}　·　约 {{ focus.duration }} 分钟</div>
       <button class="focus-title" @click="emit('open',top.id)">{{ top.title }} <span>↗</span></button>
       <p v-if="top.waitingFor || top.description">{{ top.waitingFor || summary(top.description) }}</p>
@@ -78,7 +79,7 @@ function label(t) {
       </select>
     </div>
   </template>
-  <div v-for="t in rows" :key="t.id" class="day-row">
+  <div v-for="t in rows" :key="t.id" class="day-row clickable" @click="openBackground($event, id => emit('open',id), t.id)">
     <button class="row-name" @click="emit('open',t.id)"><strong :class="{done:t.done}">{{ t.title }}</strong>
       <small>{{ [t.waitingFor,label(t)].filter(Boolean).join(' · ') }}</small>
     </button>
