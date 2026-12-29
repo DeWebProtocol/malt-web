@@ -25,7 +25,7 @@ export function createBuckets(state, actions, lifetime, effects) {
     bucketHead,
     bucketRefs,
     hasLocalChanges,
-    bucketStatus,
+    bucketListNotice,
     activeProfile,
     root,
     currentPath,
@@ -120,12 +120,12 @@ export function createBuckets(state, actions, lifetime, effects) {
       if (bucketID.value && (!currentBucket || !bucketCanOpen(currentBucket))) {
         actions.resetBucketWorkspace()
         bucketPickerOpen.value = true
-        bucketStatus.value =
+        bucketListNotice.value =
           currentBucket?.state === 'archived'
             ? 'The previously selected Bucket is archived and can no longer be opened.'
             : 'The previously selected Bucket is no longer available.'
-      } else if (!bucketID.value) {
-        bucketStatus.value = actions.bucketListStatus(nextBuckets)
+      } else {
+        bucketListNotice.value = ''
       }
     } catch (err) {
       if (actions.accountSessionMustFailClosed(err)) {
@@ -203,7 +203,7 @@ export function createBuckets(state, actions, lifetime, effects) {
         })
       )
       buckets.value = [...buckets.value, created].sort((left, right) => left.name.localeCompare(right.name))
-      bucketStatus.value = `Created ${created.name}.`
+      bucketListNotice.value = `Created ${created.name}.`
       closeBucketEditor()
       if (release) {
         await openBucketWorkspace(created, '', { history: 'push' })
@@ -254,7 +254,7 @@ export function createBuckets(state, actions, lifetime, effects) {
         bucketPickerOpen.value = true
         actions.syncBrowserLocation('replace')
       }
-      bucketStatus.value = changeLayout
+      bucketListNotice.value = changeLayout
         ? `Updated settings for ${updated.name}.`
         : updated.quota_bytes
         ? `Updated ${updated.name} capacity to ${formatStorage(updated.quota_bytes)}.`
@@ -303,7 +303,7 @@ export function createBuckets(state, actions, lifetime, effects) {
       if (wasSelected) actions.resetBucketWorkspace()
       else closeBucketEditor()
       bucketPickerOpen.value = true
-      bucketStatus.value = `Deleted ${current.name}. Its immutable history is retained and account storage is not reclaimed automatically.`
+      bucketListNotice.value = `Deleted ${current.name}. Its immutable history is retained and account storage is not reclaimed automatically.`
       actions.syncBrowserLocation('replace')
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
@@ -351,7 +351,6 @@ export function createBuckets(state, actions, lifetime, effects) {
       actions.clearPreview()
       proofView.value = null
       uploadResult.value = null
-      bucketStatus.value = 'Using the version restored from this tab history.'
       actions.persistProfile()
       await actions.openWorkspacePath(nextPath, {
         history: options.history || 'replace',

@@ -31,6 +31,20 @@ export default observer(function ProofPanel({ model, filePath }) {
               <dt>Path</dt>
               <dd>{view.path || '/'}</dd>
             </div>
+            {model.proofOpen && model.root ? (
+              <>
+                {model.localHead?.root === model.root ? (
+                  <div>
+                    <dt>Main revision</dt>
+                    <dd>{model.localHead.revision}</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>Root</dt>
+                  <dd>{model.root}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
           {view.pending ? <p role="status">Checking the path and content locally…</p> : null}
           {view.readError ? <p role="alert">{view.readError}</p> : null}

@@ -314,11 +314,9 @@ export default observer(function Buckets({ model }) {
             ) : null}
           </dialog>
         ) : null}
-        {model.bucketStatus &&
-        model.bucketStatus !== model.bucketListStatus(model.buckets) &&
-        !model.bucketStatus.startsWith('Observed ') ? (
+        {model.bucketListNotice ? (
           <p role="status" className="malt-app__status-line">
-            {model.bucketStatus}
+            {model.bucketListNotice}
           </p>
         ) : null}
         {model.buckets.length ? (

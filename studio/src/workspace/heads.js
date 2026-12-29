@@ -34,7 +34,6 @@ export function createHeads(state, actions, lifetime, effects) {
     localHead,
     headSyncError,
     bucketHeadScope,
-    bucketStatus,
     root,
     currentPath,
     entries,
@@ -142,12 +141,8 @@ export function createHeads(state, actions, lifetime, effects) {
     const selected = assertBucketScope({ scope }, actions.currentBucketScope())
     await actions.requireSession('read', selected)
     await syncBucketRefs(selected)
-    const merged = bucketHead.value
-    bucketStatus.value = merged.commit_id
-      ? `Observed main revision ${merged.revision}. This root is not locally trusted yet.`
-      : 'Observed an empty Bucket main branch.'
     actions.persistProfile()
-    return merged
+    return bucketHead.value
   }
 
   function recordObservedBucketHead(observed, scope) {
@@ -335,7 +330,6 @@ export function createHeads(state, actions, lifetime, effects) {
     actions.cacheDirectoryEntries(next.path, loadedEntries)
     actions.expandTreeAncestors(next.path)
     proofView.value = { path: next.path, kind: 'dir', authentication: manifest.authentication, verification }
-    bucketStatus.value = 'Using main revision ' + head.revision + '.'
     actions.syncBrowserLocation('replace', file || next.path)
     void actions.hydrateExplorerRoute(next.path, actions.captureWorkspaceSnapshot(next.path))
     if (file) {
@@ -379,9 +373,6 @@ export function createHeads(state, actions, lifetime, effects) {
     actions.clearPreview()
     proofView.value = null
     uploadResult.value = null
-    bucketStatus.value = observedRoot
-      ? `Using main revision ${bucketHead.value.revision}. Reads are verified locally against this root.`
-      : 'This Bucket is empty. Drop files to create its first root.'
     actions.persistProfile()
     if (observedRoot) {
       await actions.openWorkspacePath(nextPath, {

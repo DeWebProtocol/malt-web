@@ -129,7 +129,7 @@ export function createMaltAppModel(props, effects) {
   const bucketHeadScope = cell(null)
   const headConnectionStatus = cell('')
   const filOneDegraded = cell(false)
-  const bucketStatus = cell('')
+  const bucketListNotice = cell('')
   const writeQueues = new Map()
   const pendingPushes = observable.map([], { deep: false })
   const dismissPushID = cell('')
@@ -852,7 +852,7 @@ export function createMaltAppModel(props, effects) {
     bucketRefs.value = null
     branchSyncError.value = ''
     bucketHeadScope.value = null
-    bucketStatus.value = ''
+    bucketListNotice.value = ''
     bucketCreateOpen.value = false
     bucketNameDraft.value = ''
     bucketQuotaDraft.value = 0
@@ -983,7 +983,7 @@ export function createMaltAppModel(props, effects) {
     headSyncError,
     bucketHeadScope,
     headConnectionStatus,
-    bucketStatus,
+    bucketListNotice,
     writeQueues,
     pendingPushes,
     dismissPushID,
@@ -1166,7 +1166,6 @@ export function createMaltAppModel(props, effects) {
     submitAccountLogin,
     submitPasskeyLogin,
     submitRegistration,
-    bucketListStatus,
     signOut,
     clearAuthentication,
     openProfile,
@@ -1293,7 +1292,7 @@ export function createMaltAppModel(props, effects) {
       headSyncError,
       headConnectionStatus,
       filOneDegraded,
-      bucketStatus,
+      bucketListNotice,
       dismissPushID,
       pendingPush,
       activeProfile,
@@ -1419,7 +1418,6 @@ export function createMaltAppModel(props, effects) {
       submitAccountLogin,
       submitPasskeyLogin,
       submitRegistration,
-      bucketListStatus,
       updateIPAWriterPreference,
       withLocalVerifier,
       signOut,

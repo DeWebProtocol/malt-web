@@ -239,8 +239,7 @@ export function createPublication(state, actions, lifetime) {
           currentRoot: transaction.newRoot,
           writes: transaction.writes,
           writerBinding: operationWriterBinding,
-          successMessage: (result) =>
-            `Committed ${intents.length} queued change${intents.length === 1 ? '' : 's'} on main revision ${result.head.revision}.`,
+          successMessage: intents[0].atomicGroup ? '' : `Saved ${intents.length} change${intents.length === 1 ? '' : 's'}.`,
           conflictMessage: (result) =>
             `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`,
           localMessage: 'Computed a local queued candidate root.'
@@ -308,7 +307,7 @@ export function createPublication(state, actions, lifetime) {
         uploadStatus.value = `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`
       } else {
         await actions.selectPublishedHead(result, pending.candidateRoot)
-        actions.showTransientUploadSuccess(`Published changes on main revision ${result.head.revision}.`)
+        actions.showTransientUploadSuccess('Changes saved.')
       }
       scheduleBucketWriteIntentDrain(pending.scope)
     } catch (err) {

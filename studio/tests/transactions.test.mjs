@@ -37,6 +37,7 @@ it.each([false, true])('signs a multi-file app edit once and verifies its versio
   const scope = createBucketScope({ profile: 'alice', baseURL: 'https://example.org/api', bucketID: 'bk' })
   const lifetime = { componentActive: true, publicationGeneration: 0 }
   const state = {
+    appMode: { value: true },
     writeQueues: new Map(), pendingPushes: new Map(), identity: { value: { principal_id: 'alice' } },
     selectedBucket: { value: { atomic_transactions: true, layout: unixFSLayoutFlatV1 } },
     bucketHeadScope: { value: scope }, bucketConfigured: { value: true }, canWriteBucket: { value: true }
@@ -99,6 +100,7 @@ it.each([false, true])('signs a multi-file app edit once and verifies its versio
   expect(sign).toHaveBeenCalledOnce()
   expect(actions.recordObservedBucketHead).toHaveBeenCalledOnce()
   expect(actions.selectPublishedHead).toHaveBeenCalledOnce()
+  expect(state.uploadSuccessToast.value).toBe('')
   expect(state.pendingPushes.size).toBe(0)
   expect(state.writeQueues.size).toBe(0)
 })

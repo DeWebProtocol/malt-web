@@ -53,7 +53,7 @@ export function createAccount(state, actions, lifetime) {
     adminStatus,
     identity,
     buckets,
-    bucketStatus,
+    bucketListNotice,
     writeQueues,
     pendingPushes,
     activeProfile,
@@ -313,16 +313,10 @@ export function createAccount(state, actions, lifetime) {
       return
     }
     bucketPickerOpen.value = true
-    bucketStatus.value = requestedRoute?.bucketID
+    bucketListNotice.value = requestedRoute?.bucketID
       ? 'The Bucket in this URL is not available to the current account.'
-      : bucketListStatus(nextBuckets)
+      : ''
     actions.syncBrowserLocation('replace')
-  }
-
-  function bucketListStatus(values) {
-    return values.length
-      ? 'Choose a Bucket to open its current main root.'
-      : 'This account does not have access to any Buckets.'
   }
 
   function assertSessionAccount(nextIdentity, nextAccount, nextBuckets) {
@@ -593,7 +587,6 @@ export function createAccount(state, actions, lifetime) {
     submitAccountLogin,
     submitPasskeyLogin,
     submitRegistration,
-    bucketListStatus,
     assertSessionAccount,
     signOut,
     clearAuthentication,

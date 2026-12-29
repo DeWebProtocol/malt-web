@@ -1661,6 +1661,9 @@ describe('managed MALT app Bucket login', () => {
     await wrapper.get('.malt-app__more').trigger('click')
     await buttonByText(wrapper.get('.malt-app__menu'), 'Proof').trigger('click')
     expect(wrapper.get('.malt-app__proof-json').text()).toContain(rootCID)
+    const details = wrapper.get('#verification-panel dl').text()
+    expect(details).toContain('Main revision3')
+    expect(details).toContain('Root' + rootCID)
     expect(statPath).toHaveBeenCalledTimes(1)
   })
 
@@ -2663,6 +2666,9 @@ describe('managed MALT app Bucket login', () => {
     })
     expect(window.location.pathname).toBe(`/${writable.id}`)
     expect(wrapper.text()).not.toContain('Using main revision 4.')
+    await openPicker(wrapper)
+    expect(wrapper.text()).toContain('Your Buckets')
+    expect(wrapper.find('.malt-app__status-line').exists()).toBe(false)
   })
 
   it('uses sign-in as the guest landing page and restores register history', async () => {
@@ -3483,7 +3489,7 @@ describe('managed MALT app Bucket login', () => {
       expect(gatewayState.pushCalls[0]).toMatchObject({
         pushID: 'web_writer_mock-operation-1', candidateRoot: candidateCID, baseRevision: 0
       })
-      expect(wrapper.get('.malt-app__success-toast').text()).toContain('main revision 4')
+      expect(wrapper.get('.malt-app__success-toast').text()).toContain('Saved 1 change.')
       expect(setItem.mock.calls.map(([key]) => key).join('\n')).not.toMatch(/writer-journal|write-intent|stash/)
     } finally {
       setItem.mockRestore()
@@ -3649,7 +3655,7 @@ describe('managed MALT app Bucket login', () => {
       baseRevision: 0
     })
     expect(window.location.pathname).toBe(`/${writable.id}`)
-    expect(wrapper.get('.malt-app__success-toast').text()).toContain('Committed 2 queued changes on main revision 4.')
+    expect(wrapper.get('.malt-app__success-toast').text()).toContain('Saved 2 changes.')
 		expect(wrapper.get('.malt-app__success-toast').attributes()).toMatchObject({
 			role: 'status',
 			'aria-live': 'polite',
@@ -3748,7 +3754,7 @@ describe('managed MALT app Bucket login', () => {
 			gatewayState.writerSessionPreloads[0].writerSession
 		)
 		expect(gatewayState.writerSessionPreloads[0].writerSession.root).toBe(candidateCID)
-    expect(wrapper.get('.malt-app__success-toast').text()).toContain('Committed 1 queued change on main revision 4.')
+    expect(wrapper.get('.malt-app__success-toast').text()).toContain('Saved 1 change.')
     expect(wrapper.find('.malt-app__operation-status').exists()).toBe(false)
 		expect(wrapper.get('.malt-app__success-toast').element.closest('.malt-app__content')).toBeNull()
 
@@ -3871,7 +3877,7 @@ describe('managed MALT app Bucket login', () => {
     expect(transaction.writes.every((write) => write.transactionID === transaction.transactionID)).toBe(true)
     const publish = (writes = transaction.writes) => setup.publishUnixFSWrites({
       uploadContext: context, currentRoot: transaction.newRoot, writes, writerBinding: null,
-      successMessage: () => 'Transaction published', conflictMessage: () => 'Conflict', localMessage: ''
+      successMessage: 'Transaction published', conflictMessage: () => 'Conflict', localMessage: ''
     })
     const [write] = transaction.writes
     await expect(publish([{ ...write, transactionID: 'different-transaction' }])).rejects.toThrow(/transaction|receipt/)
@@ -3953,7 +3959,7 @@ describe('managed MALT app Bucket login', () => {
       candidateRoot: candidateCID,
       pushID: 'web_writer_mock-operation-1'
     })
-    expect(wrapper.text()).toContain('Committed 2 queued changes on main revision 4.')
+    expect(wrapper.text()).toContain('Saved 2 changes.')
     expect(wrapper.text()).not.toContain('browser writer did not return the final transaction ID')
   })
 
@@ -4177,7 +4183,7 @@ describe('managed MALT app Bucket login', () => {
       baseRevision: 0
     })
     expect(wrapper.find('.malt-app__folder-create').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Committed 1 queued change on main revision 4.')
+    expect(wrapper.text()).toContain('Saved 1 change.')
     expect(window.location.pathname).toBe(`/${writable.id}`)
     const createdFolderRow = wrapper
       .findAll('.malt-app__row')
@@ -4249,7 +4255,7 @@ describe('managed MALT app Bucket login', () => {
       baseRevision: 3
     })
     expect(wrapper.find('.malt-app__delete-confirm').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Committed 1 queued change on main revision 4.')
+    expect(wrapper.text()).toContain('Saved 1 change.')
     expect(wrapper.findAll('.malt-app__row').some((candidate) => candidate.text().includes(name))).toBe(false)
   })
 
@@ -4567,6 +4573,9 @@ describe('managed MALT app Bucket login', () => {
     await proof.trigger('click')
     expect(proof.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('.malt-app__proof-json').text()).toContain(rootCID)
+    const details = wrapper.get('#verification-panel dl').text()
+    expect(details).toContain('Main revision3')
+    expect(details).toContain('Root' + rootCID)
     await proof.trigger('click')
     expect(wrapper.find('.malt-app__proof-json').exists()).toBe(false)
     const tree = wrapper.get('button[aria-label="Toggle file tree"]')
@@ -5084,6 +5093,9 @@ describe('managed MALT app Bucket login', () => {
       await app.commitApp(change, session)
       expect(gatewayState.uploadCalls[0].files.map(f => f.path)).toEqual(['data/count.json', 'app/revision.json'])
       await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+      await vi.waitFor(() => expect(app.writeActivityPending).toBe(false))
+      expect(app.uploadSuccessToast).toBe('')
+      expect(wrapper.text()).not.toMatch(/revision [0-9]+/i)
     }
   })
 
@@ -5106,6 +5118,7 @@ describe('managed MALT app Bucket login', () => {
     expect(window.location.search).toBe('')
     await openPicker(wrapper)
     expect(window.location.pathname).toBe('/buckets')
+    expect(wrapper.find('.malt-app__status-line').exists()).toBe(false)
     expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
     expect(wrapper.find('[title="Return to files"]').exists()).toBe(false)
   })
@@ -5121,6 +5134,10 @@ describe('managed MALT app Bucket login', () => {
     await app.openVersion(candidateCID)
     await vi.waitFor(() => expect(app.interactionBusy).toBe(false))
     expect(app.localHead).toBeNull()
+    await wrapper.get('.proof-toggle').trigger('click')
+    const details = wrapper.get('#verification-panel dl').text()
+    expect(details).toContain('Root' + candidateCID)
+    expect(details).not.toContain('Main revision')
     expect(wrapper.find('[aria-label="Choose files to upload"]').exists()).toBe(false)
     await buttonByText(wrapper, 'Open app').trigger('click')
     await vi.waitFor(() => expect(app.appSession?.root).toBe(candidateCID))

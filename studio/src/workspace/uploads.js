@@ -62,7 +62,7 @@ export function createUploads(state, actions, lifetime) {
 
   function showTransientUploadSuccess(message) {
     dismissUploadSuccessToast()
-    const expectedMessage = String(message || '')
+    const expectedMessage = appMode.value ? '' : String(message || '')
     uploadStatus.value = ''
     uploadSuccessToast.value = expectedMessage
     if (!expectedMessage) return
@@ -549,7 +549,7 @@ export function createUploads(state, actions, lifetime) {
         actions.acceptBrowserWriterSessionHead(writerBinding, uploadContext, pushed)
         uploadResult.value = { ...uploadResult.value, selected: true }
         const completedMessage =
-          pushed.status === 'merged' ? 'Gateway merged your changes into main.' : successMessage(pushed)
+          pushed.status === 'merged' ? 'Gateway merged your changes into main.' : successMessage
         uploadStatus.value = 'Refreshing and verifying the uploaded directory…'
         await actions.selectPublishedHead(pushed, currentRoot)
         actions.confirmBrowserWriterSession(writerBinding)

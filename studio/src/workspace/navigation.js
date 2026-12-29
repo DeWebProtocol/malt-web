@@ -21,7 +21,7 @@ export function createNavigation(state, actions, lifetime) {
     bucketID,
     bucketHead,
     localHead,
-    bucketStatus,
+    bucketListNotice,
     root,
     currentPath,
     entries,
@@ -330,7 +330,7 @@ export function createNavigation(state, actions, lifetime) {
     )
     if (!routeBucket) {
       bucketPickerOpen.value = true
-      bucketStatus.value = 'The Bucket in this URL is not available to the current account.'
+      bucketListNotice.value = 'The Bucket in this URL is not available to the current account.'
       syncBrowserLocation('replace')
       return
     }
@@ -355,7 +355,6 @@ export function createNavigation(state, actions, lifetime) {
       actions.resetTreeState()
       actions.clearPreview()
       proofView.value = null
-      bucketStatus.value = 'Using the version restored from this tab history.'
       actions.persistProfile()
     }
     if (!root.value) {
