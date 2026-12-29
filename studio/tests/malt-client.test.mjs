@@ -507,7 +507,7 @@ describe('managed typed UnixFS orchestration', () => {
     vi.stubGlobal('fetch', async (input, options) => {
       if (!new URL(input).pathname.endsWith('/authentication/update-batches')) return send(input, options)
       submissions.push(options.body)
-      return intercept(submissions.length, () => send(input, options))
+      return intercept(submissions.length, () => send(input, options), options.signal)
     })
     const pending = materializeUnixFSWriteIntents({
       ...access, writer: gateway.writer, signal,
@@ -516,7 +516,30 @@ describe('managed typed UnixFS orchestration', () => {
     return { gateway, submissions, pending }
   }
 
-  it.each(['lost response', 502, 503, 504])('retries the exact delta once after %s', async failure => {
+  it.each([true, false])('bounds stalled small updates and preserves the transaction (recovery: %s)', async recover => {
+    const timers = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => new AbortController().signal)
+    const stalled = new AbortController()
+    timers.mockReturnValueOnce(stalled.signal)
+    const second = new AbortController()
+    timers.mockReturnValueOnce(second.signal)
+    try {
+      const { submissions, pending } = submitDirectory(async (attempt, send, signal) => {
+        if (attempt === 2 && recover) return send()
+        const active = attempt === 1 ? stalled : second
+        active.abort(new DOMException('Timed out', 'TimeoutError'))
+        signal.throwIfAborted()
+      }, new AbortController().signal)
+      if (recover) await expect(pending).resolves.toHaveProperty('newRoot')
+      else await expect(pending).rejects.toThrow('Save not confirmed')
+      expect(timers.mock.calls).toEqual([[6000], [15000]])
+      expect(submissions).toHaveLength(2)
+      expect(submissions[1]).toBe(submissions[0])
+    } finally {
+      timers.mockRestore()
+    }
+  })
+
+  it.each(['lost response', 408, 502, 503, 504])('retries the exact delta once after %s', async failure => {
     const { gateway, submissions, pending } = submitDirectory(async (attempt, send) => {
       if (attempt > 1) return send()
       if (failure === 'lost response') {

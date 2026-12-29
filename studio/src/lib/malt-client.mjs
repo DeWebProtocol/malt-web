@@ -697,16 +697,23 @@ function normalizeBucketQuota(value) {
 // losing the response after a successful commit reuses the exact signed bytes.
 async function sendIdempotentWrite(url, options) {
 	const { signal } = options
+	const small = options.body.length <= 64 * 1024
+	const transient = [408, 502, 503, 504]
 	for (let attempt = 0; ; attempt++) {
 		signal?.throwIfAborted()
+		// Don't spend the entire file-upload budget on a stalled small delta
+		// or push. A timeout is not a rejection: replay the exact same ID.
+		const deadline = small ? AbortSignal.timeout(attempt ? 15000 : 6000) : null
+		const live = deadline && signal ? AbortSignal.any([signal, deadline]) : deadline || signal
 		let response
 		try {
-			response = await fetch(url, options)
+			response = await fetch(url, { ...options, signal: live })
 			const text = await response.text()
-			if (attempt || ![502, 503, 504].includes(response.status)) return { response, text }
+			if (attempt || !transient.includes(response.status)) return { response, text }
 		} catch (error) {
-			if (attempt || signal?.aborted || !(error instanceof TypeError) ||
-				(response && !response.ok && ![502, 503, 504].includes(response.status))) throw error
+			if (signal?.aborted || (response && !response.ok && !transient.includes(response.status))) throw error
+			if (attempt && deadline?.aborted) throw new Error('Save not confirmed. Check your connection and retry.')
+			if (attempt || (!deadline?.aborted && !(error instanceof TypeError))) throw error
 		}
 		signal?.throwIfAborted()
 		await new Promise(resolve => {
