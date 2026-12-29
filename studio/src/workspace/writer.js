@@ -1,6 +1,7 @@
 import {
   assertBucketScope,
   buildBucketURL,
+  fetchBucketGraph,
   loadWriterBinding,
   preloadUnixFSWriterSession,
   writerBackendForRoot
@@ -11,6 +12,8 @@ import { ipaWriterPreferenceStorageKey } from '../lib/malt-writer-preference.mjs
 import { restoreUnixFSWriterSession, snapshotUnixFSWriterSession } from '../lib/unixfs-writer.mjs'
 import { afterRender } from '../state/store.js'
 import { resolveWriterBinding } from '../lib/writer-lookup.mjs'
+import { createAppGraph } from '../apps/graph.mjs'
+import { createReleaseWriter } from '../apps/release-root.mjs'
 
 export function createWriter(state, actions, lifetime, effects) {
   const {
@@ -38,6 +41,17 @@ export function createWriter(state, actions, lifetime, effects) {
     canWriteBucket
   } = state
 
+  const graphCache = createAppGraph({
+    storage: writerSnapshotCache,
+    fetchGraph: request => fetchBucketGraph(request),
+    createReader: createReleaseWriter
+  })
+  function graphIdentity(target) {
+    const { tenant_id, principal_id } = state.identity.value
+    return { ...browserWriterSnapshotIdentity(target),
+      profile: JSON.stringify([target.profile, tenant_id, principal_id, 'app-graph']),
+      backend: 'app-graph' }
+  }
   let writerLoaderPromise = null
 
   let writerRuntime = null
@@ -452,6 +466,7 @@ export function createWriter(state, actions, lifetime, effects) {
         }
         if (target.root && !restored) {
           await preloadUnixFSWriterSession({
+            verifiedGraph: selectedBucket.value?.graph_snapshot ? graphCache.get(graphIdentity(target)) : undefined,
             baseURL: target.baseURL,
             lazy: true,
             root: target.root,
@@ -518,6 +533,26 @@ export function createWriter(state, actions, lifetime, effects) {
       if (local || !active.session.lazy) return local
     }
     if (writeOperationPending.value || active?.updating) return
+    // A verified graph can serve reads before the editable session is ready.
+    if (selectedBucket.value?.graph_snapshot && !state.showFiles.value &&
+        target.root === bucketHead.value?.root && !target.apiKey) {
+      const identity = graphIdentity(target)
+      let graph = graphCache.get(identity)
+      if (graph === undefined && !request.path && !active?.ready) {
+        const remember = state.verifiedContentCache.captureUploads(request)
+        try {
+          graph = await graphCache.load(identity, request)
+          if (target.key !== browserWriterSessionTarget()?.key) throw writerSessionAbortError()
+          if (graph) for (const [id, bytes] of graph.blocks) remember(id, bytes)
+        } catch (error) {
+          request.signal?.throwIfAborted()
+          if (error?.name === 'AbortError' || [401, 403, 409, 410].includes(error?.status)) throw error
+          // Fall through to independent, verified per-path reads.
+        }
+      }
+      const binding = graph?.resolve(request)
+      if (binding) return binding
+    }
     try {
       const { binding, writer, writerSession } = await ensureBrowserWriterSession(null, { signal: request.signal })
       request.signal?.throwIfAborted()
@@ -734,7 +769,10 @@ export function createWriter(state, actions, lifetime, effects) {
   }
 
   function warmSelectedWriterSession() {
-    if (!lifetime.componentActive || !browserWriterSessionTarget()) return
+    const target = browserWriterSessionTarget()
+    if (!lifetime.componentActive || !target) return
+    if (selectedBucket.value?.graph_snapshot && !state.showFiles.value && !target.apiKey && target.root &&
+        (state.appLoading.value || (!state.currentPath.value && graphCache.get(graphIdentity(target)) === undefined))) return
     void ensureBrowserWriterSession().catch((err) => {
       if (err?.name !== 'AbortError') {
         recheckConsoleReleaseAfterAssetFailure(err)
@@ -804,6 +842,7 @@ export function createWriter(state, actions, lifetime, effects) {
       bucketHeadScope,
       apiKey,
       ipaWriterPreference,
+      state.appLoading,
       workspaceVerificationActive
     ],
     () => {
@@ -819,6 +858,7 @@ export function createWriter(state, actions, lifetime, effects) {
     persistBrowserWriterSnapshot,
     invalidateBrowserWriterSession,
     writerSessionStillCurrent,
+    clearAppGraph: () => graphCache.clear(),
     ensureBrowserWriterBackend,
     ensureBrowserWriterSession,
     readWriterBinding,

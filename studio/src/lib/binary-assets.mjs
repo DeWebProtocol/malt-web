@@ -41,11 +41,16 @@ function binaryURL(origin, path, digest, type) {
   return downloads.get(url)
 }
 
+function sharedWasm(cdn) {
+  const sha = maltCoreRelease.wasmSha256
+  return binaryURL(cdn, '/writer/' + sha + '/malt-writer.wasm', sha, 'application/wasm')
+}
+
 export function verifierWasmURL(version, origin = import.meta.env.VITE_MALT_STATIC_ORIGIN) {
   if (!version) return '/verifier/malt-verifier.wasm'
   const path = `/verifier/${version}/malt-verifier.wasm`
   const cdn = staticOrigin(origin)
-  return cdn ? binaryURL(cdn, path, maltCoreRelease.wasmSha256, 'application/wasm') : path
+  return cdn ? sharedWasm(cdn) : path
 }
 
 export function writerAssets(version, origin = import.meta.env.VITE_MALT_STATIC_ORIGIN) {
@@ -64,7 +69,7 @@ export function writerAssets(version, origin = import.meta.env.VITE_MALT_STATIC_
         async createMaltWriterWorker(options) {
           const table = options.backend === 'kzg' && options.kzgPrecompute !== 'disabled'
           const [wasmURL, kzgPrecomputeURL] = await Promise.all([
-            binaryURL(cdn, baseURL + 'malt-writer.wasm', maltCoreRelease.wasmSha256, 'application/wasm'),
+            sharedWasm(cdn),
             table ? binaryURL(cdn, baseURL + `kzg-precomputed.${maltCoreRelease.tableSha256}.bin`,
               maltCoreRelease.tableSha256, 'application/octet-stream') : undefined
           ])

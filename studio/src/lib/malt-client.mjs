@@ -422,6 +422,30 @@ export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
 	return deleted
 }
 
+export async function fetchBucketGraph({ baseURL, bucketID, apiKey, signal, root, select, blocks, require }) {
+  const url = buildBucketURL(baseURL, bucketID, ['snapshot'])
+  const response = await fetch(url, gatewayRequestOptions(url, apiKey, {
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ root, select, blocks, require })
+  }))
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Empty snapshot response')
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let text = '', size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 10 * 1024 * 1024) throw new Error('Bucket snapshot too large')
+      text += decoder.decode(value, { stream: true })
+    }
+    return parseJSONResponse(response, text + decoder.decode())
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+
 export async function fetchBucketRefs({ baseURL, bucketID, apiKey, signal, since }) {
 	const url = buildBucketURL(baseURL, bucketID, ['branches'])
 	if (since !== undefined) {
@@ -661,6 +685,7 @@ function validateBucketView(value) {
 	const bucket = {
 		...(value.encryption ? {encryption:value.encryption} : {}),
 		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
+		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true } : {}),
 		id: String(value.id || '').trim(),
 		tenant_id: String(value.tenant_id || '').trim(),
 		name: String(value.name || '').trim(),
@@ -2438,6 +2463,7 @@ export async function loadWriterBinding({ writer, writerSession, ...request }) {
 }
 
 export async function preloadUnixFSWriterSession({
+	verifiedGraph,
 	baseURL,
 	root,
 	bucketID,
@@ -2462,7 +2488,8 @@ export async function preloadUnixFSWriterSession({
 		layout,
 		candidateURL,
 		signal,
-		fetchCandidate: directoryFetcher(candidateURL, bucketID, apiKey, signal),
+		fetchCandidate: (cid, previous) => verifiedGraph?.objects.get(cid)?.candidate ??
+			directoryFetcher(candidateURL, bucketID, apiKey, signal)(cid, previous),
 		onPhase
 	})
 }

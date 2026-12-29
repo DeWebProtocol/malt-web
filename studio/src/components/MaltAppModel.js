@@ -85,6 +85,7 @@ export function createMaltAppModel(props, effects) {
   )
   const writerSnapshotCache = createBrowserWriterSnapshotCache()
   const verifiedContentCache = createVerifiedContentCache({
+    maxEntries: 576,
     resolveBinding: request => actions.readWriterBinding(request),
     version: `${consoleBuildVersion}:${verifierAssetVersion}`
   })
@@ -836,6 +837,7 @@ export function createMaltAppModel(props, effects) {
     choosingFiles.value = false
     localHead.value = null
     headSyncError.value = ''
+    actions.clearAppGraph()
     releaseSigningClient()
     verifiedContentCache.clear()
     headConnectionStatus.value = ''

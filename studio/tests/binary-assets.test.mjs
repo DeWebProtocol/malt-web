@@ -5,7 +5,8 @@ import { maltCoreRelease } from '@dewebprotocol/malt/release'
 
 const version = 'b'.repeat(64)
 const origin = 'https://static.example'
-const path = `/verifier/${version}/malt-verifier.wasm`
+const localPath = `/verifier/${version}/malt-verifier.wasm`
+const path = `/writer/${maltCoreRelease.wasmSha256}/malt-writer.wasm`
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -15,9 +16,9 @@ afterEach(() => {
 test('default and unversioned development assets stay on the Studio origin', () => {
   expect(verifierWasmURL('', origin)).toBe('/verifier/malt-verifier.wasm')
   expect(writerAssets('', origin)).toEqual({ baseURL: '/writer/' })
-  expect(verifierWasmURL(version, '')).toBe(path)
+  expect(verifierWasmURL(version, '')).toBe(localPath)
   expect(writerAssets(version, '')).toEqual({ baseURL: `/writer/${version}/` })
-  expect(verifierWasmURL(version, location.origin)).toBe(path)
+  expect(verifierWasmURL(version, location.origin)).toBe(localPath)
 })
 
 test('writer scripts stay local and configuring a writer does not download the table', () => {

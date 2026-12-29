@@ -45,6 +45,25 @@ development link handler or Vite plugin.
    replies. Closing a frame does not undo a write already accepted by the
    host. Recovery mounts a fresh document with a new token.
 
+## Opening a verified graph
+
+For eligible main Heads the host requests the app lock and four levels
+under `data/` together. It reconstructs the directory ArcSets from the
+selected Root down, checks the linked block CIDs, and passes the result
+through normal manifest, package and record verification. The editable
+Writer can initialize after display. Missing blocks and unsupported
+Gateways use independent verified reads.
+
+The host can reuse an encrypted local snapshot for the same account,
+Gateway, Bucket, layout, release and Root after checking access and main.
+It revalidates persisted data before use. Catalog revocation checks still
+run. No private graph is stored at the public static origin.
+
+SDKs exposing `studio.data.query` can select exact paths and bounded subtrees
+in this single verified view. Depth zero means immediate files under a
+relative directory prefix. A supplied Root must equal the current snapshot.
+This is a local operation with no new port messages or host permissions.
+
 ## Capabilities
 
 These are host policy names. The existing SDK continues to expose its

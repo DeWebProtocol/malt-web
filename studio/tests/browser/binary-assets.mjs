@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { maltWasmAssetsDirectory, resolveWasmAssetVersions } from '@dewebprotocol/malt/vite'
+import { maltCoreRelease } from '@dewebprotocol/malt/release'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
@@ -37,7 +38,8 @@ test('Studio binary delivery in Chrome', { timeout: 90000 }, async t => {
           body: `<body><script>window.probe=${JSON.stringify({ ...versions, cdn })}</script>` +
             '<script type="module" src="/probe.js"></script></body>' })
         const [, kind, version, name] = path.split('/')
-        const sdk = version && version === versions[kind] && name === basename(path)
+        const shared = kind === 'writer' && version === maltCoreRelease.wasmSha256 && name === 'malt-writer.wasm'
+        const sdk = shared || (version && version === versions[kind] && name === basename(path))
         if (url.origin === origin && /\.m?js$/.test(path)) {
           return route.fulfill({ contentType: 'text/javascript',
             body: await readFile(sdk ? join(maltWasmAssetsDirectory(), kind, name) : join(dir, path)) })
@@ -50,7 +52,7 @@ test('Studio binary delivery in Chrome', { timeout: 90000 }, async t => {
         if (url.origin === cdn) {
           if (mode === 'quota') return route.fulfill({ status: 429, headers })
           if (mode === 'network failure') return route.abort()
-          if (mode === 'timeout' && kind === 'verifier') return
+          if (mode === 'timeout' && shared) return
           if (mode === 'slow table' && table) return
           if (mode === 'corrupt table' && table) return route.fulfill({ contentType, headers, body: 'wrong' })
         }
@@ -61,11 +63,12 @@ test('Studio binary delivery in Chrome', { timeout: 90000 }, async t => {
       await page.goto(origin)
       await page.waitForFunction(() => document.body.innerText.length > 0, null, { timeout: 20000 })
       assert.equal(await page.locator('body').innerText(), 'ready')
-      assert.equal(new Set(requests[cdn]).size, 3)
-      assert.equal(requests[cdn].length, 3)
+      assert.equal(new Set(requests[cdn]).size, 2)
+      assert.equal(requests[cdn].length, 2)
+      assert.ok(requests[cdn].includes('/writer/' + maltCoreRelease.wasmSha256 + '/malt-writer.wasm'))
       const expected = requests[cdn].filter(path => {
         if (mode === 'corrupt table' || mode === 'slow table') return path.endsWith('.bin')
-        if (mode === 'timeout') return path.startsWith('/verifier/')
+        if (mode === 'timeout') return path.endsWith('.wasm')
         return mode !== 'healthy'
       })
       assert.deepEqual(new Set(requests[origin]), new Set(expected))

@@ -142,11 +142,19 @@ export function createHeads(state, actions, lifetime, effects) {
     return bucketHead.value
   }
 
+  // Reuse a verified commit only within the same authenticated session.
+  // The live refs request still checks access and discovers newer revisions.
+  let verifiedMain
+  effects.observe([state.signedIn, state.activeProfile, apiKey], () => { verifiedMain = undefined })
+
   async function verifyAndObserveHead(head, scope, signal) {
     const merged = calculateObservedBucketHead(head, scope)
     if (bucketHead.value && merged.revision <= bucketHead.value.revision) return bucketHead.value
     const epoch = lifetime.workspaceEpoch
-    if (head.commit_id) {
+    const key = state.selectedBucket.value?.graph_snapshot && !apiKey.value && head.commit_id
+      ? JSON.stringify([scope.profile, scope.baseURL, scope.bucketID, head.commit_id, head.root, head.revision])
+      : null
+    if (head.commit_id && (!key || key !== verifiedMain)) {
       await actions.withDaemonTimeout('verify Bucket commit', (timeout) =>
         fetchBranchCommit(
           {
@@ -161,6 +169,7 @@ export function createHeads(state, actions, lifetime, effects) {
     }
     if (epoch !== lifetime.workspaceEpoch || signal?.aborted || !actions.bucketScopeIsCurrent(scope))
       throw actions.writerSessionAbortError()
+    verifiedMain = key
     return recordObservedBucketHead(head, scope)
   }
 

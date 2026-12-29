@@ -9,7 +9,7 @@ export function createVerifiedContentCache({ version, resolveBinding, maxBytes =
   // different root. These are only byte sources. checkedBlock rehashes them
   // against the current binding before any path can be verified.
   const uploads = new Map()
-  const uploadLimit = Math.min(maxBytes, 4 * 1024 * 1024)
+  const uploadLimit = Math.min(maxBytes, 5 * 1024 * 1024)
   const uploadKey = ({ baseURL, bucketID }, cid) => JSON.stringify([baseURL, bucketID, cid])
   let uploadBytes = 0
   let bindings = new WeakMap(), used = 0, generation = 0

@@ -34,7 +34,8 @@ export function isReleaseRoot(value) {
 export function createReleaseWriter() {
   const version = import.meta.env.VITE_MALT_WRITER_VERSION
   if (import.meta.env.PROD && !/^[a-f0-9]{64}$/.test(version)) throw new Error('Missing release writer version')
-  return createBrowserMaltWriter(writerAssets(version))
+  // This short-lived reader has no edit session to accelerate.
+  return createBrowserMaltWriter({ ...writerAssets(version), kzgPrecompute: 'disabled' })
 }
 
 function tree(files) {

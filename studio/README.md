@@ -399,6 +399,11 @@ publish verifier and writer assets in checksum-derived directories.
 By default Studio loads those binaries from its own origin. Set
 `VITE_MALT_STATIC_ORIGIN` at build time to a trusted HTTPS origin with no
 path to serve versioned WASM and the adjacent KZG precomputation table.
+The build checks both SDK binaries and emits one shared copy at
+`/writer/<WASM SHA-256>/malt-writer.wasm`. Cache this path, the digest-named
+table and hashed JS/CSS with `public, max-age=31536000, immutable`. Keep
+the HTML and service worker revalidatable. Do not put authenticated API
+responses on this static origin.
 That origin must serve the same files under the same paths, allow cross-origin
 reads from Studio and return `application/wasm` for WebAssembly and
 `application/octet-stream` for the table. Keep the complete versioned files
