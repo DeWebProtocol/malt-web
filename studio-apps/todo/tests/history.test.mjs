@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { recordTickets, settleTickets, summarize, ticketHistory } from '../src/history.mjs'
 import { editTask, validateTodo } from '../src/model.mjs'
 import { readTodo, todoChanges } from '../src/records.mjs'
+import { completedGroups } from '../src/completed.mjs'
+import { capture, everyday } from '../src/daily.mjs'
 import { shift } from '../src/planner.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 import { toggleHabit } from '../src/daily.mjs'
@@ -15,7 +17,7 @@ const picked = recordTickets(base,editTask(base,'4',{today:day}),day)
 const blank = validateTodo({ lists:base.lists, tasks:[] })
 function roundtrip(state) {
   const records = Object.fromEntries(todoChanges(blank,state).map(c => [c.path,c.value]))
-  records['lists.json'] = base.lists
+  records['lists.json'] ??= base.lists
   validateRecords(records)
   assert.deepEqual(readTodo(records),validateTodo(state))
   return records
@@ -143,4 +145,34 @@ it('preserves a sealed date during a clock rollback, appending only new completi
   assert.equal(added.tickets[0].rows.length,2)
   assert.deepEqual(added.tickets[0].rows[0],sealed.tickets[0].rows[0])
   assert.deepEqual(settleTickets(added,tomorrow),added)
+})
+
+it('groups planned, unplanned and ordinary completions once and keeps their original hierarchy', () => {
+  const first = capture(picked,{title:'Charge',listId:everyday})
+  let next = first
+  for (const id of ['4','5','6',first.tasks.at(-1).id]) {
+    next = editTask(next,id,{completed:true,completedOn:day})
+  }
+  const saved = recordTickets(picked,next,day)
+  const {lines,count} = completedGroups(saved.tickets[0])
+  assert.equal(count,4)
+  assert.deepEqual(lines.map(t=>t.group || t.name || t.title),
+    ['版本发布','发布 Studio 新版本','完善登录流程','验证手机登录','测试窄屏布局','整理发布说明','普通事项','Charge'])
+  assert.equal(lines[1].done,true)
+  assert.equal(lines[3].status,'done')
+  assert.equal(lines[4].status,'extra')
+  const later = recordTickets(saved,editTask(saved,'1',{title:'Changed'}),tomorrow)
+  const reopened = readTodo(roundtrip(later))
+  assert.deepEqual(completedGroups(reopened.tickets[0]),{lines,count})
+  const deleted = recordTickets(reopened,blank,shift(day,3))
+  assert.deepEqual(completedGroups(deleted.tickets[0]),{lines,count})
+})
+
+it('counts an early completion only on the actual day even with a later execution date', () => {
+  const planned = capture(blank,{title:'Charge',listId:everyday,today:tomorrow})
+  const done = recordTickets(planned,editTask(planned,planned.tasks[0].id,{completed:true,completedOn:day}),day)
+  const reopened = settleTickets(done,tomorrow)
+  assert.equal(reopened.tickets.length,1)
+  assert.equal(reopened.tickets[0].day,day)
+  assert.equal(completedGroups(reopened.tickets[0]).count,1)
 })

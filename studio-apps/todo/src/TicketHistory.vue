@@ -4,6 +4,7 @@ import { historyDays, summarize, ticketHistory } from './history.mjs'
 import { duration, ticketTasks } from './ticket.mjs'
 import { shift } from './planner.mjs'
 import TodoIcon from './TodoIcon.vue'
+import TicketCompleted from './TicketCompleted.vue'
 
 const props = defineProps({ state:Object, tree:Object, day:String })
 defineEmits(['ticket'])
@@ -87,18 +88,12 @@ async function open(day) {
           <div class="dash"></div>
           <div class="between"><b>当日重点</b><span class="mono">{{ slip.done }} / {{ slip.tasks.length }}</span></div>
           <div class="meter"><i :style="{width:100*slip.done/(slip.tasks.length||1)+'%'}"></i></div>
-          <div v-for="row in slip.tasks" :key="row.id" class="ticket-item">
+          <div v-for="row in slip.tasks.filter(t=>t.status!=='done')" :key="row.id" class="ticket-item">
             <b>{{ row.status==='done' ? '✓' : row.status==='moved' ? '→' : '·' }}</b>
             <div class="item-link">{{ row.title }}<small>{{ row.project }} · {{ labels[row.status] }}</small></div>
           </div>
           <p v-if="!slip.tasks.length" class="ticket-empty">没有当日重点记录</p>
-          <template v-if="slip.extra.length">
-            <div class="dash"></div>
-            <b>另外完成 · {{ slip.extra.length }}</b>
-            <div v-for="row in slip.extra" :key="row.id" class="ticket-item">
-              <b>✓</b><div class="item-link">{{ row.title }}<small>{{ row.project }}</small></div>
-            </div>
-          </template>
+          <TicketCompleted :ticket="slip" />
           <template v-if="slip.habits.length">
             <div class="dash"></div>
             <div class="between"><b>习惯打卡</b><span class="mono">{{ slip.checked }} / {{ slip.habits.length }}</span></div>

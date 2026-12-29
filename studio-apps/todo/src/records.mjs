@@ -15,8 +15,9 @@ function writeTickets(tickets, docs) {
     page.push(item)
     size += bytes
   }
-  for (const { rows, habits, ...header } of tickets) {
+  for (const { rows, habits, branches, ...header } of tickets) {
     append(header)
+    branches?.forEach(append)
     rows.forEach(append)
     habits.forEach(append)
   }
@@ -31,6 +32,7 @@ function readTickets(records) {
     for (const item of records[path]) {
       if (item?.day) tickets.push({ ...item, rows:[], habits:[] })
       else if (!tickets.length) throw new Error('历史小票缺少日期。')
+      else if (item?.branch) (tickets.at(-1).branches ??= []).push(item)
       else if (item?.title) tickets.at(-1).rows.push(item)
       else tickets.at(-1).habits.push(item)
     }

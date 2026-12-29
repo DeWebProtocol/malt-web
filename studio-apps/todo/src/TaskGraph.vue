@@ -24,7 +24,7 @@ const diagram = computed(() => {
     }))
     return node
   }
-  const selected = props.tree.nodes.get(root.value)
+  const selected = props.tree.roots.find(t=>t.id===root.value)
   if (selected) visit(selected)
   else props.tree.roots.forEach(visit)
   return { nodes:[...nodes.values()], lines, width: Math.max(190,layers.length*248-58), height: Math.max(1,...layers)*105 }
@@ -48,7 +48,7 @@ const diagram = computed(() => {
         <button :title="t.title" @click="$emit('open',t.id)">{{ t.title }}</button>
         <div><small>{{ t.done?'已完成':t.blockers.length?'受阻 '+t.blockers.length:t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?'等待中':t.stage==='review'?'待验收':t.inProgress?'进行中':'可执行' }}</small>
           <button v-if="writable" @click="$emit('edit',t.id)">编辑</button>
-          <button v-if="writable && t.path.length<4" @click="$emit('split',t.id)">拆分</button>
+          <button v-if="writable && t.path.length<4 && (t.parentId || tree.roots.includes(t))" @click="$emit('split',t.id)">拆分</button>
         </div>
       </div>
     </div>

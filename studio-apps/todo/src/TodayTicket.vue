@@ -2,12 +2,15 @@
 import { computed, ref, watch } from 'vue'
 import HabitView from './HabitView.vue'
 import TodoIcon from './TodoIcon.vue'
+import TicketCompleted from './TicketCompleted.vue'
+import { snapshot } from './history.mjs'
 import { duration, focusTime, ticketSummary, ticketTime } from './ticket.mjs'
 
 const props = defineProps({ state:Object, tree:Object, model:Object, now:Date, pending:Number, writable:Boolean })
 const emit = defineEmits(['open','show','pick','finish','remove','focus','habit','tick','end'])
 const date = computed(() => props.model.day)
 const summary = computed(() => ticketSummary(props.tree,props.model,props.now))
+const receipt = computed(() => snapshot(props.state,props.tree,date.value))
 const lists = computed(() => new Map(props.state.lists.map(l => [l.id,l.name])))
 const running = computed(() => summary.value.items.find(t => t.ticketFocus?.day===date.value && t.ticketFocus.start))
 const time = ref(Date.now())
@@ -41,13 +44,13 @@ function available(t) {
         <h2>今日小票</h2>
       </header>
       <div class="dash"></div>
-      <button v-if="summary.alert" class="follow" @click="emit('show','waiting')"><TodoIcon name="waiting" :size="15" />{{ summary.alert }}　›</button>
+      <button v-if="summary.alert" class="follow" @click="emit('show','today')"><TodoIcon name="waiting" :size="15" />{{ summary.alert }}　›</button>
       <div class="between">
         <button class="heading" @click="emit('show','today')">今日重点</button>
         <span class="mono">{{ summary.finished }} / {{ summary.items.length }}</span>
       </div>
       <div class="meter"><i :style="{width:100*summary.finished/(summary.items.length||1)+'%'}"></i></div>
-      <div v-for="t in summary.items" :key="t.id" class="ticket-item">
+      <div v-for="t in summary.items.filter(t=>!t.done)" :key="t.id" class="ticket-item">
         <label class="check">
           <input type="checkbox" :aria-label="(t.done?'重新打开':'完成')+t.title" :checked="t.done"
             :disabled="!writable || (!t.done && !available(t))" @change="emit('finish',t)">
@@ -63,11 +66,13 @@ function available(t) {
         </button>
         <button v-if="writable" class="symbol remove" :aria-label="'仅移出今日'+t.title" title="仅移出今日重点，保留任务和排期" @click="emit('remove',t)">×</button>
       </div>
-      <p v-if="!summary.items.length" class="ticket-empty">{{ writable?'先挑一件今天要做的事':'今天还没有选定重点' }}</p>
+      <p v-if="!receipt.rows.length" class="ticket-empty">{{ writable?'先挑一件今天要做的事':'今天还没有选定重点' }}</p>
       <div class="between ticket-links" v-if="writable">
         <button @click="emit('pick','choose')"><TodoIcon name="plus" :size="15" />挑选重点</button>
         <button v-if="summary.items.length>1" @click="emit('pick','order')">调整顺序</button>
       </div>
+      <TicketCompleted :ticket="receipt" live :writable="writable" @open="emit('open',$event)"
+        @reopen="emit('finish',tree.nodes.get($event))" />
       <div class="dash"></div>
       <HabitView compact :habits="state.habits" :day="date" :writable="writable"
         @show="emit('show',$event)" @edit="emit('habit',$event)" @toggle="(id,d)=>emit('tick',id,d)" />
@@ -84,7 +89,7 @@ function available(t) {
   </section>
   <div class="ticket-shortcuts">
     <button @click="emit('show','inbox')">待整理 {{ pending }}</button>·
-    <button @click="emit('show','waiting')">等待与验收 {{ model.waiting.length }}</button>
+    <button @click="emit('show','review')">查看回顾</button>
   </div>
 </template>
 

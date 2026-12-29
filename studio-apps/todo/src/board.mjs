@@ -18,7 +18,7 @@ export function boardTasks(tree, listId = '') {
     if (listId && root.listId !== listId) continue
     for (const card of root.children.length ? root.children : [root]) {
       const column = columnOf(card)
-      if (column !== 'waiting') groups[column].push(card)
+      groups[column === 'waiting' ? 'doing' : column].push(card)
     }
   }
   groups.waiting = tree.leaves.filter(t => (!listId || t.listId === listId) && columnOf(t) === 'waiting')

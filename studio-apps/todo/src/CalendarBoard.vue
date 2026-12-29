@@ -8,7 +8,8 @@ const origin = defineModel('origin', { required:true })
 const span = defineModel('span', { required:true })
 const days = computed(() => Array.from({length: span.value}, (_,i) => {
   const day = shift(origin.value,i)
-  return { day, label: '日一二三四五六'[new Date(day+'T12:00').getDay()], events: layout(agenda(props.tree,day), 16) }
+  const allDay = props.tree.leaves.filter(t => (t.today===day || t.dueDate===day) && !t.slots?.some(s => s.day===day))
+  return { day, allDay, label: '日一二三四五六'[new Date(day+'T12:00').getDay()], events: layout(agenda(props.tree,day), 16) }
 }))
 const scroll = ref()
 const query = ref('')
@@ -41,7 +42,8 @@ function arrange(task, value, id) {
   const slots = task.slots || []
   const next = id ? slots.map(s => s.id === id ? { ...s, ...value } : s)
     : [...slots, { ...value, id: crypto.randomUUID() }]
-  emit('patch',task,{ slots: next })
+  const follows = task.today && (id ? slots.find(s=>s.id===id)?.day===task.today : !slots.length)
+  emit('patch',task,follows ? { slots:next,today:value.day } : {slots:next})
   choosing.value = null
   selected.value = ''
 }
@@ -92,7 +94,13 @@ function create() {
     <div class="time-scroll" ref="scroll" tabindex="0" aria-label="日程时间轴">
       <div class="time-grid" :style="{ '--days': span, '--px': px+'px' }">
         <div class="date-head">时间</div>
-        <div class="date-head" v-for="d in days" :key="d.day" :class="{live:d.day===dayKey(now)}">{{ d.day.slice(5) }} 周{{ d.label }}</div>
+        <div class="date-head" v-for="d in days" :key="d.day" :class="{live:d.day===dayKey(now)}">
+          {{ d.day.slice(5) }} 周{{ d.label }}
+          <div v-if="d.allDay.length" class="date-actions">
+            <button v-for="t in d.allDay" :key="t.id" :draggable="writable" @dragstart="begin($event,t)" @dragend="end"
+              @click="emit('open',t.id)" :class="{done:t.done}">{{ t.dueDate===d.day?'截止 · ':'' }}{{ t.title }}</button>
+          </div>
+        </div>
         <div class="scale"><small v-for="i in 24" :key="i">{{ clock((i-1)*60) }}</small></div>
         <div class="day-col" v-for="d in days" :key="'col'+d.day" @click="choose($event,d.day)"
           @dragover.prevent="dragged && (hover = point($event,d.day))" @drop.prevent="drop($event,d.day)">

@@ -43,7 +43,7 @@ function stageChanged(event) {
         <label>预计返回<input v-model="plan.expected" type="datetime-local" @change="updateExpected"></label>
         <label>下次跟进<input v-model="plan.followUp" type="datetime-local"></label>
       </div>
-      <small v-if="plan.stage === 'waiting'">{{ plan.followUp ? '到跟进时间再推荐。' : plan.expected ? '预计返回时提醒检查。' : '未设时间，仅显示在等待列表。' }}</small>
+      <small v-if="plan.stage === 'waiting'">{{ plan.followUp ? '到跟进时间再推荐。' : plan.expected ? '预计返回时提醒检查。' : '未设时间，可在任务详情中确认收到结果。' }}</small>
     </template>
     <div class="note-tools"><strong>日程 · 本地时间</strong>
       <button type="button" @click="slot">＋ 添加时段</button>

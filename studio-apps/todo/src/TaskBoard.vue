@@ -6,7 +6,7 @@ import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
 const props = defineProps({ tree: Object, today: String, writable: Boolean, filter: String })
-const emit = defineEmits(['open', 'move', 'waiting'])
+const emit = defineEmits(['open', 'move'])
 const groups = computed(() => boardTasks(props.tree, props.filter))
 const expanded = defineModel('expanded', { required:true })
 const moving = ref(null)
@@ -73,9 +73,6 @@ function stop() { over.value = ''; moving.value = null }
 </script>
 
 <template>
-  <button v-if="groups.waiting.length" class="kanban-waiting" @click="emit('waiting')">
-    <TodoIcon name="waiting" :size="15" />等待与验收 · {{ groups.waiting.length }} ↗
-  </button>
   <div class="kanban">
     <section v-for="c in columns" :key="c.id" :data-column="c.id" :aria-label="c.name" class="lane"
       :class="{target: over===c.id}" @dragover="enter($event,c.id)"
@@ -92,6 +89,7 @@ function stop() { over.value = ''; moving.value = null }
           <input v-if="c.id==='doing' && !t.children.length" type="checkbox" :aria-label="'完成'+t.title"
             :disabled="!plan(t,'done')" @change="check(t)">
           <button class="card-title" @click="open(t.id)">{{ t.title }}</button>
+          <small v-if="protectedLabel(t)" class="check-state">{{ protectedLabel(t) }}</small>
           <div v-if="c.id==='doing' && t.children.length" class="card-progress">
             <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
             <span>{{ t.finished }}/{{ t.total }}</span>
@@ -138,7 +136,6 @@ function stop() { over.value = ''; moving.value = null }
 <style>
 .todo .board-filter { max-width:min(40cqi,210px); font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
 .todo .board-heading>div:has(.board-filter) { display:flex; align-items:center; gap:10px }
-.kanban-waiting { color:var(--green); margin-bottom:8px }
 .kanban { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) minmax(0,.85fr); gap:12px }
 .lane { min-height:325px; border-radius:13px; padding:10px; background:#f3f5f6; --accent:#586977 }
 .lane[data-column=doing] { background:#fef6e7; --accent:#a05b0a }

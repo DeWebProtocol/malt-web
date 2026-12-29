@@ -1,4 +1,4 @@
-import { addList, addTasks, editTask } from './model.mjs'
+import { addList, addTasks, editTask, moveTask } from './model.mjs'
 import { shift } from './planner.mjs'
 
 export function inboxOf(state) {
@@ -8,37 +8,66 @@ export function inboxOf(state) {
 
 export function destinations(state) {
   const inbox = inboxOf(state)
-  return [inbox, ...state.lists.filter(l => l.id !== inbox.id)]
+  return [inbox, ...state.lists.filter(l => l.id !== inbox.id && l.id !== everyday)]
 }
 
-// Only materialize a missing inbox on an explicit write to it.
+// Like the inbox, this is an app destination, never a user project.
+export const everyday = 'todo-everyday'
+export function taskKind(t, inbox = 'inbox') {
+  if (t.parentId || t.children?.length) return 'project'
+  if (t.listId === everyday) return 'simple'
+  if (t.listId !== inbox) return 'project'
+  // Keep already scheduled work visible without rewriting older workspaces.
+  return t.today || t.dueDate || t.doing || t.slots?.length || t.done ||
+    ['waiting','review'].includes(t.stage) ? 'simple' : 'inbox'
+}
+
+export function workViews(tree, inbox) {
+  const kind = t => taskKind(t,inbox)
+  const project = t => kind(t) === 'project'
+  const action = t => kind(t) !== 'inbox'
+  const simple = tree.leaves.filter(t => kind(t) === 'simple')
+  // Retain the full node lookup so explicit cross-project dependencies resolve.
+  const projects = { ...tree, roots:tree.roots.filter(project), leaves:tree.leaves.filter(project),
+    next:tree.next.filter(project) }
+  const actions = { ...tree, roots:tree.roots.filter(action), leaves:tree.leaves.filter(action) }
+  return { projects, actions, simple }
+}
+
+export function classify(state, task, listId, date = '') {
+  if (listId === everyday && task.children.length) throw new Error('有子任务的事项请保留在项目中。')
+  const [base,id] = destination(state,listId)
+  const moved = moveTask(base,task.id,null,id)
+  return date ? editTask(moved,task.id,{today:date}) : moved
+}
+
+// Only materialize a missing destination on an explicit write to it.
 export function destination(state, id, name = '') {
   if (!id) {
-    if (!name.trim() || destinations(state).some(l => l.name === name.trim())) throw new Error('请填写不重复的项目名称。')
+    if (!name.trim() || name.trim()==='普通事项' || destinations(state).some(l => l.name === name.trim())) throw new Error('请填写不重复的项目名称。')
     const next = addList(state, name)
     return [next, next.lists.at(-1).id]
   }
   if (state.lists.some(l => l.id === id)) return [state,id]
+  if (id === everyday) {
+    let label = '普通事项'
+    for (let n=2; state.lists.some(l => l.name===label); n++) label = '普通事项 '+n
+    return [{ ...state, lists:[...state.lists,{id,name:label}] },id]
+  }
   const inbox = inboxOf(state)
   if (id !== inbox.id) throw new Error('项目已不存在。')
   return [{ ...state, lists: [...state.lists,inbox] },id]
 }
 
 export function capture(state, { title, listId = inboxOf(state).id, parentId = null, today, name }) {
+  if (today && listId === inboxOf(state).id && !parentId) listId = everyday
   const [base, id] = destination(state,listId,name)
   const next = addTasks(base,{ title, listId:id, parentId, priority:parentId ? 'inherit' : 0, dueDate:null })
   return today ? editTask(next,next.tasks.at(-1).id,{ today }) : next
 }
 
-export function inboxGroups(tree, id, day) {
-  const groups = { pending:[], planned:[], done:[] }
-  for (const t of tree.roots) {
-    if (t.listId !== id) continue
-    const planned = t.today >= day || t.dueDate || t.slots?.length || t.doing ||
-      ['waiting','review'].includes(t.stage)
-    groups[t.done ? 'done' : planned ? 'planned' : 'pending'].unshift(t)
-  }
-  return groups
+export function inboxItems(tree, id) {
+  return tree.roots.filter(t => taskKind(t,id)==='inbox').reverse()
 }
 
 export function weekOf(day) {

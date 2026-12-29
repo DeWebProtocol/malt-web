@@ -80,9 +80,11 @@ export function validateTodo(value) {
   if (!Array.isArray(tickets) || tickets.some((t,i) => !validDay(t?.day) || (i && tickets[i-1].day >= t.day) ||
       (t.sealed !== undefined && typeof t.sealed !== 'boolean') ||
       (t.timeZone !== undefined && !text(t.timeZone,128)) ||
+      (t.branches !== undefined && (!Array.isArray(t.branches) || t.branches.some(b =>
+        !validId(b?.branch) || !(b.parentId===null || validId(b.parentId)) || !text(b.name,140) || typeof b.done!=='boolean'))) ||
       !Number.isFinite(t.focus) || t.focus < 0 || typeof t.interrupted !== 'boolean' || typeof t.partial !== 'boolean' ||
       !Array.isArray(t.rows) || t.rows.some(r => !validId(r?.id) || !text(r.title,140) || !text(r.project,40) ||
-        !statuses.includes(r.status)) ||
+        (r.parentId!=null && !validId(r.parentId)) || !statuses.includes(r.status)) ||
       !Array.isArray(t.habits) || t.habits.some(h => !validId(h?.id) || !text(h.name,50) || typeof h.checked !== 'boolean'))) {
     throw new Error('历史小票记录无效。')
   }

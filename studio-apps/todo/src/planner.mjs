@@ -58,7 +58,7 @@ export function estimate(t) {
   return /回复|确认|预约|提交|发送|缴费|打电话/.test(t.title) ? 10 : 25
 }
 
-export function project(tree, now, energy = 'normal', inboxId = 'inbox') {
+export function project(tree, now, energy = 'normal', simple = null) {
   const day = dayKey(now), time = minute(now), at = stamp(now)
   const events = agenda(tree, day)
   const open = tree.leaves.filter(t => !t.done)
@@ -88,9 +88,8 @@ export function project(tree, now, energy = 'normal', inboxId = 'inbox') {
     let score = 0
     function boost(points, label) { score += points; reason.push(label) }
     if (t.ticketFocus?.day === day && t.ticketFocus.start) boost(4000,'正在专注')
-    const unfiled = t.listId === inboxId && !t.parentId && !selected && !scheduled && !due &&
-      !t.inProgress && !t.effective && !follow && !review && !t.slots?.length
-    if (unfiled) boost(-1000, '收集箱 · 可以先整理或直接开始')
+    if (simple && !simple.includes(t) && !current && !scheduled && !urgent &&
+        !selected && !t.inProgress && !follow && !review) continue
     if (current) boost(2000, '正在排期内')
     if (follow) boost(400, '到了跟进时间')
     if (review) boost(350, '结果待验收')
@@ -104,10 +103,11 @@ export function project(tree, now, energy = 'normal', inboxId = 'inbox') {
     if (deep && energy === 'low') boost(-250, '需要专注')
     else if (deep && gap >= duration && !current) boost(80, '有连续专注时间')
     if (!reason.length) reason.push(duration <= 15 ? '可快速处理' : '前置条件已满足')
-    picks.push({ task: t, score, duration, current, unfiled, reason: reason.join(' · '), action: follow ? '跟进' : review ? '验收' : '执行' })
+    picks.push({ task: t, score, duration, current, reason: reason.join(' · '), action: follow ? '跟进' : review ? '验收' : '执行' })
   }
   picks.sort((a,b) => b.score - a.score || (a.task.dueDate || 'z').localeCompare(b.task.dueDate || 'z') || a.task.order - b.task.order)
-  const today = tree.leaves.filter(t => t.today === day || t.dueDate === day || t.slots?.some(s => s.day === day) ||
-    (t.done && t.completedOn === day))
+  const today = tree.leaves.filter(t => t.done ? t.completedOn === day :
+    t.today === day || t.dueDate === day || t.slots?.some(s => s.day === day) ||
+    t.stage==='review' || (t.stage==='waiting' && checkAt(t) && checkAt(t)<=at))
   return { events, today, waiting, picks, gap, nextEvent, day }
 }

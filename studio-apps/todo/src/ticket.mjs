@@ -8,7 +8,9 @@ export function duration(minutes) {
 // A ticket is an explicit selection. Deadlines and calendar events alone
 // appear in the Today view without changing the user's list of priorities.
 export function ticketTasks(tree, day) {
-  return tree.leaves.filter(t => t.today === day)
+  // Finishing a future priority early must not earn another completion
+  // on the originally planned date.
+  return tree.leaves.filter(t => t.today === day && !(t.done && t.completedOn < day))
     .sort((a,b) => (a.todayOrder ?? Infinity) - (b.todayOrder ?? Infinity) || a.order - b.order)
 }
 

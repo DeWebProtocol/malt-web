@@ -7,13 +7,14 @@ const emit = defineEmits(['save','cancel'])
 const dialog = ref()
 const query = ref('')
 const date = props.day
-const ids = ref(ticketTasks(props.tree,date).map(t => t.id))
+const selected = ticketTasks(props.tree,date).map(t => t.id)
+const ids = ref([...selected])
 const paths = computed(() => {
   const lists = new Map(props.state.lists.map(l => [l.id,l.name]))
   return new Map(props.tree.leaves.map(t => [t.id,[lists.get(t.listId), ...t.path.map(id => props.tree.nodes.get(id).title)].join(' / ')]))
 })
 const options = computed(() => props.tree.leaves.filter(t =>
-  (t.today === date || (!t.done && t.stage !== 'waiting')) &&
+  (selected.includes(t.id) || (!t.done && t.stage !== 'waiting')) &&
   (paths.value.get(t.id)+' '+t.title).toLowerCase().includes(query.value.trim().toLowerCase())))
 const chosen = computed(() => ids.value.map(id => props.tree.nodes.get(id)))
 const minutes = computed(() => chosen.value.reduce((m,t) => t.done ? m : m+estimate(t),0))

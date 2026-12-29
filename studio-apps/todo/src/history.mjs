@@ -1,12 +1,32 @@
 import { buildTree } from './model.mjs'
 import { ticketTasks } from './ticket.mjs'
 import { shift } from './planner.mjs'
+import { inboxOf, taskKind } from './daily.mjs'
 
 const encoder = new TextEncoder()
 export const historyDays = 365
 const byteLimit = 512 * 1024
 
-function snapshot(state, tree, day, partial, moved = new Set()) {
+// Store each ancestor once, even when a whole branch is completed together.
+// These are historical labels, never links that require a live task to exist.
+function withHierarchy(ticket, state, tree) {
+  const inbox = inboxOf(state).id
+  const branches = new Map(ticket.branches?.map(b => [b.branch,b]))
+  const rows = ticket.rows.map(row => {
+    const t = tree.nodes.get(row.id)
+    if (!t || row.parentId !== undefined) return row
+    for (const id of t.path) {
+      if (branches.has(id)) continue
+      const node = tree.nodes.get(id)
+      branches.set(id,{ branch:id, parentId:node.parentId, name:node.title, done:!ticket.partial && node.done })
+    }
+    const project = taskKind(t,inbox)==='simple' ? '普通事项' : t.listId===inbox ? '项目任务' : row.project
+    return { ...row, project, parentId:t.parentId }
+  })
+  return branches.size ? { ...ticket, rows, branches:[...branches.values()] } : { ...ticket, rows }
+}
+
+export function snapshot(state, tree, day, partial = false, moved = new Set()) {
   const projects = new Map(state.lists.map(l => [l.id,l.name]))
   const rows = []
   function add(t,status) {
@@ -30,7 +50,7 @@ function snapshot(state, tree, day, partial, moved = new Set()) {
     focus += timer.elapsed
     interrupted ||= !!timer.start
   }
-  return { day, rows, habits, focus, interrupted, partial }
+  return withHierarchy({ day, rows, habits, focus, interrupted, partial },state,tree)
 }
 
 // Keep the most recent active days. The byte budget leaves room for framing
@@ -49,8 +69,9 @@ function recent(tickets) {
 // A pending snapshot is the best evidence of the day's titles and selection.
 // A client that only updated tasks may also have left dated completions.
 // Never infer yesterday's outcome from a task's current completed flag alone.
-function addCompletions(ticket, completed, projects) {
+function addCompletions(ticket, completed, state) {
   if (!completed?.length) return ticket
+  const projects = new Map(state.lists.map(l => [l.id,l.name]))
   const remaining = new Map(completed.map(t => [t.id,t]))
   const rows = ticket.rows.map(row => {
     if (!remaining.delete(row.id) || row.status === 'extra' || row.status === 'done') return row
@@ -59,7 +80,7 @@ function addCompletions(ticket, completed, projects) {
   for (const t of remaining.values()) {
     rows.push({ id:t.id, title:t.title, project:projects.get(t.listId), status:'extra' })
   }
-  return { ...ticket, rows }
+  return withHierarchy({ ...ticket, rows },state,buildTree(state.tasks))
 }
 
 // Reconstruct only dates with evidence, e.g. an older workspace or a priority
@@ -82,10 +103,9 @@ export function ticketHistory(state, today) {
     include(t.ticketFocus?.day)
   }
   for (const h of state.habits) h.dates.forEach(include)
-  const projects = new Map(state.lists.map(l => [l.id,l.name]))
   const past = state.tickets.filter(t => t.day < today).map(ticket => {
     if (ticket.sealed) return ticket
-    return { ...addCompletions(ticket,completed.get(ticket.day),projects), sealed:true }
+    return { ...addCompletions(ticket,completed.get(ticket.day),state), sealed:true }
   })
   if (dates.size) {
     const tree = buildTree(state.tasks)
@@ -155,7 +175,7 @@ export function recordTickets(before, after, today, end = false) {
     // append only explicit new completions, without reopening the ticket.
     const done = new Set(before.tasks.filter(t => t.completed).map(t => t.id))
     const late = after.tasks.filter(t => t.completed && t.completedOn === today && !done.has(t.id))
-    tickets.push(addCompletions(current,late,new Map(after.lists.map(l => [l.id,l.name]))))
+    tickets.push(addCompletions(current,late,after))
   } else if (active(ticket) || end || current) {
     tickets.push(pending(ticket,current))
   }

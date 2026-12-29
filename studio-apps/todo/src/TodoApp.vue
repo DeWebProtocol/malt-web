@@ -8,7 +8,7 @@ import { reconcileTicket, toggleFocus } from './ticket.mjs'
 import { recordTickets, settleTickets } from './history.mjs'
 import ReviewView from './ReviewView.vue'
 import InboxView from './InboxView.vue'
-import { capture, destinations, inboxOf, inboxGroups, recordCompletions, toggleHabit } from './daily.mjs'
+import { capture, classify, destinations, everyday, inboxOf, inboxItems, recordCompletions, toggleHabit, workViews } from './daily.mjs'
 import DayView from './DayView.vue'
 import CalendarBoard from './CalendarBoard.vue'
 import TaskGraph from './TaskGraph.vue'
@@ -48,11 +48,12 @@ const highlight = ref(null)
 const now = ref(new Date())
 const energy = ref('normal')
 const inbox = computed(() => inboxOf(state.value))
-const day = computed(() => project(tree.value, now.value, energy.value, inbox.value.id))
+const work = computed(() => workViews(tree.value,inbox.value.id))
+const day = computed(() => project(work.value.actions, now.value, energy.value, work.value.simple))
 const today = computed(() => day.value.day)
-const tabs = { now:'现在', today:'今日', inbox:'收集箱', board:'看板', waiting:'等待与验收', calendar:'日程', habits:'习惯', review:'回顾', tree:'任务树', graph:'依赖图', next:'下一步' }
+const tabs = { now:'现在', today:'今日', calendar:'日程', habits:'习惯', inbox:'收集箱', review:'回顾', tree:'任务树', board:'看板', graph:'依赖图', next:'下一步' }
 const projects = computed(() => destinations(state.value).slice(1))
-const groups = computed(() => inboxGroups(tree.value,inbox.value.id,today.value))
+const pending = computed(() => inboxItems(tree.value,inbox.value.id))
 const colors = ['#46866d','#6381b4','#c08036','#8b749e','#ae6353','#52838b']
 const habitName = ref('')
 const habitGoal = ref(3)
@@ -93,17 +94,17 @@ function saveHabit(name, goal, id = null) {
 function tickHabit(id,date) {
   if (writable.value && !editor.value) change(toggleHabit(state.value,id,date,today.value))
 }
-function fileTask(t, project) {
-  try { change(moveTask(state.value,t.id,null,project),t.id) }
+function fileTask(t, project, date) {
+  try { change(classify(state.value,t,project,date),t.id) }
   catch (err) { error.value = err.message }
 }
-const planner = computed(() => ['now','today','board','calendar','waiting','graph','inbox','habits','review'].includes(view.value))
+const planner = computed(() => ['now','today','board','calendar','graph','inbox','habits','review'].includes(view.value))
 const ticketDialog = ref()
 const ticketOpen = ref(false)
 const timing = computed(() => state.value.tasks.some(t => t.ticketFocus?.day===today.value && t.ticketFocus.start))
 const ticketProps = computed(() => ({
   state:state.value, tree:tree.value, model:day.value, now:now.value,
-  pending:groups.value.pending.length, writable:writable.value && !editor.value
+  pending:pending.value.length, writable:writable.value && !editor.value
 }))
 function closeTicket() {
   ticketDialog.value?.close()
@@ -137,7 +138,6 @@ const ticketActions = {
 }
 const boardList = ref('')
 const expanded = ref(new Set())
-const inboxTab = ref('pending')
 const graphRoot = ref('')
 const calendarStart = ref(today.value)
 const calendarSpan = ref(innerWidth < 720 ? 1 : 3)
@@ -150,7 +150,7 @@ function rememberView() {
   return {
     top:window.scrollY, left:pane?.scrollLeft, innerTop:pane?.scrollTop,
     filter:boardList.value, expanded:[...expanded.value], collapsed:[...collapsed.value],
-    tab:inboxTab.value, goal:graphRoot.value, date:calendarStart.value, span:calendarSpan.value
+    goal:graphRoot.value, date:calendarStart.value, span:calendarSpan.value
   }
 }
 function restoreView(position) {
@@ -160,7 +160,6 @@ function restoreView(position) {
       expanded.value = new Set(position.expanded)
     }
     if (view.value === 'list' || view.value === 'tree') collapsed.value = new Set(position.collapsed)
-    if (view.value === 'inbox') inboxTab.value = position.tab
     if (view.value === 'graph') graphRoot.value = tree.value.nodes.has(position.goal) ? position.goal : ''
     if (view.value === 'calendar') {
       calendarStart.value = position.date
@@ -174,7 +173,7 @@ function restoreView(position) {
     }
   })
 }
-const doingCount = computed(() => boardTasks(tree.value).doing.length)
+const doingCount = computed(() => boardTasks(work.value.projects).doing.length)
 watch(state, value => {
   if (boardList.value && !value.lists.some(l => l.id === boardList.value)) boardList.value = ''
 })
@@ -261,7 +260,12 @@ watch(editor, async value => {
   }
 })
 function patch(t, fields) {
-  if (!editor.value && writable.value) change(editTask(state.value, t.id, fields))
+  if (editor.value || !writable.value) return
+  try {
+    const single = t.listId===inbox.value.id && !t.parentId && !t.children.length
+    const base = single ? classify(state.value,t,everyday) : state.value
+    change(editTask(base,t.id,fields))
+  } catch (err) { error.value = err.message }
 }
 function finish(t) {
   if (!t.done && (t.blockers.length || t.stage === 'waiting')) {
@@ -307,16 +311,16 @@ onUnmounted(() => {
   window.removeEventListener('focus',refreshClock)
 })
 const current = computed(() => state.value.lists.find(l => l.id === listId.value))
-const leaves = computed(() => tree.value.leaves.filter(t => !current.value || t.listId === current.value.id))
+const leaves = computed(() => work.value.projects.leaves.filter(t => !current.value || t.listId === current.value.id))
 const remaining = computed(() => leaves.value.filter(t => !t.done).length)
 const rows = computed(() => {
-  if (flat.value) return tree.value.next
+  if (flat.value) return work.value.projects.next
   const nodes = []
   function visit(t) {
     nodes.push(t)
     if (!collapsed.value.has(t.id)) t.children.forEach(visit)
   }
-  for (const t of tree.value.roots) if (!current.value || t.listId === current.value.id) visit(t)
+  for (const t of work.value.projects.roots) if (!current.value || t.listId === current.value.id) visit(t)
   return nodes
 })
 
@@ -340,6 +344,7 @@ function cancel() {
 function show(mode, id = null) {
   cancel()
   if (id === inbox.value.id) navigate('inbox')
+  else if (id === everyday) navigate('today')
   else navigate(id ? 'list' : mode, id)
   highlight.value = null
 }
@@ -377,12 +382,16 @@ function drop(parentId) {
   }
 }
 
-function start(action, id = null, slot = null) {
+function start(action, id = null, slot = null, options = {}) {
   if (!writable.value || editor.value) return
   undo.value = null
   error.value = ''
   const filter = view.value === 'board' && state.value.lists.find(l => l.id === boardList.value)
-  editor.value = { action, id, slot, today: view.value === 'today' ? today.value : null, listId: current.value?.id ?? filter?.id ?? inbox.value.id }
+  const projectView = ['tree','list','board','graph','next'].includes(view.value)
+  const destination = projectView ? '' : view.value==='inbox' ? inbox.value.id : everyday
+  const follow = action==='split' && ['waiting','review'].includes(tree.value.nodes.get(id)?.stage)
+  editor.value = { action, id, slot, follow, ...options, today: view.value === 'today' ? today.value : null,
+    listId: current.value?.id ?? filter?.id ?? destination, projectView }
   if (action === 'list') {
     if (page.value) navigate('tree')
     nextTick(() => listField.value?.focus())
@@ -457,14 +466,16 @@ function pathLabel(t) {
             <span class="logo"><TodoIcon name="todo" :size="21" /></span>
             <div><h1>{{ name }}</h1><small>Todo</small></div>
           </div>
-          <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="activeView===key" @click="show(key)">
-            <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
-            <small v-if="key==='inbox'">{{ groups.pending.length }}</small>
-            <small v-if="key==='waiting' && day.waiting.length">{{ day.waiting.length }}</small>
-            <small v-if="key==='board' && view!=='board' && doingCount">{{ doingCount }}</small>
-            <small v-if="key==='today'">{{ day.today.filter(t=>!t.done).length }}</small>
-            <small v-if="key==='next'">{{ tree.next.length }}</small>
-          </button>
+          <template v-for="(label,key) in tabs" :key="key">
+            <div v-if="key==='tree'" class="project-head"><span>项目视图</span></div>
+            <button :disabled="!!editor" :aria-pressed="activeView===key" @click="show(key)">
+              <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
+              <small v-if="key==='inbox'">{{ pending.length }}</small>
+              <small v-if="key==='board' && view!=='board' && doingCount">{{ doingCount }}</small>
+              <small v-if="key==='today'">{{ day.today.filter(t=>!t.done).length }}</small>
+              <small v-if="key==='next'">{{ work.projects.next.length }}</small>
+            </button>
+          </template>
           <div class="project-head">
             <span>项目</span>
             <button v-if="writable" :disabled="!!editor" aria-label="新建项目" title="新建项目" @click="start('list')"><TodoIcon name="plus" /></button>
@@ -494,7 +505,7 @@ function pathLabel(t) {
               <h2 :class="{headline:planner}">{{ current?.name || tabs[view] }}</h2>
               <select v-if="view==='board'" class="board-filter" v-model="boardList" aria-label="筛选项目">
                 <option value="">全部项目</option>
-                <option v-for="list in state.lists" :value="list.id" :key="list.id">{{ list.name }}</option>
+                <option v-for="list in projects" :value="list.id" :key="list.id">{{ list.name }}</option>
               </select>
               <small v-else-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
               <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
@@ -518,7 +529,7 @@ function pathLabel(t) {
             <p v-if="failure || error" role="alert">{{ failure || error }}</p>
             <TodayTicket v-bind="ticketProps" v-on="ticketActions" />
           </dialog>
-          <TicketPicker v-if="editor?.action==='ticket'" :sorting="editor.id==='order'" :writable="writable" :state="state" :tree="tree"
+          <TicketPicker v-if="editor?.action==='ticket'" :sorting="editor.id==='order'" :writable="writable" :state="state" :tree="work.actions"
             :day="today" :error="error" @save="change" @cancel="cancel" />
           <template v-if="planner">
             <dialog v-if="editor && editor.action!=='ticket'" ref="dialog" @cancel.prevent="cancel">
@@ -551,22 +562,22 @@ function pathLabel(t) {
               </div>
             </dialog>
             <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
-            <InboxView v-if="view==='inbox'" v-model:tab="inboxTab" :groups="groups" :projects="projects" :day="today" :writable="writable"
-              @open="openTask" @organize="start('edit',$event)" @patch="patch" @finish="finish" @file="fileTask" />
+            <InboxView v-if="view==='inbox'" :items="pending" :projects="projects" :day="today" :writable="writable"
+              @open="openTask" @organize="(id,p)=>start('edit',id,null,{organize:p==='new'?'':p})" @file="fileTask" />
             <HabitView v-else-if="view==='habits'" :habits="state.habits" :day="today" :writable="writable"
               @edit="habitEdit" @toggle="tickHabit" />
-            <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="groups.pending.length" @ticket="openTicket"
+            <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="pending.length" @ticket="openTicket"
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
-            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="tree" :now="now" :writable="writable"
+            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="work.actions" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
-            <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="tree" :today="today" :filter="boardList"
-              :writable="writable" @open="openTask" @move="moveOnBoard" @waiting="show('waiting')" />
-            <TaskGraph v-else-if="view==='graph'" v-model:root="graphRoot" :tree="tree" :writable="writable"
+            <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="work.projects" :today="today" :filter="boardList"
+              :writable="writable" @open="openTask" @move="moveOnBoard" />
+            <TaskGraph v-else-if="view==='graph'" v-model:root="graphRoot" :tree="work.projects" :writable="writable"
               @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
             <div v-else :class="{dashboard:overview}">
               <div>
                 <CaptureBar v-if="writable && overview" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
-                <DayView :view="view" :tree="tree" :model="day" :now="now" :writable="writable" :energy="energy"
+                <DayView :view="view" :tree="work.actions" :simple="work.simple" :model="day" :now="now" :writable="writable" :energy="energy"
                   @energy="energy=$event" @pause="ticketActions.focus" @open="openTask" @edit="start('edit',$event)" @patch="patch" @show="show" @finish="finish" />
               </div>
               <aside v-if="overview" class="daily-slip">

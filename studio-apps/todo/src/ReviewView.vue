@@ -17,7 +17,6 @@ const next = computed(() => props.tree.leaves.filter(t => !t.done && t.today===t
   <div class="review-summary">
     <strong>今日完成 {{ finished.length }} 项</strong>
     <button @click="emit('show','habits')">习惯 {{ habits.filter(h=>h.dates.includes(day)).length }} / {{ habits.length }} ›</button>
-    <button @click="emit('show','waiting')">等待与验收 {{ model.waiting.length }} ›</button>
     <button @click="emit('show','inbox')">待整理 {{ pending }} ›</button>
   </div>
   <div class="review-columns">

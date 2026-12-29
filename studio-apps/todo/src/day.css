@@ -46,6 +46,8 @@
 .time-grid { display:grid; grid-template-columns:50px repeat(var(--days),minmax(122px,1fr)); min-width:calc(50px + var(--days)*122px) }
 .date-head { background:white; font-size:12px; text-align:center; padding:10px 0; position:sticky; top:0; z-index:3; border-bottom:1px solid var(--border) }
 .date-head.live { background:var(--wash); color:var(--green); font-weight:700 }
+.date-actions { max-height:96px; overflow:auto; margin-top:5px }
+.date-actions button { display:block; text-align:left; width:calc(100% - 8px); margin:3px 4px; min-height:28px; padding:4px 7px; color:var(--pine); background:#e3efe6; overflow-wrap:anywhere; font-size:12px }
 .scale small { display:block; height:calc(60 * var(--px)); padding:3px; font-size:11px; text-align:center }
 .day-col { position:relative; border-left:1px solid var(--border); cursor:crosshair; background:repeating-linear-gradient(to bottom,#dbe5df 0 1px,transparent 1px calc(var(--px)*60)),repeating-linear-gradient(to bottom,#eff3f0 0 1px,transparent 1px calc(var(--px)*15)) }
 .day-col .block,.shadow-slot { position:absolute; display:block; text-align:left; min-height:0; padding:4px 6px; background:#d6eee3; color:#164e40; border-left:3px solid #258363; border-radius:5px; font-size:12px; overflow:hidden; overflow-wrap:anywhere; cursor:grab; line-height:1.5 }

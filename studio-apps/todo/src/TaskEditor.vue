@@ -1,8 +1,9 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import DestinationFields from './DestinationFields.vue'
-import { destination } from './daily.mjs'
+import { destination, everyday, inboxOf, taskKind } from './daily.mjs'
 import PlanFields from './PlanFields.vue'
+import { addMinutes } from './planner.mjs'
 import { renderNote } from './markdown.mjs'
 import { addTasks, buildTree, editTask, moveTask, priorities, removeSubtree } from './model.mjs'
 import { changedFields, deletionImpact } from './interactions.mjs'
@@ -11,9 +12,12 @@ const props = defineProps({ editor: Object, state: Object, tree: Object, inline:
 const emit = defineEmits(['save', 'cancel', 'draft'])
 const editing = props.editor.action === 'edit'
 const target = props.tree.nodes.get(props.editor.id)
-const name = ref(editing ? target.title : '')
+const name = ref(editing ? target.title : props.editor.follow ? ('验收 · '+target.title).slice(0,140) : '')
 const description = ref(editing ? target.description : '')
-const listId = ref(target?.listId ?? props.editor.listId)
+const inbox = inboxOf(props.state).id
+const originalList = editing && taskKind(target,inbox)==='simple' ? everyday : target?.listId ?? props.editor.listId
+const listId = ref(originalList)
+const date = ref(editing ? target.today ?? '' : props.editor.today ?? '')
 const parentId = ref(editing ? target.parentId : target?.id ?? null)
 const projectName = ref('')
 const priority = ref(editing ? target.priority : parentId.value ? 'inherit' : 0)
@@ -22,7 +26,9 @@ const preview = ref(false)
 const removing = ref(false)
 const error = ref('')
 const field = ref()
-const source = editing ? target : {}
+const source = editing ? target : props.editor.follow ? {stage:target.stage==='review'?'review':'waiting',
+  waitingFor:target.waitingFor || target.title, expected:target.expected,
+  followUp:target.followUp || (!target.expected && target.stage!=='review' ? addMinutes(new Date(),1440) : '')} : {}
 const plan = reactive({
   doing: !!source.inProgress, completed: !!source.done,
   slots: (props.editor.slot ? [props.editor.slot] : source.slots || []).map(s => ({ ...s })),
@@ -30,19 +36,20 @@ const plan = reactive({
   stage: source.stage || 'ready', waitingFor: source.waitingFor || '', expected: source.expected || '',
   followUp: source.followUp || '', deferred: source.deferred || ''
 })
-const advanced = ref(editing || !!props.editor.slot)
+const advanced = ref(editing || !!props.editor.slot || props.editor.follow)
 const parent = computed(() => props.tree.nodes.get(parentId.value))
 const heading = editing ? '编辑任务' : target ? '拆分「' + target.title + '」' : '添加任务'
 const impact = computed(() => deletionImpact(props.tree, target))
 function values() {
   return {
     title: name.value, description: description.value, priority: priority.value,
-    listId:listId.value, projectName:projectName.value, parentId: parentId.value, dueDate: due.value || null, ...plan,
+    listId:listId.value, projectName:projectName.value, parentId: parentId.value, dueDate: due.value || null, today:date.value, ...plan,
     minutes: plan.minutes === '' ? 0 : plan.minutes,
     slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn]
   }
 }
 const initial = values()
+if (props.editor.organize !== undefined) listId.value = props.editor.organize
 const changes = computed(() => changedFields(initial, values()))
 const modified = computed(() => Object.keys(changes.value).length > 0)
 watch(() => removing.value || modified.value, active => {
@@ -69,7 +76,9 @@ function save() {
   error.value = ''
   try {
     if (!name.value.trim()) throw new Error('请填写任务名称。')
-    const [base, project] = destination(props.state,listId.value,projectName.value)
+    const scheduled = date.value || due.value || plan.slots.length || plan.doing || plan.completed || plan.stage!=='ready'
+    const simple = listId.value===inbox && !parentId.value && !target?.children?.length && scheduled
+    const [base, project] = destination(props.state,simple ? everyday : listId.value,projectName.value)
     if (editing) {
       const patch = { ...changes.value }
       if ('title' in patch) patch.title = name.value.trim().replace(/[\r\n]+/g, ' ')
@@ -92,8 +101,10 @@ function save() {
       minutes: plan.minutes === '' ? 0 : plan.minutes }
     if (extra.stage !== 'waiting') extra.followUp = extra.expected = ''
     if (extra.stage === 'ready') extra.waitingFor = ''
-    if (props.editor.today) extra.today = props.editor.today
-    const state = addTasks(base, { ...fields, listId: project })
+    if (date.value) extra.today = date.value
+    const origin = props.editor.follow && !target.children.length ? editTask(base,target.id,
+      {stage:'ready',doing:false,waitingFor:'',expected:'',followUp:'',today:''}) : base
+    const state = addTasks(origin, { ...fields, listId: project })
     if (advanced.value || extra.today) {
       state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
         slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
@@ -148,7 +159,7 @@ function save() {
           placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
       </template>
       <div class="fields">
-        <DestinationFields v-if="editing || !target" v-model:list="listId" v-model:parent="parentId"
+        <DestinationFields v-if="editing || !target" :projects-only="!editing && editor.projectView" v-model:list="listId" v-model:parent="parentId"
           v-model:name="projectName" :state="state" :tree="tree" :task="editing ? target : null" />
         <label>优先级
           <select v-model="priority">
@@ -156,6 +167,7 @@ function save() {
             <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ priorities[p] }}</option>
           </select>
         </label>
+        <label v-if="!editing || !target.children.length">执行日期<input v-model="date" type="date" min="0001-01-01" max="9999-12-31" /></label>
         <label>截止日期<input v-model="due" type="date" min="0001-01-01" max="9999-12-31" /></label>
       </div>
       <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>

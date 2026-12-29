@@ -4,12 +4,19 @@ import TaskEditor from './TaskEditor.vue'
 import { priorities, maxDepth } from './model.mjs'
 import { checkAt, clock } from './planner.mjs'
 import { renderNote } from './markdown.mjs'
+import { taskKind, inboxOf, everyday } from './daily.mjs'
 
 const props = defineProps({
   task: Object, state: Object, tree: Object, editor: Object, writable: Boolean
 })
 const emit = defineEmits(['open', 'list', 'start', 'save', 'cancel', 'toggle', 'patch', 'draft'])
 const list = computed(() => props.state.lists.find(item => item.id === props.task.listId))
+const kind = computed(() => taskKind(props.task,inboxOf(props.state).id))
+const trail = computed(() => {
+  if (kind.value==='simple') return { id:everyday, name:'普通事项' }
+  if (kind.value==='project' && list.value.id===inboxOf(props.state).id) return { id:null, name:'任务树' }
+  return list.value
+})
 const splitting = computed(() => props.editor?.action === 'split')
 const revision = ref(0)
 // A confirmed edit or an external update while clean resets the form. A
@@ -24,7 +31,7 @@ function cancelDraft() {
 <template>
   <article class="page" aria-label="任务详情">
     <div class="trail">
-      <button :disabled="!!editor" @click="emit('list', list.id)">{{ list.name }}</button>
+      <button :disabled="!!editor" @click="emit('list',trail.id)">{{ trail.name }}</button>
       <template v-for="id in task.path" :key="id">
         <span>›</span>
         <button :disabled="!!editor" @click="emit('open', id)">{{ tree.nodes.get(id).title }}</button>
@@ -68,9 +75,11 @@ function cancelDraft() {
       <div v-if="task.description" class="markdown" v-html="renderNote(task.description)"></div>
       <p v-else class="add-note">暂无正文</p>
     </template>
-    <div class="board-heading children">
+    <div v-if="kind==='project'" class="board-heading children">
       <h3>子任务 · {{ task.children.length }}</h3>
-      <button v-if="writable && task.path.length + 1 < maxDepth" :disabled="!!editor"
+      <button v-if="writable && task.path.length + 1 < maxDepth && !task.done" :disabled="!!editor"
+        @click="emit('start','split',task.id,null,{follow:true})">＋ 拆出验收任务</button>
+      <button v-if="writable && task.path.length + 1 < maxDepth && !['waiting','review'].includes(task.stage)" :disabled="!!editor"
         @click="emit('start', 'split', task.id)">＋ 添加子任务</button>
     </div>
     <TaskEditor v-if="splitting" :editor="editor" :tree="tree" :state="state"
