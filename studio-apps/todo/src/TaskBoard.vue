@@ -5,9 +5,9 @@ import { summary } from './markdown.mjs'
 import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
-const props = defineProps({ tree: Object, today: String, writable: Boolean, filter: String })
+const props = defineProps({ tree: Object, today: String, writable: Boolean })
 const emit = defineEmits(['open', 'move'])
-const groups = computed(() => boardTasks(props.tree, props.filter))
+const groups = computed(() => boardTasks(props.tree))
 const expanded = defineModel('expanded', { required:true })
 const moving = ref(null)
 const over = ref('')
@@ -135,8 +135,6 @@ function stop() { over.value = ''; moving.value = null }
 
 <style>
 .kanban .work-started { outline:2px solid var(--green); outline-offset:2px; border-radius:7px }
-.todo .board-filter { max-width:min(40cqi,210px); font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
-.todo .board-heading>div:has(.board-filter) { display:flex; align-items:center; gap:10px }
 .kanban { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) minmax(0,.85fr); gap:12px }
 .lane { min-height:325px; border-radius:13px; padding:10px; background:#f3f5f6; --accent:#586977 }
 .lane[data-column=doing] { background:#fef6e7; --accent:#a05b0a }

@@ -123,7 +123,8 @@ function save() {
     if (props.editor.follow && !target.children.length) origin = editTask(origin,target.id,
       {stage:'ready',doing:false,waitingFor:'',expected:'',followUp:'',today:''})
     const state = addTasks(origin, { ...fields, listId: project })
-    if (advanced.value || extra.today) {
+    if (props.editor.onBoard && project===everyday) extra.onBoard = true
+    if (advanced.value || extra.today || extra.onBoard) {
       state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
         slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
       if (extra.doing) {

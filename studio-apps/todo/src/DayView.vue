@@ -90,8 +90,12 @@ function description({task:t,slot,habit,pick}) {
 .recommended small { color:#d7e7df }
 .recommended .suggestion,.recommended .action-rank { color:#d7f49d; font-size:12px }
 .recommended button:not(.soft) { color:#fff }
-.recommended button:hover { background:#ffffff17 }
-.recommended .soft,.recommended .soft:hover { color:#153a31; background:#d4f39a }
+.todo .action-row .action-name:hover { background:transparent }
+.todo .recommended:has(.action-name:hover) { background:#1e4a40 }
+.todo .recommended .row-tools button:not(.soft):hover { background:#ffffff17 }
+.todo .recommended .soft { color:#153a31; background:#d4f39a }
+.todo .recommended .soft:hover:not(:disabled) { background:#e6ffb6 }
+.todo .recommended button:focus-visible { outline:2px solid #d4f39a; outline-offset:2px }
 @container board (max-width:460px) {
   .action-row,.action-row.recommended { gap:5px; padding-inline:5px; flex-wrap:wrap }
   .action-row .action-name { flex-basis:100px }

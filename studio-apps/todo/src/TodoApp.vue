@@ -15,6 +15,8 @@ import DayView from './DayView.vue'
 import CalendarBoard from './CalendarBoard.vue'
 import TaskGraph from './TaskGraph.vue'
 import TaskBoard from './TaskBoard.vue'
+import ProjectSwitch from './ProjectSwitch.vue'
+import { ordinary, projectOptions, projectScope } from './projects.mjs'
 import { applyBoardMove, boardTasks, columns, planBoardMove } from './board.mjs'
 import { project, clock, checkAt, dayKey } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
@@ -55,7 +57,8 @@ const day = computed(() => project(work.value.actions, now.value, energy.value, 
 const today = computed(() => day.value.day)
 const groups = computed(() => execution(day.value,state.value.habits,now.value))
 const backdrop = dialogBackdrop()
-const tabs = { today:'今日', calendar:'日程', habits:'习惯', inbox:'收集箱', review:'回顾', tree:'任务树', board:'看板', graph:'依赖图', next:'下一步' }
+const tabs = { today:'今日', calendar:'日程', habits:'习惯', inbox:'收集箱', review:'回顾', tree:'任务树', board:'看板' }
+const labels = { ...tabs, graph:'依赖图', next:'任务树' }
 const projects = computed(() => destinations(state.value).slice(1))
 const pending = computed(() => inboxItems(tree.value,inbox.value.id))
 const colors = ['#46866d','#6381b4','#c08036','#8b749e','#ae6353','#52838b']
@@ -126,31 +129,39 @@ const ticketActions = {
   remove(t) { patch(t,{today:''}) },
   focus(t) { change(toggleFocus(state.value,t,new Date())) }
 }
-const boardList = ref('')
+const visual = computed(() => view.value==='board' || view.value==='graph')
+const root = ref('')
+const options = computed(() => projectOptions(work.value.projects.roots,state.value.lists))
+const hasSimple = computed(() => work.value.board.roots.some(t=>work.value.simple.includes(t)))
+const scoped = computed(() => projectScope(work.value,root.value))
+function validRoot(id) {
+  return (id===ordinary ? hasSimple.value : options.value.some(o=>o.id===id)) ? id : ''
+}
 const expanded = ref(new Set())
-const graphRoot = ref('')
 const calendarStart = ref(today.value)
 const calendarSpan = ref(innerWidth < 720 ? 1 : 3)
 const board = ref()
 const fromList = computed(() => source.value.view === 'list' ? source.value.id : null)
 const from = computed(() => source.value.view === 'list' ? 'tree' : source.value.view)
-const activeView = computed(() => taskId.value ? source.value.view : view.value)
+const activeView = computed(() => {
+  const key = taskId.value ? source.value.view : view.value
+  return key==='graph' ? 'board' : key==='next' ? 'tree' : key
+})
 function rememberView() {
   const pane = board.value?.querySelector('.graph,.time-scroll')
   return {
     top:window.scrollY, left:pane?.scrollLeft, innerTop:pane?.scrollTop,
-    filter:boardList.value, expanded:[...expanded.value], collapsed:[...collapsed.value],
-    goal:graphRoot.value, date:calendarStart.value, span:calendarSpan.value
+    filter:root.value, expanded:[...expanded.value], collapsed:[...collapsed.value],
+    date:calendarStart.value, span:calendarSpan.value
   }
 }
 function restoreView(position) {
   if (position) {
-    if (view.value === 'board') {
-      boardList.value = state.value.lists.some(l => l.id === position.filter) ? position.filter : ''
+    if (visual.value) {
+      root.value = validRoot(position.filter)
       expanded.value = new Set(position.expanded)
     }
     if (view.value === 'list' || view.value === 'tree') collapsed.value = new Set(position.collapsed)
-    if (view.value === 'graph') graphRoot.value = tree.value.nodes.has(position.goal) ? position.goal : ''
     if (view.value === 'calendar') {
       calendarStart.value = position.date
       calendarSpan.value = position.span
@@ -164,9 +175,7 @@ function restoreView(position) {
   })
 }
 const doingCount = computed(() => boardTasks(work.value.board).doing.length)
-watch(state, value => {
-  if (boardList.value && !value.lists.some(l => l.id === boardList.value)) boardList.value = ''
-})
+watch(state, () => { root.value = validRoot(root.value) })
 const dialog = ref()
 const treeHint = ref(false)
 let hinted = false
@@ -273,7 +282,7 @@ async function begin(t) {
     patch(t,{doing:true,deferred:'',...(work.value.simple.includes(t) ? {onBoard:true} : {})})
     if (error.value || !tree.value.nodes.get(t.id)?.inProgress) return
   }
-  boardList.value = ''
+  if (!scoped.value.leaves.some(item=>item.id===t.id)) root.value = ''
   expanded.value = new Set([...expanded.value,...t.path])
   show('board')
   await nextTick()
@@ -394,12 +403,16 @@ function start(action, id = null, slot = null, options = {}) {
   if (!writable.value || editor.value) return
   undo.value = null
   error.value = ''
-  const filter = view.value === 'board' && state.value.lists.find(l => l.id === boardList.value)
-  const projectView = ['tree','list','board','graph','next'].includes(view.value) && filter?.id!==everyday
+  const filter = visual.value && root.value
+  if (action==='add' && filter && filter!==ordinary) {
+    action = 'split'
+    id = filter
+  }
+  const projectView = ['tree','list','board','graph','next'].includes(view.value) && filter!==ordinary
   const destination = projectView ? '' : view.value==='inbox' ? inbox.value.id : everyday
   const follow = action==='split' && ['waiting','review'].includes(tree.value.nodes.get(id)?.stage)
   editor.value = { action, id, slot, follow, ...options, today: view.value === 'today' ? today.value : null,
-    listId: current.value?.id ?? filter?.id ?? destination, projectView }
+    listId: current.value?.id ?? destination, projectView, onBoard:filter===ordinary }
   if (action === 'list') {
     if (page.value) navigate('tree')
     nextTick(() => listField.value?.focus())
@@ -480,9 +493,8 @@ function pathLabel(t) {
             <button :disabled="!!editor" :aria-pressed="activeView===key" @click="show(key)">
               <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
               <small v-if="key==='inbox'">{{ pending.length }}</small>
-              <small v-if="key==='board' && view!=='board' && doingCount">{{ doingCount }}</small>
+              <small v-if="key==='board' && !visual && doingCount">{{ doingCount }}</small>
               <small v-if="key==='today'">{{ groups.ready.length+groups.later.length+groups.blocked.length }}</small>
-              <small v-if="key==='next'">{{ work.projects.next.length }}</small>
             </button>
           </template>
           <div class="project-head">
@@ -503,22 +515,20 @@ function pathLabel(t) {
             <button :disabled="busy || !!editor" @click="discard">放弃本页修改</button>
           </div>
           <p v-if="error" role="alert">{{ error }}</p>
-          <button v-if="page" :disabled="!!editor" @click="backToSource()">← 返回{{ state.lists.find(l => l.id === fromList)?.name || tabs[from] }}</button>
+          <button v-if="page" :disabled="!!editor" @click="backToSource()">← 返回{{ state.lists.find(l => l.id === fromList)?.name || labels[from] }}</button>
           <TaskPage v-if="page" :key="page.id" :task="page" :tree="tree" :state="state" :editor="editor"
             :writable="writable" @open="openTask" @list="show('tree', $event)"
             @start="start" @cancel="cancel" @save="change" @draft="draft"
             @toggle="finish(page)" @patch="patch(page,$event)" />
           <template v-else>
           <div class="board-heading">
-            <div>
-              <h2 :class="{headline:planner}">{{ current?.name || tabs[view] }}</h2>
-              <select v-if="view==='board'" class="board-filter" v-model="boardList" aria-label="筛选项目">
-                <option value="">全部任务</option>
-                <option v-if="work.board.roots.some(t=>t.listId===everyday)" :value="everyday">普通事项</option>
-                <option v-for="list in projects" :value="list.id" :key="list.id">{{ list.name }}</option>
-              </select>
-              <small v-else-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
-              <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
+            <ProjectSwitch v-if="visual" :mode="view" :options="options" :simple="hasSimple" v-model:root="root" @switch="show" />
+            <div v-else>
+              <h2 :class="{headline:planner}">{{ current?.name || labels[view] }}</h2>
+              <small v-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
+              <small v-else>{{ flat ? '按优先级、截止日期排序' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
+              <button v-if="view==='tree' || flat" class="tree-filter" :aria-pressed="flat" :disabled="!!editor"
+                @click="show(flat?'tree':'next')">只看无阻塞任务 · {{ work.projects.next.length }}</button>
             </div>
             <div class="actions">
               <button class="outline ticket-button" aria-label="打开今日小票" title="今日小票" :disabled="!!editor" @click="openTicket">
@@ -552,7 +562,7 @@ function pathLabel(t) {
                 <div class="actions"><button type="button" @click="cancel">取消</button><button class="primary" :disabled="!listName.trim()" @click="change(addList(state,listName))">创建项目</button></div>
               </div>
             </dialog>
-            <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
+            <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :options="options" :view="view" :day="today" @quick="quick" />
             <InboxView v-if="view==='inbox'" :items="pending" :projects="projects" :day="today" :writable="writable"
               @open="openTask" @organize="(id,p)=>start('edit',id,null,{organize:p==='new'?'':p})" @file="fileTask" />
             <HabitView v-else-if="view==='habits'" :habits="state.habits" :day="today" :writable="writable"
@@ -561,13 +571,13 @@ function pathLabel(t) {
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
             <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="work.actions" :now="now" :writable="writable"
               :habits="state.habits" @habit="habitEdit" @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
-            <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="work.board" :today="today" :filter="boardList"
+            <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="scoped" :today="today"
               :writable="writable" @open="openTask" @move="moveOnBoard" />
-            <TaskGraph v-else-if="view==='graph'" v-model:root="graphRoot" :tree="work.projects" :writable="writable"
-              @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
+            <TaskGraph v-else-if="view==='graph'" :key="root" :tree="scoped" :writable="writable"
+              @open="openTask" @edit="start('edit',$event)" @split="splitToday(tree.nodes.get($event))" />
             <div v-else :class="{dashboard:overview}">
               <div>
-                <CaptureBar v-if="writable && overview" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
+                <CaptureBar v-if="writable && overview" :tree="tree" :state="state" :options="options" :view="view" :day="today" @quick="quick" />
                 <DayView :tree="work.actions" :groups="groups" :model="day" :now="now" :writable="writable" :energy="energy"
                   @energy="energy=$event" @pause="ticketActions.focus" @open="openTask" @split="splitToday" @begin="begin" @patch="patch"
                   @habit="habitEdit" @tick="tickHabit" @finish="finish" />
@@ -642,7 +652,7 @@ function pathLabel(t) {
               <TaskEditor v-if="editor?.action === 'split' && editor.id === t.id" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
             </li>
           </ul>
-          <p v-if="!rows.length && !editor" class="empty">{{ flat ? '没有未完成的任务' : '项目是空的，添加第一项任务吧。' }}</p>
+          <p v-if="!rows.length && !editor" class="empty">{{ flat ? '暂无可推进的任务' : '项目是空的，添加第一项任务吧。' }}</p>
           </template>
           </template>
         </section>

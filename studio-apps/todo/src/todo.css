@@ -45,6 +45,8 @@ nav small { margin-left:auto; font:12px/1.5 Consolas,monospace; color:var(--mute
 .board { container:board / inline-size; min-width:0; padding:clamp(20px,3vw,42px) clamp(16px,3.4vw,64px) 50px }
 .board-heading .headline { font-size:26px; font-weight:650; letter-spacing:-.03em }
 .board-heading small { color:var(--muted) }
+.tree-filter { color:var(--muted); font-size:12px; min-height:30px; background:#eef2ed }
+.todo .tree-filter[aria-pressed=true] { background:var(--pine); color:white }
 .board-heading { justify-content: space-between; margin-bottom: 13px; flex-wrap: wrap }
 .board-heading>div { align-items: baseline; flex-wrap: wrap; row-gap: 3px }
 .board-heading .actions { align-items: center }

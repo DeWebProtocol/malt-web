@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { openBackground } from './interactions.mjs'
 const props = defineProps({ tree: Object, writable: Boolean })
 const emit = defineEmits(['open','edit','split'])
-const root = defineModel('root', { default:'' })
 const diagram = computed(() => {
   const nodes = new Map(), lines = [], layers = []
   function visit(t) {
@@ -24,18 +23,13 @@ const diagram = computed(() => {
     }))
     return node
   }
-  const selected = props.tree.roots.find(t=>t.id===root.value)
-  if (selected) visit(selected)
-  else props.tree.roots.forEach(visit)
+  props.tree.roots.forEach(visit)
   return { nodes:[...nodes.values()], lines, width: Math.max(190,layers.length*248-58), height: Math.max(1,...layers)*105 }
 })
 </script>
 <template>
   <div class="dayline">
     <small>实线表示子任务汇入目标，虚线表示前置依赖。点编辑可连线。</small>
-    <select aria-label="聚焦目标" v-model="root">
-      <option value="">全部目标</option><option v-for="t in tree.roots" :key="t.id" :value="t.id">{{ t.title }}</option>
-    </select>
   </div>
   <div class="graph" v-if="diagram.nodes.length">
     <div :style="{width:diagram.width+'px',height:diagram.height+'px',position:'relative'}">
