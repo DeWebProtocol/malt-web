@@ -77,7 +77,7 @@ function available(t) {
         <b>已专注 {{ spentLabel }}</b>
       </div>
       <button class="primary end-day" @click="emit('end',running)">{{ writable ? '结束今天　→' : '查看回顾　→' }}</button>
-      <div class="archive-note">每天自动归档，无需手动结束</div>
+      <div class="archive-note">当天可继续更新，跨日自动封存</div>
       <div class="barcode" aria-hidden="true"></div>
       <div class="micro">M · {{ date.slice(2).replaceAll('-','') }} · 01</div>
     </div>

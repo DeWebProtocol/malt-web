@@ -5,7 +5,7 @@ import HabitView from './HabitView.vue'
 import TodayTicket from './TodayTicket.vue'
 import TicketPicker from './TicketPicker.vue'
 import { reconcileTicket, toggleFocus } from './ticket.mjs'
-import { recordTickets } from './history.mjs'
+import { recordTickets, settleTickets } from './history.mjs'
 import ReviewView from './ReviewView.vue'
 import InboxView from './InboxView.vue'
 import { capture, destinations, inboxOf, inboxGroups, recordCompletions, toggleHabit } from './daily.mjs'
@@ -14,7 +14,7 @@ import CalendarBoard from './CalendarBoard.vue'
 import TaskGraph from './TaskGraph.vue'
 import TaskBoard from './TaskBoard.vue'
 import { applyBoardMove, boardTasks, columns, planBoardMove } from './board.mjs'
-import { project, clock, checkAt } from './planner.mjs'
+import { project, clock, checkAt, dayKey } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
 import { usePages } from './routes.mjs'
 import { summary } from './markdown.mjs'
@@ -35,7 +35,7 @@ const emit = defineEmits(['editing','treeHint'])
 const editor = ref(null)
 const { listId, taskId, flat, navigate, view, source, returning, backToSource } = usePages(
   editor, () => { error.value = '请先保存或取消编辑。' }, rememberView, restoreView)
-const { state, change:commit, undo, error, dirty, failure, conflict, retry, discard } = useTodoEdits(props, applyEdit, cancel, () => !!editor.value)
+const { state, change:commit, maintain, undo, error, dirty, failure, conflict, retry, discard } = useTodoEdits(props, applyEdit, cancel, () => !!editor.value)
 const writable = computed(() => props.writable && !conflict.value)
 const tree = computed(() => buildTree(state.value.tasks))
 const page = computed(() => tree.value.nodes.get(taskId.value))
@@ -61,10 +61,16 @@ const habitField = ref()
 const overview = computed(() => ['now','today'].includes(view.value))
 const dayText = computed(() => (now.value.getMonth()+1)+' 月 '+now.value.getDate()+' 日　星期'+'日一二三四五六'[now.value.getDay()])
 function change(next, focus, isUndo = false, end = false) {
-  if (isUndo) return commit(next,focus,true)
   try {
-    const date = calendarDay()
-    const updated = reconcileTicket(recordCompletions(state.value,next,date),new Date())
+    const instant = new Date()
+    const date = dayKey(instant)
+    if (date !== today.value) {
+      now.value = instant
+      undo.value = null
+      if (isUndo) return
+    }
+    if (isUndo) return commit(settleTickets(next,date),focus,true)
+    const updated = reconcileTicket(recordCompletions(state.value,next,date),instant)
     return commit(recordTickets(state.value,updated,date,end),focus)
   } catch (err) {
     error.value = err.message
@@ -276,6 +282,11 @@ function quick(draft, clear) {
   } catch (e) { error.value = e.message }
 }
 let timer
+// One local pass per new date or verified snapshot. Wait for writes and
+// editors to settle. No per-day SDK requests and no timer while closed.
+watch([today, () => props.state, () => props.busy, writable, dirty, editor], () => {
+  maintain(value => settleTickets(value,dayKey(new Date())))
+}, { immediate:true, flush:'post' })
 function refreshClock() {
   clearTimeout(timer)
   const previous = today.value

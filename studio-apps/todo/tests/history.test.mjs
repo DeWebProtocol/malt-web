@@ -1,6 +1,6 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { recordTickets, summarize, ticketHistory } from '../src/history.mjs'
+import { recordTickets, settleTickets, summarize, ticketHistory } from '../src/history.mjs'
 import { editTask, validateTodo } from '../src/model.mjs'
 import { readTodo, todoChanges } from '../src/records.mjs'
 import { shift } from '../src/planner.mjs'
@@ -50,7 +50,7 @@ it('keeps a single daily ticket through manual end, rescheduling, additional edi
   assert.deepEqual(restored.tickets,picked.tickets)
   const finished = recordTickets(saved,editTask(saved,'4',{title:'Updated',completed:true,completedOn:tomorrow}),tomorrow)
   assert.equal(finished.tickets[1].rows[0].status,'done')
-  assert.deepEqual(finished.tickets[0],saved.tickets[0])
+  assert.deepEqual(finished.tickets[0],{ ...saved.tickets[0], sealed:true })
   const docs = roundtrip(finished)
   for (const {path,value} of todoChanges(finished,saved)) docs[path]=value
   assert.deepEqual(readTodo(docs),validateTodo(saved))
@@ -82,7 +82,7 @@ it('corrects an explicit backdated habit check without rewriting the rest of the
   assert.equal(changed.tickets[0].habits[0].checked,true)
   assert.deepEqual(changed.tickets[0].rows,picked.tickets[0].rows)
   const back = recordTickets(changed,toggleHabit(changed,'walk',day,tomorrow),tomorrow)
-  assert.deepEqual(back.tickets,picked.tickets)
+  assert.deepEqual(back.tickets,settleTickets(picked,tomorrow).tickets)
 })
 
 it('bounds archive pages even with 500 tasks, splits large days and rejects bad pages', () => {
@@ -98,4 +98,49 @@ it('bounds archive pages even with 500 tasks, splits large days and rejects bad 
   assert.equal(full.tickets.at(-1).rows.length,500)
   assert.throws(()=>readTodo({...docs,'tickets/0.json':null}),/小票/)
   assert.throws(()=>validateTodo({...full,tickets:[...full.tickets,...full.tickets]}),/小票/)
+})
+
+it('creates one pending ticket for unplanned completions and seals once on the next local day', () => {
+  const first = recordTickets(base,editTask(base,'8',{completed:true,completedOn:day}),day)
+  const next = recordTickets(first,editTask(first,'4',{completed:true,completedOn:day}),day)
+  assert.equal(next.tickets.length,1)
+  assert.equal(next.tickets[0].timeZone,Intl.DateTimeFormat().resolvedOptions().timeZone)
+  assert.equal(next.tickets[0].sealed,false)
+  assert.equal(summarize(next.tickets[0]).extra.length,2)
+  assert.deepEqual(todoChanges(next,settleTickets(next,day)),[])
+  const sealed = settleTickets(next,tomorrow)
+  assert.equal(sealed.tickets[0].sealed,true)
+  assert.deepEqual(todoChanges(next,sealed).map(c=>c.path),['tickets/0.json'])
+  const reloaded = readTodo(roundtrip(sealed))
+  assert.deepEqual(todoChanges(reloaded,settleTickets(reloaded,shift(day,15))),[])
+  assert.deepEqual(reloaded.tasks,validateTodo(next).tasks)
+})
+
+it('seals older snapshots and recovers missing dates in one pass, including other writers', () => {
+  const old = structuredClone(picked)
+  delete old.tickets[0].sealed
+  delete old.tickets[0].timeZone
+  old.habits[0].dates = [shift(day,-7),tomorrow]
+  const changed = editTask(old,'4',{title:'New',completed:true,completedOn:day})
+  const saved = settleTickets(changed,shift(day,8))
+  assert.deepEqual(saved.tickets.map(t=>t.day),[shift(day,-7),day,tomorrow])
+  assert.ok(saved.tickets.every(t=>t.sealed))
+  assert.equal(saved.tickets[1].rows[0].status,'done')
+  assert.equal(saved.tickets[1].rows[0].title,picked.tickets[0].rows[0].title)
+  assert.equal(todoChanges(changed,saved).length,1)
+  assert.deepEqual(settleTickets(saved,shift(day,9)),saved)
+  assert.deepEqual(settleTickets(blank,day),blank)
+  roundtrip(saved)
+})
+
+it('preserves a sealed date during a clock rollback, appending only new completions', () => {
+  const sealed = settleTickets(picked,tomorrow)
+  const renamed = recordTickets(sealed,editTask(sealed,'4',{title:'Other'}),day)
+  assert.deepEqual(renamed.tickets,sealed.tickets)
+  const added = recordTickets(renamed,editTask(renamed,'8',{completed:true,completedOn:day}),day)
+  assert.equal(added.tickets.length,1)
+  assert.equal(added.tickets[0].sealed,true)
+  assert.equal(added.tickets[0].rows.length,2)
+  assert.deepEqual(added.tickets[0].rows[0],sealed.tickets[0].rows[0])
+  assert.deepEqual(settleTickets(added,tomorrow),added)
 })

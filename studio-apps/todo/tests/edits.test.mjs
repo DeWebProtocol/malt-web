@@ -192,3 +192,32 @@ it('recognizes a confirmed snapshot even if the host reordered object keys', asy
   assert.equal(conflict.value, false)
   assert.equal(dirty.value, false)
 })
+
+it('queues archive maintenance only when idle and never applies UI actions or undo', async () => {
+  let draft = true
+  const { props, state, maintain, events, undo, saves, dirty, conflict } = fixture(()=>draft)
+  const update = s => ({ ...s, habits:[{ id:'a',name:'Walk',goal:3,dates:[] }] })
+  await maintain(update)
+  draft = false
+  props.busy = true
+  await maintain(update)
+  props.busy = false
+  props.writable = false
+  await maintain(update)
+  props.writable = true
+  await maintain(s=>structuredClone(s))
+  assert.equal(saves.length,0)
+  await maintain(update)
+  await maintain(update)
+  assert.equal(saves.length,1)
+  assert.ok(dirty.value)
+  assert.equal(undo.value,null)
+  assert.deepEqual(events,[])
+  props.state = structuredClone(saves[0])
+  await nextTick()
+  await maintain(update)
+  assert.equal(saves.length,1)
+  assert.equal(conflict.value,false)
+  assert.equal(dirty.value,false)
+  assert.deepEqual(state.value,props.state)
+})

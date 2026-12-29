@@ -66,8 +66,9 @@ async function open(day) {
       <button v-if="filtered.length>limit" class="more-slips" @click="limit+=14">查看更多小票 ↓</button>
     </div>
     <details class="history-caption">
-      <summary>每天零点自动归档</summary>
-      有记录的日子才会生成小票，关掉应用也能保留。最多保留最近 {{ historyDays }} 张，超过 512 KiB 时从最早的小票开始清理。
+      <summary>按本地日期自动归档</summary>
+      当天的小票会随任务更新。跨日后自动封存，关掉应用也没关系，下次打开时会补齐有记录的日期。
+      最多保留最近 {{ historyDays }} 张，超过 512 KiB 时从最早的小票开始清理。
     </details>
     <dialog v-if="slip" ref="dialog" class="ticket-modal" aria-label="历史小票" @close="selected=''">
       <div class="history-nav">

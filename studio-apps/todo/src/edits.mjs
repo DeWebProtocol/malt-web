@@ -104,5 +104,19 @@ export function useTodoEdits(props, applied, reset, editing = () => false) {
     }
   }
 
-  return { state, change, undo, error, dirty, failure, conflict, retry, discard }
+  // Maintenance uses the same root and confirmation queue as edits, but
+  // must never dismiss a draft, take over undo or change navigation.
+  function maintain(project) {
+    if (!props.writable || props.busy || dirty.value || failure.value || conflict.value || editing()) return
+    try {
+      const next = project(state.value)
+      if (same(next, state.value)) return
+      state.value = validateTodo(next)
+      return flush()
+    } catch (err) {
+      error.value = err.message
+    }
+  }
+
+  return { state, change, maintain, undo, error, dirty, failure, conflict, retry, discard }
 }

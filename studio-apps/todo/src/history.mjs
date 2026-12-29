@@ -46,26 +46,52 @@ function recent(tickets) {
   return result
 }
 
+// A pending snapshot is the best evidence of the day's titles and selection.
+// A client that only updated tasks may also have left dated completions.
+// Never infer yesterday's outcome from a task's current completed flag alone.
+function addCompletions(ticket, completed, projects) {
+  if (!completed?.length) return ticket
+  const remaining = new Map(completed.map(t => [t.id,t]))
+  const rows = ticket.rows.map(row => {
+    if (!remaining.delete(row.id) || row.status === 'extra' || row.status === 'done') return row
+    return { ...row, status:'done' }
+  })
+  for (const t of remaining.values()) {
+    rows.push({ id:t.id, title:t.title, project:projects.get(t.listId), status:'extra' })
+  }
+  return { ...ticket, rows }
+}
+
 // Reconstruct only dates with evidence, e.g. an older workspace or a priority
 // scheduled for tomorrow before closing the app for several days.
 export function ticketHistory(state, today) {
-  const past = state.tickets.filter(t => t.day < today)
-  const known = new Set(past.map(t => t.day))
+  const known = new Set(state.tickets.map(t => t.day))
   const dates = new Set()
+  const completed = new Map()
+  const parents = new Set(state.tasks.map(t => t.parentId))
   function include(day) {
     if (day && day < today && !known.has(day)) dates.add(day)
   }
   for (const t of state.tasks) {
     include(t.today)
-    include(t.completedOn)
+    if (t.completed && t.completedOn && !parents.has(t.id)) {
+      include(t.completedOn)
+      if (!completed.has(t.completedOn)) completed.set(t.completedOn,[])
+      completed.get(t.completedOn).push(t)
+    }
     include(t.ticketFocus?.day)
   }
   for (const h of state.habits) h.dates.forEach(include)
+  const projects = new Map(state.lists.map(l => [l.id,l.name]))
+  const past = state.tickets.filter(t => t.day < today).map(ticket => {
+    if (ticket.sealed) return ticket
+    return { ...addCompletions(ticket,completed.get(ticket.day),projects), sealed:true }
+  })
   if (dates.size) {
     const tree = buildTree(state.tasks)
     for (const date of [...dates].sort().slice(-historyDays)) {
       const ticket = snapshot(state,tree,date,true)
-      if (active(ticket)) past.push(ticket)
+      if (active(ticket)) past.push({ ...ticket, sealed:true })
     }
   }
   return recent(past)
@@ -86,7 +112,7 @@ function correctHabits(before, after, past, today) {
     for (const day of new Set([...old,...dates])) {
       const checked = dates.has(day)
       if (day >= today || old.has(day) === checked) continue
-      const t = tickets.get(day) ?? { day, rows:[], habits:[], focus:0, interrupted:false, partial:true }
+      const t = tickets.get(day) ?? { day, rows:[], habits:[], focus:0, interrupted:false, partial:true, sealed:true }
       const habits = t.habits.filter(item => item.id !== h.id)
       if (checked || !t.partial) {
         const name = t.habits.find(item => item.id === h.id)?.name ?? h.name
@@ -100,8 +126,23 @@ function correctHabits(before, after, past, today) {
   return [...tickets.values()]
 }
 
-// Capture the current day in the task write itself. Midnight changes which
-// dates are read-only, without depending on an open tab or a background job.
+// Reconcile before changing tasks so that the first edit after a gap cannot
+// erase yesterday's evidence. A repeated check produces the same records.
+export function settleTickets(state, today) {
+  const tickets = [...ticketHistory(state,today), ...state.tickets.filter(t => t.day >= today)]
+  if (!tickets.some(t => t.day === today)) {
+    const ticket = snapshot(state,buildTree(state.tasks),today,false)
+    if (active(ticket)) tickets.push(pending(ticket))
+  }
+  return { ...state, tickets:recent(tickets).reverse() }
+}
+
+function pending(ticket, current) {
+  const timeZone = current?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  return { ...ticket, sealed:false, timeZone }
+}
+
+// 'End today' is a checkpoint. Further work still belongs to this date.
 export function recordTickets(before, after, today, end = false) {
   const past = correctHabits(before,after,ticketHistory(before,today),today)
   const current = before.tickets.find(t => t.day === today)
@@ -109,7 +150,15 @@ export function recordTickets(before, after, today, end = false) {
   for (const row of current?.rows ?? []) if (row.status === 'moved') moved.add(row.id)
   const ticket = snapshot(after,buildTree(after.tasks),today,false,moved)
   const tickets = [...past,...before.tickets.filter(t => t.day > today)]
-  if (active(ticket) || end || current) tickets.push(ticket)
+  if (current?.sealed) {
+    // Travelling west can revisit a sealed date. Keep its snapshot and
+    // append only explicit new completions, without reopening the ticket.
+    const done = new Set(before.tasks.filter(t => t.completed).map(t => t.id))
+    const late = after.tasks.filter(t => t.completed && t.completedOn === today && !done.has(t.id))
+    tickets.push(addCompletions(current,late,new Map(after.lists.map(l => [l.id,l.name]))))
+  } else if (active(ticket) || end || current) {
+    tickets.push(pending(ticket,current))
+  }
   return { ...after, tickets:recent(tickets).reverse() }
 }
 

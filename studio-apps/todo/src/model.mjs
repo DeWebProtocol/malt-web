@@ -78,6 +78,8 @@ export function validateTodo(value) {
   const { tickets = [] } = value
   const statuses = ['open','done','waiting','review','moved','extra','unknown']
   if (!Array.isArray(tickets) || tickets.some((t,i) => !validDay(t?.day) || (i && tickets[i-1].day >= t.day) ||
+      (t.sealed !== undefined && typeof t.sealed !== 'boolean') ||
+      (t.timeZone !== undefined && !text(t.timeZone,128)) ||
       !Number.isFinite(t.focus) || t.focus < 0 || typeof t.interrupted !== 'boolean' || typeof t.partial !== 'boolean' ||
       !Array.isArray(t.rows) || t.rows.some(r => !validId(r?.id) || !text(r.title,140) || !text(r.project,40) ||
         !statuses.includes(r.status)) ||
