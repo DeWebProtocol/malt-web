@@ -13,5 +13,9 @@
     "setup": "node tools/workspace.mjs setup",
     "test": "node --test --test-concurrency=1 tools/pack.test.mjs review/cli.test.mjs ../scripts/studio-catalog.test.mjs && node tools/workspace.mjs test",
     "build": "node tools/workspace.mjs build"
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
+    "saxes": "6.0.0"
   }
 }

@@ -206,6 +206,8 @@ body {
   background: #86b523;
   border-radius: 50%;
 }
+.app-update strong::before { display: none; }
+.app-update .studio-app-icon { --size: 30px; }
 .app-conflict strong::before { background: #db880c; }
 .workspace-notices aside p { margin: 8px 0 0; color: #58616a; }
 .workspace-notices .release-notes { white-space: pre-line; max-height: 8em; overflow: auto; }

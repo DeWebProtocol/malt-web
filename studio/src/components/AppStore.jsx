@@ -47,7 +47,7 @@ export default observer(function AppStore({ model }) {
                 <button type="button" className="store-card" key={item.root}
                   disabled={busy || checking || picker.loadingPackage}
                   onClick={() => present ? setExisting(item) : load(item)}>
-                  <AppIcon app={item.manifest} />
+                  <AppIcon app={item} />
                   <span className="store-name">
                     <strong>{item.manifest.name}</strong>
                     <small>{publisherName(item.publisherId)} · {item.manifest.version}</small>
@@ -96,7 +96,7 @@ export default observer(function AppStore({ model }) {
             }}>
               {existing ? (
                 <section className="app-instances">
-                  <header><AppIcon app={existing.manifest} />{existing.manifest.name}</header>
+                  <header><AppIcon app={existing} />{existing.manifest.name}</header>
                   {instances.map(bucket => (
                     <button key={bucket.id} className={instances.length === 1 ? 'primary' : undefined}
                       type="button" disabled={model.navigationBusy} onClick={() => model.selectBucket(bucket)}>

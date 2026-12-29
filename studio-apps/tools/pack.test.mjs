@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { publishCatalog, stageCatalog } from '../../scripts/studio-catalog.mjs'
 import { pack, writeCatalog } from './pack.mjs'
 
 async function fixture(t) {
@@ -68,4 +69,61 @@ test('retains old versions and rejects changed bytes under a released version', 
   assert.deepEqual(next.apps[1], first)
   await writeFile(html, '<script src="https://other.example/main.js"></script>')
   await assert.rejects(pack(app), /relative/)
+})
+
+test('a root SVG or PNG becomes one verified, independently published PNG, outside the package', async t => {
+  const app = await fixture(t)
+  const output = join(app, 'catalog')
+  const original = await pack(app)
+  const svg = join(app, 'icon.svg')
+  await writeFile(svg, await readFile(new URL('../todo/icon.svg', import.meta.url)))
+  const [entry] = (await writeCatalog([app], output)).apps
+  assert.equal(entry.root, original.entry.root)
+  assert.equal(entry.sha256, original.entry.sha256)
+  const path = 'icons/' + entry.iconSha256 + '.png'
+  const icon = await readFile(join(output, path))
+  assert.equal(createHash('sha256').update(icon).digest('hex'), entry.iconSha256)
+  assert.equal(icon.readUInt32BE(16), 256)
+  assert.equal(icon.readUInt32BE(20), 256)
+  await writeFile(join(app, 'icon.png'), icon)
+  await assert.rejects(pack(app), /only one/)
+  await rm(svg)
+  const png = await pack(app)
+  assert.equal(png.entry.iconSha256, entry.iconSha256)
+  await writeFile(join(app, 'icon.png'), 'invalid')
+  await assert.rejects(pack(app), /Cannot render/)
+  await rm(join(app, 'icon.png'))
+  await writeFile(svg, await readFile(new URL('../examples/counter/icon.svg', import.meta.url)))
+  await assert.rejects(writeCatalog([app], output), /immutable/)
+  const staged = join(app, 'staged')
+  await stageCatalog(output, staged)
+  assert.deepEqual(await readFile(join(staged, path)), icon)
+  const published = []
+  const aws = (op, ...args) => {
+    const value = key => args[args.indexOf(key) + 1]
+    if (op === 'get-object') throw Object.assign(new Error('Missing'), { stderr: '(NoSuchKey)' })
+    if (value('--key').endsWith('.png')) {
+      assert.equal(value('--content-type'), 'image/png')
+      assert.equal(value('--checksum-sha256'), Buffer.from(entry.iconSha256, 'hex').toString('base64'))
+    }
+    published.push(value('--key'))
+  }
+  const scratch = join(app, 'scratch')
+  await mkdir(scratch)
+  await publishCatalog(staged, 's3://test/apps', scratch, aws)
+  assert.deepEqual(published, ['apps/' + entry.file, 'apps/' + path, 'apps/catalog.json'])
+  await writeFile(join(staged, path), 'changed')
+  await assert.rejects(publishCatalog(staged, 's3://test/apps', scratch, aws), /icon digest/)
+  await assert.rejects(stageCatalog(staged, join(app, 'broken')), /icon digest/)
+})
+
+test('rejects active, external, oversized and malformed artwork', async t => {
+  const app = await fixture(t)
+  for (const markup of ['<script/>', '<image href="https://example.com/icon.png"/>',
+    '<rect fill="url(https://example.com)"/>', '<path onclick="click()"/>', '<foreignObject/>']) {
+    await writeFile(join(app, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">' + markup + '</svg>')
+    await assert.rejects(pack(app), /static SVG/)
+  }
+  await writeFile(join(app, 'icon.svg'), 'x'.repeat(128 * 1024 + 1))
+  await assert.rejects(pack(app), /oversized/)
 })

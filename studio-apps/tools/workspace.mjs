@@ -20,6 +20,7 @@ if (!Object.hasOwn(args, command) || !process.env.npm_execpath) {
 
 // Run each project's own locked install and scripts, sequentially. Only the
 // platform packager needs the locked Console Writer after these builds.
+if (command === 'setup') directories.unshift(root)
 if (command === 'test') directories.unshift(join(root, 'dev'))
 for (const cwd of directories) {
   execFileSync(process.execPath, [process.env.npm_execpath, ...args[command]], { cwd, stdio: 'inherit' })

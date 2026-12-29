@@ -1,5 +1,5 @@
 import {
-  catalogLimit, compareVersions, packageDigest, packageLimit, validateCatalog, validatePackage
+  catalogLimit, compareVersions, iconLimit, iconPath, packageDigest, packageLimit, validateCatalog, validateIcon, validatePackage
 } from '../../../studio-apps/format.mjs'
 
 import { parseRelease, transportLimit } from '../../../studio-apps/release.mjs'
@@ -47,6 +47,16 @@ function catalogURL() {
   return new URL(import.meta.env.VITE_STUDIO_APP_CATALOG || '/studio-apps/catalog.json', location.origin)
 }
 
+export async function getIcon(sha256, signal) {
+  const bytes = await download(new URL(iconPath(sha256), catalogURL()), iconLimit, signal, 'force-cache')
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  if (Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') !== sha256) {
+    throw new Error('Studio icon digest mismatch')
+  }
+  validateIcon(bytes)
+  return new Blob([bytes], { type: 'image/png' })
+}
+
 export async function getCatalog(signal = new AbortController().signal) {
   const bytes = await download(catalogURL(), catalogLimit, signal)
   const entries = validateCatalog(JSON.parse(decode(bytes))).apps
@@ -92,7 +102,8 @@ export async function inspectRelease(bytes, entry) {
   }
   const release = await releaseRoot(files)
   if (entry && release !== entry.root) throw new Error('Release directory differs from the pinned root')
-  return { pkg, sha256, release, source: entry ? 'store' : 'local', publisherId: entry?.publisherId, releaseNotes: entry?.releaseNotes }
+  return { pkg, sha256, release, source: entry ? 'store' : 'local', publisherId: entry?.publisherId,
+    iconSha256: entry?.iconSha256, releaseNotes: entry?.releaseNotes }
 }
 
 // Only immutable verified code is cached. Each opening still checks the

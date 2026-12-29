@@ -111,7 +111,7 @@ export default observer(function AppPicker(props) {
                     aria-pressed={model.selection?.source === 'store' && model.selection.release === item.root}
                     onClick={() => model.select(() => model.getPackage(item, model.controller.signal))}
                   >
-                    <AppIcon app={item.manifest} />
+                    <AppIcon app={item} />
                     <span data-apppicker="" className="app-name">
                       {item.manifest.name}
                       <small data-apppicker="">{publisherName(item.publisherId)} · {item.tagIds.join(' · ') || item.manifest.id}</small>

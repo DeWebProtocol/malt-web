@@ -114,6 +114,27 @@ Native buttons, inputs, selects, text areas and links receive default
 styles. Override them in app CSS or set `data-studio-skin="custom"` on a
 control or container to opt out.
 
+## App icons
+
+Place **one** optional `icon.svg` or `icon.png` beside `manifest.json` in the
+source directory. Keep it outside `dist/`. No listing or manifest field is
+needed. See [Todo](todo/icon.svg) and [Counter](examples/counter/icon.svg).
+
+- Use a square SVG with a viewBox, up to 128 KiB. Use paths, shapes,
+  groups, local gradients and presentation attributes. Convert text to
+  outlines. Scripts, CSS, embedded images and external references are
+  unsupported.
+- For PNG, use a square image up to 2048 × 2048 and 1 MiB. We recommend
+  512 × 512 with transparency. Keep important details away from corners.
+
+The packager renders a static 256 × 256 PNG. The catalog records its
+`iconSha256` and serves `icons/<sha256>.png` relative to the catalog URL.
+The image stays outside the app directory Root and the user's Bucket.
+A standalone local preview contains only the release files. Studio uses
+the first character of the app name when artwork is unavailable.
+A release without an icon can receive its first reviewed icon without
+changing its package. Changing an existing icon requires a new version.
+
 ## Debug a build
 
 From the new `reading/` project, stop the dev server, then run the following.
@@ -218,5 +239,7 @@ For first publication, pre-create `catalog.json` with
 `{"api":1,"apps":[]}` or allow `s3:ListBucket` for that prefix so a
 missing index is distinguishable from access denied. The
 [publisher](../scripts/studio-catalog.mjs) writes immutable releases
-before conditionally advancing the catalog. Keep the public destination
+and icons before conditionally advancing the catalog. Deploy Studio with
+support for the optional icon digest before publishing a catalog containing
+it. Earlier clients reject unknown catalog fields. Keep the public destination
 separate from private source and review storage.

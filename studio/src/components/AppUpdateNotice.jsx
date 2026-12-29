@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
+import AppIcon from './AppIcon.jsx'
 import { availableUpdate, getCatalog } from '../apps/packages.mjs'
 
 const zh = navigator.language?.toLowerCase().startsWith('zh')
@@ -46,7 +47,7 @@ const Update = observer(function Update({ model }) {
   const { name, version } = update.manifest
   return (
     <aside className="app-update" role="status">
-      <strong>{name} {version} {zh ? '可以升级了' : 'is available'}</strong>
+      <strong><AppIcon app={update} />{name} {version} {zh ? '可以升级了' : 'is available'}</strong>
       {update.releaseNotes ? <p className="release-notes">{update.releaseNotes}</p> : null}
       <p>{zh ? '更新对整个 Bucket 生效。应用将重新打开并保留现有数据。'
         : 'This updates the app for everyone using this Bucket. Your data stays in place.'}</p>

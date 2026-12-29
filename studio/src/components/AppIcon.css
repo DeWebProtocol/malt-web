@@ -11,4 +11,5 @@
   font-weight: 700;
   box-shadow: inset 0 0 0 1px #1824100a;
 }
-.studio-app-icon svg { width: 60%; height: 60%; }
+.studio-app-icon:not(:has(img)) { background: #e4defc; }
+.studio-app-icon img { display: block; width: var(--size); height: var(--size); border-radius: inherit; }

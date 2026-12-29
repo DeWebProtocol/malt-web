@@ -92,6 +92,15 @@ console.log(records)
 
 Studio 默认给原生按钮、输入框、下拉框、文本域和链接提供样式。可直接用 CSS 覆盖，或在元素及容器上设置 `data-studio-skin="custom"` 退出默认样式。主题订阅、分页与批量提交示例见 [SDK 指南](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) 和[类型声明](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)。
 
+## 应用图标
+
+在应用源码根目录、与 `manifest.json` 同级的位置放置一个可选的 `icon.svg` 或 `icon.png`。两者只能选一个。无需修改清单或上架信息，构建时请将图标留在 `dist/` 外。示例见 [Todo](../todo/icon.svg) 和 [Counter](../examples/counter/icon.svg)。
+
+- SVG 使用正方形画布和 viewBox，最大 128 KiB。支持路径、形状、分组、本地渐变和外观属性。文字请转为路径。请勿使用脚本、CSS、嵌入图片或外部引用。
+- PNG 使用正方形图片，最大 2048 × 2048、1 MiB。推荐 512 × 512，支持透明背景。请为圆角预留空间。
+
+打包工具将图标转换成 256 × 256 的静态 PNG。商店目录记录 `iconSha256`，图标发布在目录文件旁的 `icons/<sha256>.png`。图标独立于应用发布 Root 和用户 Bucket。单独的本地预览包不含商店图标。图标缺失或加载失败时，Studio 显示应用名的首字符。已发布且没有图标的版本可以补充首次审核通过的图标。更换已有图标时请发布新版本。
+
 ## 调试
 
 停止开发服务，在刚才的 `reading/` 下构建，再回到 `studio-apps/` 打包。

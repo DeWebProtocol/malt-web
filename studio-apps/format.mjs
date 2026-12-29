@@ -84,6 +84,30 @@ export function compareVersions(left, right) {
   return 0
 }
 
+export const iconLimit = 320 * 1024
+
+export function iconPath(sha256) {
+  if (typeof sha256 !== 'string' || !digestPattern.test(sha256)) throw new Error('Invalid Studio icon digest')
+  return 'icons/' + sha256 + '.png'
+}
+
+// The release builder emits static, square RGBA PNGs. Never infer the type
+// from the server's Content-Type or accept a publisher-supplied URL.
+export function validateIcon(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (bytes.length < 45 || bytes.length > iconLimit || view.getUint32(0) !== 0x89504e47 ||
+      view.getUint32(4) !== 0x0d0a1a0a || view.getUint32(8) !== 13 || view.getUint32(12) !== 0x49484452 ||
+      view.getUint32(16) !== 256 || view.getUint32(20) !== 256 || view.getUint16(24) !== 0x0806) {
+    throw new Error('Expected a 256px Studio PNG icon')
+  }
+  let offset = 33
+  while (offset + 12 <= bytes.length && view.getUint32(offset + 4) === 0x49444154) {
+    offset += view.getUint32(offset) + 12
+  }
+  if (offset === 33 || offset + 12 !== bytes.length || view.getUint32(offset) !== 0 ||
+      view.getUint32(offset + 4) !== 0x49454e44) throw new Error('Invalid Studio PNG chunks')
+}
+
 export function validateCatalog(catalog) {
   if (!hasFields(catalog, ['api', 'apps']) || catalog.api !== 1 || !Array.isArray(catalog.apps) ||
       catalog.apps.length > 128 || byteLength(JSON.stringify(catalog)) > catalogLimit) {
@@ -93,7 +117,12 @@ export function validateCatalog(catalog) {
   const roots = new Set()
   const publishers = new Map()
   for (const entry of catalog.apps) {
-    if (!hasFields(entry, ['manifest', 'root', 'sha256', 'file', 'publisherId', 'tagIds', 'releaseNotes', 'status']) ||
+    const fields = ['manifest', 'root', 'sha256', 'file', 'publisherId', 'tagIds', 'releaseNotes', 'status']
+    if (entry && Object.hasOwn(entry, 'iconSha256')) {
+      iconPath(entry.iconSha256)
+      fields.push('iconSha256')
+    }
+    if (!hasFields(entry, fields) ||
         typeof entry.sha256 !== 'string' || !digestPattern.test(entry.sha256) ||
         entry.file !== entry.root + '.studio.json' || !label(entry.publisherId, 96) ||
         !Array.isArray(entry.tagIds) || entry.tagIds.length > 12 || new Set(entry.tagIds).size !== entry.tagIds.length ||

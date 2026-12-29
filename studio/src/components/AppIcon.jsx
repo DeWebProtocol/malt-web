@@ -1,22 +1,34 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { getIcon } from '../apps/packages.mjs'
 import './AppIcon.css'
 
-const marks = new Map([
-  ['studio.todo', ['#cdfc5f', 'm3 6 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M13 6h8m-8 7h8m-8 7h8']],
-  ['example.counter', ['#bce1ff', 'M9 3 6 21M18 3l-3 18M4 9h17M3 15h17']]
-])
-
-// Catalog manifests have no image field. Keep artwork local to Studio.
 export default function AppIcon({ app }) {
-  const [background, path] = marks.get(app.id) ?? ['#e4defc']
+  const { iconSha256 } = app
+  const { name } = app.manifest ?? app.pkg?.manifest ?? app
+  const [image, setImage] = useState(null)
+  useEffect(() => {
+    if (!iconSha256) return
+    const controller = new AbortController()
+    let url
+    getIcon(iconSha256, controller.signal).then(blob => {
+      if (controller.signal.aborted) return
+      url = URL.createObjectURL(blob)
+      setImage({ iconSha256, url })
+    }).catch(() => {
+      // Missing or corrupt artwork must not block opening an app.
+      if (!controller.signal.aborted) setImage(null)
+    })
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [iconSha256])
+
   return (
-    <span className="studio-app-icon" aria-hidden="true" style={{ background }}>
-      {path ? (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round">
-          <path d={path} />
-        </svg>
-      ) : Array.from(app.name)[0]}
+    <span className="studio-app-icon" aria-hidden="true">
+      {image && image.iconSha256 === iconSha256
+        ? <img src={image.url} alt="" onError={() => setImage(null)} />
+        : Array.from(name)[0]}
     </span>
   )
 }

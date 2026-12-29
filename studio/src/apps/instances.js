@@ -5,8 +5,8 @@ import { verifyGraph } from './graph.mjs'
 import { createReleaseWriter } from './release-root.mjs'
 import { findRelease, getCatalog } from './packages.mjs'
 
-export function appIdentity({ pkg, manifest = pkg.manifest, publisherId }) {
-  return { id: manifest.id, name: manifest.name, publisherId }
+export function appIdentity({ pkg, manifest = pkg.manifest, publisherId, iconSha256 }) {
+  return { id: manifest.id, name: manifest.name, publisherId, iconSha256 }
 }
 
 export function instanceLabel(bucket, app) {

@@ -2,7 +2,8 @@
 
 Use this operator CLI to review a third-party application and add an approved
 release to a Studio catalog. Run the commands from `studio-apps/` after
-installing the locked Console dependencies in `../studio/`. The packager
+installing the locked Console dependencies in `../studio/` and running
+`npm ci` in `studio-apps/` for the icon renderer. The packager
 uses the same MALT Writer as the browser.
 
 ## Trust boundary
@@ -46,6 +47,11 @@ All its JS and CSS files are included. Bundle external resources and keep
 non-runtime scripts out of the source tree. A minimal listing is
 `{"tagIds":["books"],"releaseNotes":"Initial release"}`. If supplied, the
 listing description must match the manifest.
+
+If the source contains `icon.svg` or `icon.png` beside the manifest, inspect
+the rendered `candidate.png` alongside the application. Verify its appearance
+and publisher identity. The review digest covers the icon digest. Approval
+and publication recheck the PNG bytes. Keep the original source private.
 
 Check the frozen `source/`, `listing.json` and `candidate.studio.json` in
 the private submission directory. Inspect the manifest, data version,

@@ -6,7 +6,7 @@ import { chmod, lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, wr
 import { userInfo } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { validateManifest } from '../format.mjs'
+import { iconLimit, validateManifest } from '../format.mjs'
 import { pack, publishReleases } from '../tools/pack.mjs'
 import { npmBuild, validName } from './build.mjs'
 
@@ -86,6 +86,7 @@ async function submit(dir, state, [publisherId, terms, input, metadata]) {
   separate(dir, await realpath(input))
   const { files, sourceSha256 } = await snapshot(input)
   check(files.get('manifest.json')?.length <= 256 * 1024, 'Missing or oversized manifest.json')
+  check(!files.has('icon.svg') || !files.has('icon.png'), 'Provide only one app icon')
   const manifest = validateManifest(JSON.parse(decode.decode(files.get('manifest.json'))))
   const { id, version } = manifest
   check(!/^(studio|malt)\./.test(id) && id !== 'example.counter', 'Reserved application ID')
@@ -123,7 +124,7 @@ async function submit(dir, state, [publisherId, terms, input, metadata]) {
 async function build(folder, job, files, image) {
   const buildId = randomUUID()
   const stage = join(folder, buildId)
-  const fixed = new Map([...files].filter(([key]) => ['manifest.json', 'initial.json'].includes(key)))
+  const fixed = new Map([...files].filter(([key]) => ['manifest.json', 'initial.json', 'icon.svg', 'icon.png'].includes(key)))
   fixed.set('listing.json', await readFile(join(folder, 'listing.json')))
   await materialize(stage, fixed)
   const npm = files.has('package.json')
@@ -133,11 +134,12 @@ async function build(folder, job, files, image) {
     const output = npm ? await npmBuild(join(folder, 'source'), image) :
       new Map([...files].filter(([key]) => key === 'index.html' || /\.(m?js|css)$/.test(key)))
     await materialize(join(stage, 'dist'), output)
-    const { entry, bytes: body } = await pack(stage)
+    const { entry, bytes: body, icon } = await pack(stage)
     entry.publisherId = job.publisherId
     check(hash(body) === entry.sha256 && JSON.stringify(entry.manifest) === JSON.stringify(job.manifest),
       'Candidate differs from submission')
     await writeFile(join(folder, 'candidate.studio.json'), body)
+    if (icon) await writeFile(join(folder, 'candidate.png'), icon)
     const build = { buildId, image: npm ? image : null, node: process.version, builtAt: now(), entry }
     job.build = build
     job.reviewDigest = reviewDigest(job)
@@ -175,6 +177,8 @@ async function command(dir, state, cmd, args) {
   check(job.build && reviewDigest(job) === job.reviewDigest, 'A frozen review candidate is required')
   const candidate = await bytes(join(folder, 'candidate.studio.json'), 16 * 1024 * 1024)
   check(hash(candidate) === job.build.entry.sha256, 'Candidate bytes changed')
+  const icon = job.build.entry.iconSha256 && await bytes(join(folder, 'candidate.png'), iconLimit)
+  if (icon) check(hash(icon) === job.build.entry.iconSha256, 'Candidate icon changed')
   if (cmd === 'approve') {
     check(job.status === 'built' && value === job.reviewDigest && reason?.trim(), 'Expected the reviewed digest and a reason')
     check(job.publisherId !== state.adminPublisherId, 'Self-review is disabled')
@@ -185,7 +189,7 @@ async function command(dir, state, cmd, args) {
       job.decision.actor === state.admin && job.decision.reviewDigest === job.reviewDigest,
       'Only approved candidates may be published')
     separate(dir, await realpath(value))
-    await publishReleases([{ entry: job.build.entry, bytes: decode.decode(candidate) }], value)
+    await publishReleases([{ entry: job.build.entry, bytes: decode.decode(candidate), icon }], value)
     job.status = 'published'
     job.publishedAt = now()
   } else throw new Error(usage)

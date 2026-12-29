@@ -1,4 +1,5 @@
 import React from 'react'
+import AppIcon from './AppIcon.jsx'
 import { supportsWrites } from '../apps/access.js'
 
 import './AppReview.css'
@@ -8,6 +9,7 @@ export default function AppReview({ release }) {
     <>
       <div data-appreview="" className="app-review">
         <header data-appreview="">
+          <AppIcon app={release} />
           <strong data-appreview="">{manifest.name}</strong>
           <span data-appreview="">{manifest.version}</span>
         </header>

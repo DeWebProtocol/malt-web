@@ -99,7 +99,11 @@ it('discovers store instances from just the verified binding, ignoring corrupt a
     main, graph: bucketID === 'bad' ? { ...graph, blocks: { [cid]: 'AA==' } } : graph
   }))
   const create = vi.spyOn(release, 'createReleaseWriter').mockImplementation(reader)
-  const catalog = vi.spyOn(packages, 'getCatalog').mockResolvedValue([{ manifest, root, publisherId: 'studio' }])
+  const iconSha256 = 'a'.repeat(64)
+  const catalog = vi.spyOn(packages, 'getCatalog').mockResolvedValue([
+    { manifest: { ...manifest, version: '0.0.2' }, root: 'newer', publisherId: 'studio', iconSha256: 'b'.repeat(64) },
+    { manifest, root, publisherId: 'studio', iconSha256 }
+  ])
   const publish = vi.fn()
   try {
     const buckets = [{ id: 'good' }, { id: 'bad' }, { id: 'encrypted', encryption: 'e2ee' },
@@ -110,7 +114,7 @@ it('discovers store instances from just the verified binding, ignoring corrupt a
     expect(open).toHaveBeenCalledTimes(2)
     expect(open.mock.calls[0][0].select).toEqual([{ path: 'app.json', depth: 0 }])
     expect(publish).toHaveBeenCalledOnce()
-    expect(publish).toHaveBeenCalledWith(buckets[0], { id: manifest.id, name: 'Tally', publisherId: 'studio' })
+    expect(publish).toHaveBeenCalledWith(buckets[0], { id: manifest.id, name: 'Tally', publisherId: 'studio', iconSha256 })
   } finally {
     open.mockRestore()
     create.mockRestore()
