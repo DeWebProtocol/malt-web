@@ -90,14 +90,10 @@ function stop() { over.value = ''; moving.value = null }
           <input v-if="c.id==='doing' && !t.children.length" type="checkbox" :aria-label="'完成'+t.title"
             :disabled="!plan(t,'done')" @change="check(t)">
           <button class="card-title" @click="open(t.id)">{{ t.title }}</button>
-          <template v-if="c.id==='doing'">
-            <div v-if="t.children.length" class="card-progress">
-              <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
-              <span>{{ t.finished }}/{{ t.total }}</span>
-            </div>
-            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' 截止'" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
-            <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
-          </template>
+          <div v-if="c.id==='doing' && t.children.length" class="card-progress">
+            <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
+            <span>{{ t.finished }}/{{ t.total }}</span>
+          </div>
           <label v-if="mobile && writable" class="card-move">
             <TodoIcon name="down" :size="17" />
             <select :aria-label="'移动'+t.title" :value="c.id" :disabled="!canMove(t)" @change="move(t,$event.target.value)">
@@ -105,6 +101,10 @@ function stop() { over.value = ''; moving.value = null }
                 :disabled="dest.id!==c.id && !plan(t,dest.id)">{{ dest.name }}</option>
             </select>
           </label>
+          <template v-if="c.id==='doing'">
+            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' 截止'" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
+            <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
+          </template>
         </div>
         <p v-if="c.id==='todo' && t.description" class="card-desc">{{ summary(t.description) }}</p>
         <template v-if="c.id==='doing' && t.children.length">
@@ -116,14 +116,14 @@ function stop() { over.value = ''; moving.value = null }
                 :disabled="!plan(child,child.done?'todo':'done')" :aria-label="(child.done?'重新打开':'完成')+child.title"
                 @change="check(child)">
               <button class="check-name" :class="{done:child.done}" @click="open(child.id)">{{ child.title }}</button>
-              <small v-if="protectedLabel(child)" class="check-state">{{ protectedLabel(child) }}</small>
-              <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' 截止'"
-                :class="{late:child.dueDate<today}">{{ dateLabel(child.dueDate) }}</time>
-              <b v-if="child.effective && !child.done" :class="'rank p'+child.effective">P{{ child.effective }}</b>
               <button v-if="child.children.length" class="check-fold" :aria-expanded="expanded.has(child.id)"
                 :aria-label="(expanded.has(child.id)?'折叠':'展开')+child.title" @click="toggle(child.id)">
                 {{ child.finished }}/{{ child.total }}<TodoIcon name="down" :size="13" />
               </button>
+              <small v-if="protectedLabel(child)" class="check-state">{{ protectedLabel(child) }}</small>
+              <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' 截止'"
+                :class="{late:child.dueDate<today}">{{ dateLabel(child.dueDate) }}</time>
+              <b v-if="child.effective && !child.done" :class="'rank p'+child.effective">P{{ child.effective }}</b>
             </div>
           </div>
         </template>
@@ -157,8 +157,10 @@ function stop() { over.value = ''; moving.value = null }
 .todo .work-card .check-name { font-size:13px; font-weight:450; min-height:32px }
 .todo .work-card .check-name:hover { color:var(--green); text-decoration:underline }
 .work-card .card-desc { color:var(--muted); margin:4px 0 1px; font-size:12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
-.todo .work-card .card-title:has(+ .card-progress) { flex:0 1 auto }
-.card-progress { flex:none; margin-right:auto; gap:6px; color:var(--muted); font:500 11px/1.4 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
+.todo .work-card .card-title:has(+ .card-progress),
+.todo .work-card .check-name:has(+ .check-fold) { flex:0 1 auto }
+.work-card :is(.card-progress,.check-fold) { flex:none; margin-right:auto; color:var(--muted); font:500 11px/1.4 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
+.card-progress { gap:6px }
 .card-progress progress { width:clamp(36px,16cqi,64px); appearance:none; height:5px; border:0; border-radius:5px; overflow:hidden; background:#f2efe9; accent-color:#d58b26 }
 .card-checklist { margin-top:6px }
 .card-progress progress::-webkit-progress-bar { background:#f2efe9 }
@@ -172,7 +174,7 @@ function stop() { over.value = ''; moving.value = null }
 .work-card .rank { border-radius:5px; font-size:10px; font-weight:650; padding:2px 5px; color:#375777; background:#eaf2fb; line-height:1.4 }
 .work-card .rank.p1 { color:#b0392c; background:#ffeded }
 .work-card .rank.p2 { color:#955608; background:#fff3dc }
-.work-card .check-fold { padding:0; gap:3px; font-size:11px; color:var(--muted); flex:none }
+.work-card .check-fold { padding:0; gap:3px }
 .work-card .check-fold[aria-expanded=false] svg { transform:rotate(-90deg) }
 .card-move { flex:none; display:grid; position:relative; place-items:center; width:34px; height:34px; border-radius:6px; color:var(--accent); background:#f5f7f6 }
 .card-move:focus-within { outline:2px solid var(--accent) }
