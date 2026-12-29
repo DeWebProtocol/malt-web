@@ -79,7 +79,7 @@ export function project(tree, now, energy = 'normal') {
     const due = chain.map(id => tree.nodes.get(id).dueDate).filter(Boolean).sort()[0]
     const urgent = due && due <= day
     const selected = t.today === day
-    if (!current && !urgent && !review && !follow && !selected && chain.some(id =>
+    if (!current && !urgent && !review && !follow && !selected && !t.inProgress && chain.some(id =>
       tree.nodes.get(id).slots?.some(s => s.day > day || (s.day === day && s.start > time)))) continue
     const duration = estimate(t)
     const deep = !follow && !review && (t.energy === 'deep' || (t.energy !== 'light' && duration >= 50))
@@ -90,6 +90,7 @@ export function project(tree, now, energy = 'normal') {
     if (follow) boost(400, '到了跟进时间')
     if (review) boost(350, '结果待验收')
     if (urgent) boost(260, due < day ? '已逾期' : '今天截止')
+    if (t.inProgress) boost(180, '进行中，可继续')
     if (selected) boost(130, '今日重点')
     if (scheduled && !current) boost(70, '今日有安排')
     if (t.effective === 1) boost(120, '高优先级')

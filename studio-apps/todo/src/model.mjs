@@ -44,6 +44,7 @@ export function validateTodo(value) {
         !text(title, 140) || typeof description !== 'string' || description.length > 2000 ||
         ![0, 1, 2, 3, 'inherit'].includes(priority) || (!parentId && priority === 'inherit') ||
         !(dueDate === null || validDay(dueDate)) || typeof completed !== 'boolean' ||
+        (task.doing !== undefined && typeof task.doing !== 'boolean') ||
         !Number.isSafeInteger(order) || order < 0) throw new Error('任务数据无效。')
     const { slots = [], dependsOn = [], minutes = 0, energy = 'auto', stage = 'ready',
       waitingFor = '', expected = '', followUp = '', today = '', deferred = '' } = task
@@ -102,6 +103,8 @@ export function buildTree(tasks) {
       t.height = Math.max(t.height, 1 + child.height)
     }
     t.done = t.finished === t.total
+    t.inProgress = t.children.length ? t.children.some(child => child.inProgress)
+      : !t.done && !!t.doing && (t.stage ?? 'ready') === 'ready'
   }
   for (const root of roots) walk(root, [], 0)
   if (visited !== tasks.length) throw new Error('不能把任务移到自己的下级。')

@@ -16,7 +16,12 @@ let suggested = ''
 function updateExpected() {
   if (plan.expected && plan.followUp === suggested) plan.followUp = ''
 }
-function stageChanged() {
+const status = computed(() => plan.completed ? 'done' : plan.doing ? 'doing' : plan.stage)
+function stageChanged(event) {
+  const value = event.target.value
+  plan.completed = value === 'done'
+  plan.doing = value === 'doing'
+  plan.stage = ['done','doing'].includes(value) ? 'ready' : value
   plan.deferred = ''
   if (plan.stage === 'waiting' && !plan.followUp && !plan.expected) plan.followUp = suggested = addMinutes(new Date(), 1440)
 }
@@ -24,8 +29,10 @@ function stageChanged() {
 <template>
   <div class="plan-fields">
     <div v-if="!branch" class="fields">
-      <label>状态<select v-model="plan.stage" @change="stageChanged">
-        <option value="ready">可执行</option><option value="waiting">等待结果</option><option value="review">待验收</option>
+      <label>状态<select :value="status" @change="stageChanged">
+        <option value="ready">待办</option><option value="doing">进行中</option>
+        <option v-if="target" value="done" :disabled="target.stage==='waiting'">已完成</option>
+        <option value="waiting">等待结果</option><option value="review">待验收</option>
       </select></label>
       <label>预计用时（分钟）<input v-model.number="plan.minutes" type="number" min="1" max="1440" placeholder="自动估计"></label>
       <label>精力<select v-model="plan.energy"><option value="auto">自动判断</option><option value="deep">专注</option><option value="light">轻松</option></select></label>

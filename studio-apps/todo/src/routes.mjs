@@ -6,7 +6,7 @@ export function readPage(hash) {
   const match = /^#\/(list|task)\/([a-z0-9-]{1,64})$/.exec(hash)
   if (match) return { view: match[1], id: match[2] }
   const view = hash ? hash.slice(2) : 'now'
-  return { view: ['now','today','calendar','graph','waiting','next'].includes(view) ? view : 'tree', id: null }
+  return { view: ['now','today','board','calendar','graph','waiting','next'].includes(view) ? view : 'tree', id: null }
 }
 
 export function usePages(editing, blocked) {

@@ -34,6 +34,8 @@ function cancelDraft() {
       :editor="{ action:'edit', id:task.id }" :tree="tree" :state="state" :blocked="!writable"
       @save="(value, id) => emit('save', value, id)" @cancel="cancelDraft" @draft="emit('draft',$event)">
       <div class="meta">
+        <button v-if="!task.children.length && !task.done && !task.blockers.length && (!task.stage || task.stage==='ready')"
+          :disabled="!!editor" @click="emit('patch',{doing:!task.inProgress,deferred:''})">{{ task.inProgress ? '移回待办' : '开始执行' }}</button>
         <button v-if="!task.children.length" :disabled="!!editor || (!task.done && (!!task.blockers.length || task.stage==='waiting'))" @click="emit('toggle')">
           {{ task.done ? '✓ 已完成 · 重新打开' : task.stage==='review' ? '验收通过' : '标记完成' }}
         </button>
@@ -51,6 +53,7 @@ function cancelDraft() {
       <h2 :class="{done: task.done}">{{ task.title }}</h2>
       <div class="meta">
         <span>{{ task.finished }} / {{ task.total }} 项完成</span>
+        <span v-if="task.inProgress">进行中</span>
         <span>{{ priorities[task.effective] }}</span>
         <time v-if="task.dueDate">{{ task.dueDate }} 截止</time>
         <span v-if="!task.done && (task.stage==='waiting' || task.stage==='review')">

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import PlanFields from './PlanFields.vue'
 import { renderNote } from './markdown.mjs'
-import { addTasks, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
+import { addTasks, buildTree, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
 import { changedFields, deletionImpact } from './interactions.mjs'
 
 const props = defineProps({ editor: Object, state: Object, tree: Object, inline: Boolean, blocked: Boolean })
@@ -21,6 +21,7 @@ const error = ref('')
 const field = ref()
 const source = editing ? target : {}
 const plan = reactive({
+  doing: !!source.inProgress, completed: !!source.done,
   slots: (props.editor.slot ? [props.editor.slot] : source.slots || []).map(s => ({ ...s })),
   dependsOn: [...(source.dependsOn || [])], minutes: source.minutes || '', energy: source.energy || 'auto',
   stage: source.stage || 'ready', waitingFor: source.waitingFor || '', expected: source.expected || '',
@@ -72,7 +73,11 @@ function save() {
       if (patch.stage === 'ready') patch.waitingFor = ''
       const updated = changedFields(initial, patch)
       if (!Object.keys(updated).length) return emit('cancel')
-      return emit('save', editTask(props.state, target.id, updated), target.id)
+      const next = editTask(props.state, target.id, updated)
+      if ((updated.doing || updated.completed) && buildTree(next.tasks).nodes.get(target.id).blockers.length) {
+        throw new Error('请先完成前置任务。')
+      }
+      return emit('save', next, target.id)
     }
     const fields = { title: name.value.trim(), priority: priority.value, dueDate: due.value || null, parentId: parentId.value }
     const extra = { ...plan, slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn],
@@ -84,6 +89,12 @@ function save() {
     if (advanced.value || extra.today) {
       state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
         slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
+      if (extra.doing) {
+        const { nodes } = buildTree(state.tasks)
+        if (state.tasks.slice(props.state.tasks.length).some(t => nodes.get(t.id).blockers.length)) {
+          throw new Error('请先完成前置任务。')
+        }
+      }
     }
     emit('save', state, state.tasks[props.state.tasks.length].id)
   } catch (err) {

@@ -1,6 +1,6 @@
 {
   "name": "studio-todo",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "type": "module",
   "private": true,
   "engines": {

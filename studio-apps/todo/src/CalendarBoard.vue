@@ -101,7 +101,7 @@ function create() {
             :class="['block', {complete:s.task.done}]" :title="s.task.title+' · '+clock(s.start)+'–'+clock(s.start+s.duration)"
             :style="{top:s.start*px+'px',height:Math.max(16,s.duration)*px-2+'px',left:s.col/s.width*100+'%',width:100/s.width+'%'}"
             @dragstart="begin($event,s.task,s)" @dragend="end" @click.stop="emit(writable ? 'edit' : 'open',s.task.id)">
-            <b>{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</b> {{ s.task.title }}
+            <b>{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</b> {{ s.task.inProgress ? '进行中 · ' : '' }}{{ s.task.title }}
           </button>
           <div class="shadow-slot" v-if="hover?.day===d.day" :style="{top:hover.start*px+'px',height:hover.duration*px+'px'}">{{ clock(hover.start) }}–{{ clock(hover.start+hover.duration) }}</div>
         </div>

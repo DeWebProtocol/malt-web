@@ -1,6 +1,7 @@
 <script setup>
 defineProps({ name: { type: String, required: true }, size: { type: Number, default: 18 } })
 const paths = {
+  board: 'M3 4h18v16H3zM9 4v16M15 4v16M5.5 8h1M11.5 8h1M17.5 8h1M5.5 12h1',
   now: 'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',
   today: 'M4 4h16v16H4zM4 9h16M8 2v4M16 2v4m-7 8 2 2 4-4',
   calendar: 'M4 4h16v16H4zM4 9h16M4 14h16M10 9v11M15 9v11',

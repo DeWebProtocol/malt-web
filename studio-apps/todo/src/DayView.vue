@@ -24,11 +24,12 @@ function startNow() {
   const t = top.value
   const slot = { day: props.model.day, id: crypto.randomUUID(), start: minute(props.now),
     duration: Math.min(props.model.gap, focus.value.duration) }
-  patch(t, { slots: [...(t.slots || []), slot] })
+  patch(t, { doing: true, slots: [...(t.slots || []), slot] })
 }
 function nextDay(t) { patch(t, {followUp: addMinutes(props.now,1440)}) }
 function label(t) {
   if (t.done) return '已完成'
+  if (t.inProgress && !t.blockers.length) return '进行中'
   if (t.blockers.length) return '等待 ' + props.tree.nodes.get(t.blockers[0]).title
   if (t.stage === 'review') return '待验收'
   if (t.stage === 'waiting') return checkAt(t) ? checkAt(t).replace('T',' ') + ' 跟进' : '等待结果'
@@ -47,12 +48,13 @@ function label(t) {
       <div><button v-for="option in ['normal','low']" :key="option" :aria-pressed="energy===option" @click="emit('energy',option)">{{ option==='low'?'有点累':'精力正常' }}</button></div>
     </div>
     <section v-if="top" class="focus clickable" @click="openBackground($event, id => emit('open',id), top.id)">
-      <div class="eyebrow">{{ action === '执行' ? '建议先做' : '需要'+action }}　·　约 {{ focus.duration }} 分钟</div>
+      <div class="eyebrow">{{ top.inProgress ? '继续进行' : action === '执行' ? '建议先做' : '需要'+action }}　·　约 {{ focus.duration }} 分钟</div>
       <button class="focus-title" @click="emit('open',top.id)">{{ top.title }} <span>↗</span></button>
       <p v-if="top.waitingFor || top.description">{{ top.waitingFor || summary(top.description) }}</p>
       <p>{{ focus.reason }}</p>
       <div v-if="writable" class="focus-tools">
-        <button v-if="action==='执行' && !focus.current" @click="startNow">开始 {{ Math.min(focus.duration,model.gap) }} 分钟</button>
+        <button v-if="action==='执行' && !focus.current" @click="startNow">{{ top.inProgress ? '继续' : '开始' }} {{ Math.min(focus.duration,model.gap) }} 分钟</button>
+        <button v-else-if="action==='执行' && !top.inProgress" @click="patch(top,{doing:true})">开始执行</button>
         <button v-if="action==='跟进'" @click="patch(top,{stage:'review'})">收到结果</button>
         <button v-else @click="emit('finish',top)">{{ action==='验收'?'验收通过':'标记完成' }}</button>
         <button v-if="action==='跟进'" @click="nextDay(top)">明天再问</button>

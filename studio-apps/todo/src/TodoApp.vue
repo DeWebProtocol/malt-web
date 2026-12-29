@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import DayView from './DayView.vue'
 import CalendarBoard from './CalendarBoard.vue'
 import TaskGraph from './TaskGraph.vue'
+import TaskBoard from './TaskBoard.vue'
 import { project, clock, checkAt } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
 import { usePages } from './routes.mjs'
@@ -36,8 +37,13 @@ const now = ref(new Date())
 const energy = ref('normal')
 const day = computed(() => project(tree.value, now.value, energy.value))
 const today = computed(() => day.value.day)
-const tabs = { now:'现在', today:'今日', calendar:'日程', waiting:'等待与验收', tree:'任务树', graph:'依赖图', next:'下一步' }
-const planner = computed(() => ['now','today','calendar','waiting','graph'].includes(view.value))
+const tabs = { now:'现在', today:'今日', board:'看板', calendar:'日程', waiting:'等待与验收', tree:'任务树', graph:'依赖图', next:'下一步' }
+const planner = computed(() => ['now','today','board','calendar','waiting','graph'].includes(view.value))
+const boardList = ref('')
+const doingCount = computed(() => tree.value.leaves.filter(t => t.inProgress).length)
+watch(state, value => {
+  if (boardList.value && !value.lists.some(l => l.id === boardList.value)) boardList.value = ''
+})
 const dialog = ref()
 const from = ref('now')
 const fromList = ref(null)
@@ -88,7 +94,7 @@ function finish(t) {
     error.value = '请先完成前置任务，或将等待中的任务转为待验收。'
     return
   }
-  patch(t,{ completed: !t.done, stage:'ready', deferred:'', expected:'', followUp:'' })
+  patch(t,{ completed: !t.done, doing:false, stage:'ready', deferred:'', expected:'', followUp:'' })
 }
 function quick(title, clear) {
   try {
@@ -182,7 +188,8 @@ function start(action, id = null, slot = null) {
   if (!writable.value || editor.value) return
   undo.value = null
   error.value = ''
-  editor.value = { action, id, slot, today: view.value === 'today' ? today.value : null, listId: current.value?.id ?? state.value.lists[0].id }
+  const filter = view.value === 'board' && state.value.lists.find(l => l.id === boardList.value)
+  editor.value = { action, id, slot, today: view.value === 'today' ? today.value : null, listId: current.value?.id ?? filter?.id ?? state.value.lists[0].id }
   if (action === 'list') {
     if (page.value) navigate('tree')
     nextTick(() => listField.value?.focus())
@@ -255,6 +262,7 @@ function pathLabel(t) {
           <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="view===key" @click="show(key)">
             <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
             <small v-if="key==='waiting' && day.waiting.length">{{ day.waiting.length }}</small>
+            <small v-if="key==='board' && doingCount">{{ doingCount }}</small>
             <small v-if="key==='today'">{{ day.today.filter(t=>!t.done).length }}</small>
             <small v-if="key==='next'">{{ tree.next.length }}</small>
           </button>
@@ -281,7 +289,8 @@ function pathLabel(t) {
           <div class="board-heading">
             <div>
               <h2>{{ current?.name || tabs[view] }}</h2>
-              <small v-if="planner">{{ today }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
+              <small v-if="view==='board'">{{ writable ? '拖动卡片或选择状态，可同时开始多项任务' : '按状态查看任务' }}</small>
+              <small v-else-if="planner">{{ today }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
               <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
             </div>
             <div v-if="writable" class="actions">
@@ -304,6 +313,8 @@ function pathLabel(t) {
             </dialog>
             <CalendarBoard v-if="view==='calendar'" :tree="tree" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
+            <TaskBoard v-else-if="view==='board'" :tree="tree" :lists="state.lists" :today="today" v-model:filter="boardList"
+              :writable="writable" @open="openTask" @patch="patch" @waiting="show('waiting')" />
             <TaskGraph v-else-if="view==='graph'" :tree="tree" :writable="writable"
               @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
             <DayView v-else :view="view" :tree="tree" :model="day" :now="now" :writable="writable" :energy="energy"
@@ -341,6 +352,7 @@ function pathLabel(t) {
                 <div class="body">
                   <div class="line">
                     <button class="title" :class="{ done: t.done }" :disabled="!!editor" @click="openTask(t.id)">{{ t.title }}</button>
+                    <small v-if="t.inProgress" class="doing-label">进行中</small>
                     <span v-if="t.children.length" class="progress">
                       <span><i :style="{ width: t.finished / t.total * 100 + '%' }"></i></span>{{ t.finished }}/{{ t.total }}
                     </span>

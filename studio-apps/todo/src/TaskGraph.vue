@@ -46,7 +46,7 @@ const diagram = computed(() => {
       <div class="node clickable" v-for="{t,x,y} in diagram.nodes" :key="t.id" :style="{left:x+'px',top:y+'px'}" :class="{blocked:t.blockers.length,complete:t.done}"
         @click="openBackground($event, id => emit('open',id), t.id)">
         <button :title="t.title" @click="$emit('open',t.id)">{{ t.title }}</button>
-        <div><small>{{ t.done?'已完成':t.blockers.length?'受阻 '+t.blockers.length:t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?'等待中':t.stage==='review'?'待验收':'可执行' }}</small>
+        <div><small>{{ t.done?'已完成':t.blockers.length?'受阻 '+t.blockers.length:t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?'等待中':t.stage==='review'?'待验收':t.inProgress?'进行中':'可执行' }}</small>
           <button v-if="writable" @click="$emit('edit',t.id)">编辑</button>
           <button v-if="writable && t.path.length<4" @click="$emit('split',t.id)">拆分</button>
         </div>
