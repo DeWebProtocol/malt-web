@@ -167,13 +167,23 @@ The [packager](tools/pack.mjs) reads project metadata and the finished
 
 ## Publish an update
 
-Include a separate `listing.json` for review. For example, use
+In a hosted Studio with submission support, choose **App Store → Submit app**.
+Paste the public GitHub repository URL. Studio reads the default branch once
+and pins the review to that commit. Put one app at the repository root, with
+a required `manifest.json` and an optional `listing.json`. The manifest sets
+the version. No commit ID or tag is required. Submitting a link does not
+prove ownership. Check **My submissions** for feedback and resubmit after
+pushing any requested changes.
+
+For listing metadata, use
 `{"tagIds":["productivity"],"releaseNotes":"Add reading goals."}`.
 The catalog accepts up to 12 distinct tag IDs per release. Users can
 search by app name, ID, description or tag and filter by tag.
 
-Third-party publishers supply a source directory and listing to the
-[operator review process](review/README.md). The operator records the
+An administrator reviews the pinned source in **Administration → Review apps**.
+Approval is separate from publication. The [operator review process](review/README.md)
+uses the same commit, with an empty tag list if the listing is absent.
+The operator records the
 verified publisher and terms, checks ownership and allowed tags, builds
 a candidate, reviews its exact bytes, then approves or rejects it.
 Static projects can be processed directly. npm projects require a

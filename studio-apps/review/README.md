@@ -23,6 +23,15 @@ Keep one queue per catalog and use a single publishing process.
 
 ## Review a submission
 
+For hosted submissions, open **Administration → Review apps**. Verify
+publisher identity and repository rights independently. A public link
+alone does not grant those rights. The web decision is for source intake
+only. After approval, use the recorded publisher ID and check out the
+exact linked commit in isolation. Do not resolve a branch or tag again.
+Compare the root manifest and listing with the review. If there is no
+listing, provide `{"tagIds":[]}` separately. Confirm terms acceptance
+before using the CLI and retain the submission ID with the build record.
+
 Prepare a read-only source directory from a trusted intake process. The
 input must be a stable, isolated directory with no writers during intake.
 Supply `listing.json` separately. The CLI accepts directories only. It

@@ -7,9 +7,11 @@ import { AppFilters, LocalPreview } from './AppPicker.jsx'
 import AppIcon from './AppIcon.jsx'
 import AppReview from './AppReview.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
+import Submissions from './Submissions.jsx'
 import './AppStore.css'
 
 export default observer(function AppStore({ model }) {
+  const [submitView, setSubmitView] = useState(false)
   const [choice, setChoice] = useState(null)
   const [existing, setExisting] = useState(null)
   const [name, setName] = useState('')
@@ -63,13 +65,27 @@ export default observer(function AppStore({ model }) {
     )
   }
 
+  if (submitView) return (
+    <main className="malt-app__bucket-picker" aria-label="App submissions">
+      <div className="collection">
+        <Submissions key={model.account.id} baseURL={model.baseURL} account={model.account}
+          onClose={() => setSubmitView(false)} />
+      </div>
+    </main>
+  )
+
   return (
     <main className="malt-app__bucket-picker" aria-label="App Store">
       <div className="collection store-page">
         <div className="collection-title">
           <h1>App Store</h1>
-          <div className="source" data-apppicker="">
-            <LocalPreview model={picker} disabled={busy || checking} />
+          <div className="collection-actions store-actions">
+            <div className="source" data-apppicker="">
+              <LocalPreview model={picker} disabled={busy || checking} />
+            </div>
+            <button type="button" disabled={busy || picker.loadingPackage} onClick={() => setSubmitView(true)}>
+              <ConsoleIcon name="plus" /> Submit app
+            </button>
           </div>
         </div>
         <AppFilters model={picker} disabled={busy} />

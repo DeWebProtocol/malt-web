@@ -1,5 +1,6 @@
 import React, { Fragment, useState } from 'react'
 import { observer } from 'mobx-react-lite'
+import Submissions from './Submissions.jsx'
 
 const CapacityRow = observer(function CapacityRow({ model, plan }) {
   const [draft, setDraft] = useState(String(plan.quota_bytes / 1024 ** 3))
@@ -37,6 +38,13 @@ const CapacityRow = observer(function CapacityRow({ model, plan }) {
 })
 
 export default observer(function Administration({ model }) {
+  const [reviewing, setReviewing] = useState(false)
+  if (reviewing) return (
+    <section aria-label="App review" className="malt-app__account-panel">
+      <Submissions key={model.account.id} baseURL={model.baseURL} account={model.account}
+        admin onClose={() => setReviewing(false)} />
+    </section>
+  )
   return (
     <section aria-label="Administrator console" className="malt-app__account-panel">
       <div className="malt-app__account-panel-head">
@@ -44,6 +52,9 @@ export default observer(function Administration({ model }) {
           <h2>Administration</h2>
           <p>Manage plans and storage quotas for all accounts, including your own.</p>
         </div>
+        <button type="button" disabled={model.interactionBusy} onClick={() => setReviewing(true)}>
+          Review apps
+        </button>
         <button type="button" disabled={model.interactionBusy} onClick={model.closeAccountPanel}>
           Close
         </button>

@@ -120,9 +120,11 @@ node tools/pack.mjs reading reading.studio.json
 
 ## 发布和升级
 
-准备独立的 `listing.json` 作为送审资料，例如 `{"tagIds":["productivity"],"releaseNotes":"增加阅读目标"}`。每个版本最多 12 个不同的标签 ID。商店可以按名称、ID、描述或标签搜索，也可按标签过滤。
+在支持送审的托管 Studio 中进入 **App Store → Submit app**，粘贴公开 GitHub 仓库地址。每个仓库的根目录放一个应用，必须包含 `manifest.json`，版本以清单为准。系统会自动记录默认分支当前的提交，后续推送不会改变送审内容。无需手填 commit ID 或 tag。在 **My submissions** 查看进度和反馈。收到修改意见后，推送修改并重新提交仓库地址。
 
-第三方开发者将稳定的源码目录和上架资料交给平台。管理员核对发布者身份、条款、应用归属和标签，使用[审核 CLI](../review/README.md) 构建候选版本，核对源码和成品后批准或驳回。静态应用可直接生成候选。npm 工程需要锁文件、产出 `dist/` 的 `npm run build` 脚本以及平台配置的离线 Docker 构建环境。发布命令再次核对已批准的字节，不会重新构建。当前通过管理员操作 CLI 送审与发布。
+可在根目录提供 `listing.json`，例如 `{"tagIds":["productivity"],"releaseNotes":"增加阅读目标"}`。每个版本最多 12 个不同的标签 ID。商店可以按名称、ID、描述或标签搜索，也可按标签过滤。
+
+管理员在 **Administration → Review apps** 核对提交时的源码和配置，留下反馈并通过或要求修改。提交公开地址不能证明应用归属。通过后仍需对同一提交进行发布检查。管理员核对发布者身份、条款、应用归属和标签，使用[审核 CLI](../review/README.md) 构建候选版本，核对源码和成品后批准或驳回。静态应用可直接生成候选。npm 工程需要锁文件、产出 `dist/` 的 `npm run build` 脚本以及平台配置的离线 Docker 构建环境。发布命令再次核对已批准的字节，不会重新构建。
 
 同一应用 ID 的各版本归属同一发布者。发布新版本时递增 `version`。用户打开应用时，Studio 检查是否有更高且兼容的版本。同一发布者、应用 ID 和 `dataVersion` 下切换版本只更新 `app.json`。源清单省略 `dataVersion` 时默认为 1。
 

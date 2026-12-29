@@ -209,6 +209,29 @@ async function profileRequest(baseURL, segments, options) {
   return readJSONResponse(response)
 }
 
+export async function listAppSubmissions({ baseURL, queue, before, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', queue ? 'admin' : 'profile', 'app-submissions'])
+  if (queue) url.searchParams.set('queue', queue)
+  if (before) url.searchParams.set('before', before)
+  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { signal })))
+  if (!Array.isArray(page.submissions)) throw new Error('Submission list unavailable.')
+  return page
+}
+
+export async function submitApp({ baseURL, repository, signal }) {
+  return profileRequest(baseURL, ['app-submissions'], {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository }), signal
+  })
+}
+
+export async function reviewSubmission({ baseURL, id, status, feedback, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'admin', 'app-submissions', id])
+  return readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, feedback }), signal
+  })))
+}
+
 async function checkedSigningKey(key) {
   if (!key || typeof key.name !== 'string' || typeof key.labeled !== 'boolean' ||
       key.id !== await signingKeyID(key.format, key.public_key)) {
