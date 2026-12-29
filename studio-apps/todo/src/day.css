@@ -1,24 +1,12 @@
 .todo { --pine: #163e35; --green: #176652; --wash: #eef6f1; --muted: #5b7069 }
 .todo button.primary { background:var(--pine) }
 .todo button.primary:hover:not(:disabled) { background: #235948 }
-.todo :is(.toolbar,.pool,.dayline,.day-row,.focus-tools,.node>div) { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.todo :is(.toolbar,.pool,.dayline,.day-row,.node>div) { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .todo :is(.toolbar,.pool,.dayline) :is(input,select) { min-height:34px; border:1px solid var(--border); border-radius:7px; padding:5px 8px; background:white; max-width:100%; font-size:13px }
 .todo .dayline { margin:16px 0; justify-content:space-between; font-size:13px; color:var(--muted) }
 .todo .dayline div { background:#f3f6f4; border-radius:9px; padding:3px }
 .todo .dayline button { min-height:28px; font-size:12px; padding:4px 10px }
 .todo .dayline [aria-pressed=true] { background:white; color:var(--pine); box-shadow:0 1px 4px #143f3420 }
-.focus { padding:clamp(19px,4cqi,38px); border-radius:16px; background:linear-gradient(115deg,#133c34,#215848); color:white; overflow-wrap:anywhere }
-.focus .eyebrow { color:#d3ef9a; font-weight:600; font-size:13px; letter-spacing:.04em }
-.focus .focus-title { display:block; text-align:left; font-size:clamp(22px,3.7cqi,34px); font-weight:620; margin:13px 0 9px; line-height:1.4; padding:0; overflow-wrap:anywhere; max-width:100% }
-.focus-title span { opacity:.65; font-weight:400; font-size:.75em }
-.focus p { color:#d7e7df; margin-top:6px; font-size:13px }
-.focus .focus-tools,.focus .light { margin-top:24px }
-.focus .focus-tools button,.focus .light { background:#ffffff16; padding:9px 14px }
-.focus .focus-tools button:first-child { background:#d3f58b; color:#143f34; font-weight:630 }
-.focus button:hover:not(:disabled) { color:var(--pine); background:#effcd5 }
-.focus .focus-title:hover:not(:disabled) { background:transparent; color:#def8ba }
-.upcoming { display:flex; justify-content:flex-start; gap:12px; color:var(--pine); background:var(--wash); width:100%; padding:12px; text-align:left; overflow-wrap:anywhere; margin-top:8px }
-.upcoming strong { flex:none }
 .todo .day-row { padding:9px 0; gap:4px; border-bottom:1px solid #edf0ee }
 .day-row button:not(.row-name) { color:var(--green) }
 .day-row .row-name { display:grid; flex:1 1 150px; gap:3px; justify-content:start; text-align:left; font-size:14px; overflow-wrap:anywhere }
@@ -98,13 +86,12 @@
   .page .inline .note-tools { gap:4px }
 }
 @media(max-width:680px) {
-  .todo .focus-tools button { padding:8px }
   .slot-fields { grid-template-columns:minmax(125px,1fr) minmax(96px,1fr) }
   .todo dialog .editor { padding:12px }
   .todo .time-scroll { max-height:55vh }
 }
 .dashboard { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,31%,345px); align-items:start; gap:clamp(18px,3cqi,40px) }
-.todo .capture,.paper,.habit-panel:not(.compact) .habit { background:white; border:1px solid var(--border); border-radius:13px; box-shadow:0 2px 4px #25302503 }
+.todo .capture,.paper,.habit-panel .habit { background:white; border:1px solid var(--border); border-radius:13px; box-shadow:0 2px 4px #25302503 }
 .todo .capture { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:9px 13px 12px; color:var(--green) }
 .capture:focus-within { border-color:#70a58f; box-shadow:0 0 0 3px #40885610 }
 .entry-line,.capture-options,.between,.habit-name,.review-summary { display:flex; align-items:center; gap:8px }
@@ -112,11 +99,9 @@
 .entry-line input:focus { outline:none }
 .entry-line button { background:#e8f2eb; padding-inline:10px; flex:none; font-size:12px }
 .capture-options { margin-top:4px; flex-wrap:wrap; color:var(--muted); gap:5px; font-size:12px }
-.capture-options label:not(.pick-today) { display:flex; min-width:0 }
+.capture-options label { display:flex; min-width:0 }
 .capture-options label>span { display:none }
 .capture-options :is(select,input:not([type=checkbox])),.day-row select { border:0; padding:5px 6px; border-radius:6px; color:#315b4a; background:#eff4ee; max-width:min(190px,45cqi); font-size:12px; cursor:pointer; min-height:29px }
-.pick-today { display:flex; gap:5px; align-items:center; padding:4px 3px; cursor:pointer }
-.pick-today input { margin:0; accent-color:var(--green) }
 .daily-slip { position:sticky; top:16px; max-height:calc(100dvh - 32px); scrollbar-width:thin; overflow:auto; min-width:0; padding:2px 5px }
 .todo dialog.ticket-modal { width:min(392px,96vw); max-height:94dvh; padding:0 14px 4px; background:#f2f4ee; scrollbar-width:thin }
 .ticket-modal .close-ticket { position:sticky; top:0; margin-left:auto; display:flex; z-index:1; background:#f2f4ee; font-size:21px; padding-block:0 }
@@ -128,11 +113,9 @@
 .between { justify-content:space-between }
 .between strong { font-size:16px }
 .between small,.habit-name span { font:12px/1.5 Consolas,monospace; color:var(--muted) }
-.compact .between button { padding:0; font-weight:600; font-size:14px }
-.habit-panel:not(.compact) .habit { padding:14px 20px 20px; margin:12px 0 }
+.habit-panel .habit { padding:14px 20px 20px; margin:12px 0 }
 .habit-name .check { width:22px }
 .habit-name button { flex:1; justify-content:flex-start; padding:6px 0; overflow-wrap:anywhere; text-align:left; font-size:15px }
-.compact .habit-name button { font-size:14px; font-weight:400 }
 .habit-name .met { color:var(--green); font-weight:600 }
 .habit-name span { flex:none }
 .week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:10px }
@@ -155,16 +138,20 @@
   .entry-line { gap:4px }
   .entry-line input { font-size:13px }
   .week { gap:4px }
-  .habit-panel:not(.compact) .habit { padding:10px 12px 14px }
+  .habit-panel .habit { padding:10px 12px 14px }
   .todo .paper .row-name { flex-basis:calc(100% - 40px) }
   .todo .paper .day-row { justify-content:flex-end }
   .paper :is(.fold,.check) { width:32px }
 }
 @container board (max-width:400px) {
   .capture-options { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
-  .capture-options label:not(.pick-today) { min-width:0 }
+  .capture-options .capture-types { grid-column:1 / -1; margin:0 }
+  .capture-types button { flex:1 }
+  .capture-options label { min-width:0; white-space:nowrap }
+  .capture-options label:has(input[type=time]) { display:grid; gap:2px }
+  .capture-options input[type=date]+label:last-child { grid-column:1 / -1; display:flex }
+  .capture-options label input[type=time] { min-width:0 }
+  .capture-options>input[type=date] { grid-column:1 / -1; width:100%; max-width:none }
   .capture-options>select { width:100% }
   .capture-options label :is(select,input:not([type=checkbox])) { width:100%; max-width:none }
-  .capture-options .pick-today { flex:none }
-  .todo .focus .focus-tools { display:grid; grid-template-columns:1fr 1fr }
 }

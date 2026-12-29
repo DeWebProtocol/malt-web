@@ -1,16 +1,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import HabitView from './HabitView.vue'
 import TodoIcon from './TodoIcon.vue'
 import TicketCompleted from './TicketCompleted.vue'
 import { snapshot } from './history.mjs'
 import { duration, focusTime, ticketSummary, ticketTime } from './ticket.mjs'
 
 const props = defineProps({ state:Object, tree:Object, model:Object, now:Date, pending:Number, writable:Boolean })
-const emit = defineEmits(['open','show','pick','finish','remove','focus','habit','tick','end'])
+const emit = defineEmits(['open','show','pick','finish','remove','focus','end'])
 const date = computed(() => props.model.day)
 const summary = computed(() => ticketSummary(props.tree,props.model,props.now))
 const receipt = computed(() => snapshot(props.state,props.tree,date.value))
+const checked = computed(() => props.state.habits.filter(h=>h.dates.includes(date.value)))
 const lists = computed(() => new Map(props.state.lists.map(l => [l.id,l.name])))
 const running = computed(() => summary.value.items.find(t => t.ticketFocus?.day===date.value && t.ticketFocus.start))
 const time = ref(Date.now())
@@ -73,9 +73,11 @@ function available(t) {
       </div>
       <TicketCompleted :ticket="receipt" live :writable="writable" @open="emit('open',$event)"
         @reopen="emit('finish',tree.nodes.get($event))" />
-      <div class="dash"></div>
-      <HabitView compact :habits="state.habits" :day="date" :writable="writable"
-        @show="emit('show',$event)" @edit="emit('habit',$event)" @toggle="(id,d)=>emit('tick',id,d)" />
+      <template v-if="checked.length">
+        <div class="dash"></div>
+        <b>习惯完成 · {{ checked.length }}</b>
+        <div v-for="h in checked" :key="h.id" class="ticket-item"><span>✓</span><span class="item-link">{{ h.name }}</span></div>
+      </template>
       <div class="dash"></div>
       <div class="between totals">
         <span>未完项估时 {{ duration(summary.remaining) }}</span>

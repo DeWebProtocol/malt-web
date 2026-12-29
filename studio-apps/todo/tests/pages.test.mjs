@@ -59,7 +59,7 @@ it('uses one detail layer and restores its own original list on Back and Forward
   assert.equal(p.listId.value,'release')
   assert.deepEqual(p.renders.at(-1),{top:540,tab:'planned'})
   p.history.back()
-  assert.equal(p.view.value,'now')
+  assert.equal(p.view.value,'today')
   p.history.forward()
   p.history.forward()
   assert.equal(p.taskId.value,'4')
@@ -71,7 +71,7 @@ it('uses one detail layer and restores its own original list on Back and Forward
   p.navigate('list','release')
   assert.equal(p.listId.value,'release')
   p.history.back()
-  assert.equal(p.view.value,'now')
+  assert.equal(p.view.value,'today')
 })
 
 it('keeps a draft and its source on blocked Back, and never backs out of a direct link', () => {

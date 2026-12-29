@@ -2,6 +2,7 @@ import { buildTree } from './model.mjs'
 import { ticketTasks } from './ticket.mjs'
 import { shift } from './planner.mjs'
 import { inboxOf, taskKind } from './daily.mjs'
+import { repeats } from './schedule.mjs'
 
 const encoder = new TextEncoder()
 export const historyDays = 365
@@ -42,7 +43,7 @@ export function snapshot(state, tree, day, partial = false, moved = new Set()) {
     if (t.done && t.completedOn === day) add(t,'extra')
     else if (moved.has(t.id) && t.today === shift(day,1)) add(t,'moved')
   }
-  const habits = state.habits.filter(h => !partial || h.dates.includes(day))
+  const habits = state.habits.filter(h => h.dates.includes(day) || (!partial && (!h.schedule || repeats(h,day))))
     .map(h => ({ id:h.id, name:h.name, checked:h.dates.includes(day) }))
   let focus = 0, interrupted = false
   for (const {ticketFocus:timer} of state.tasks) {

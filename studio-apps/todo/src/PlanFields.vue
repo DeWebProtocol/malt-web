@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { clock, parseClock, dayKey, shift, addMinutes } from './planner.mjs'
-const props = defineProps({ tree: Object, target: Object, plan: Object, branch: Boolean })
+const props = defineProps({ tree: Object, target: Object, plan: Object, branch: Boolean, date:String })
 const plan = props.plan
 const search = ref('')
 const choices = computed(() => [...props.tree.nodes.values()].filter(t =>
@@ -9,7 +9,7 @@ const choices = computed(() => [...props.tree.nodes.values()].filter(t =>
 function slot() {
   const last = plan.slots.at(-1)
   const start = last ? last.start + last.duration : 540
-  plan.slots.push({ id: crypto.randomUUID(), day: last ? shift(last.day, start >= 1440 ? 1 : 0) : dayKey(new Date()),
+  plan.slots.push({ id: crypto.randomUUID(), day: last ? shift(last.day, start >= 1440 ? 1 : 0) : props.date || dayKey(new Date()),
     start: start % 1440, duration: Math.min(1440 - start % 1440, plan.minutes || 30) })
 }
 let suggested = ''
@@ -50,7 +50,7 @@ function stageChanged(event) {
     </div>
     <div v-for="(s,i) in plan.slots" :key="s.id" class="slot-fields">
       <label>日期<input type="date" v-model="s.day"></label>
-      <label>开始<input type="time" :value="clock(s.start)" @input="s.start = parseClock($event.target.value)"></label>
+      <label>开始<input type="time" :value="clock(s.start)" @change="s.start = parseClock($event.target.value)"></label>
       <label>分钟<input type="number" min="1" max="1440" v-model.number="s.duration"></label>
       <button aria-label="移除时段" @click="plan.slots.splice(i,1)">×</button>
     </div>

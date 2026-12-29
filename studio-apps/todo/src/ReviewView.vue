@@ -1,11 +1,12 @@
 <script setup>
 import { computed } from 'vue'
 import { shift } from './planner.mjs'
+import { repeats } from './schedule.mjs'
 import TicketHistory from './TicketHistory.vue'
 
 const props = defineProps({ model:Object, tree:Object, state:Object, writable:Boolean, pending:Number })
 const emit = defineEmits(['open','patch','show','ticket'])
-const habits = computed(() => props.state.habits)
+const habits = computed(() => props.state.habits.filter(h=>repeats(h,props.model.day) || h.dates.includes(props.model.day)))
 const day = computed(() => props.model.day)
 const tomorrow = computed(() => shift(day.value,1))
 const finished = computed(() => props.tree.leaves.filter(t => t.done && t.completedOn===day.value))

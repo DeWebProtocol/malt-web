@@ -82,7 +82,7 @@ function stop() { over.value = ''; moving.value = null }
       <div v-if="dragged?.children.length && c.id!==moving.from" class="batch-preview">
         {{ previews[c.id] ? (previews[c.id].skipped ? '保留 '+previews[c.id].skipped+' 项受限任务' : '整卡移动') : '请先处理前置、等待或验收任务' }}
       </div>
-      <article v-for="t in groups[c.id]" :key="t.id" class="work-card" :class="{moving:moving?.id===t.id}"
+      <article v-for="t in groups[c.id]" :key="t.id" :data-work="t.id" class="work-card" :class="{moving:moving?.id===t.id}"
         :draggable="!mobile && canMove(t)" @dragstart="drag($event,t)" @dragend="stop"
         @click="openBackground($event,open,t.id)">
         <div class="card-head">
@@ -109,7 +109,7 @@ function stop() { over.value = ''; moving.value = null }
         <p v-if="c.id==='todo' && t.description" class="card-desc">{{ summary(t.description) }}</p>
         <template v-if="c.id==='doing' && t.children.length">
           <div class="card-checklist" :aria-label="t.title+'子任务'" role="group">
-            <div v-for="child in checklist(t,expanded)" :key="child.id" class="check-item"
+            <div v-for="child in checklist(t,expanded)" :key="child.id" :data-work="child.id" class="check-item"
               :style="{ '--indent':child.path.length-t.path.length-1 }"
               @click.stop="openBackground($event,open,child.id)">
               <input type="checkbox" :checked="child.done" :indeterminate="!child.done && child.finished>0"
@@ -134,6 +134,7 @@ function stop() { over.value = ''; moving.value = null }
 </template>
 
 <style>
+.kanban .work-started { outline:2px solid var(--green); outline-offset:2px; border-radius:7px }
 .todo .board-filter { max-width:min(40cqi,210px); font-size:13px; min-height:34px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:white }
 .todo .board-heading>div:has(.board-filter) { display:flex; align-items:center; gap:10px }
 .kanban { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) minmax(0,.85fr); gap:12px }

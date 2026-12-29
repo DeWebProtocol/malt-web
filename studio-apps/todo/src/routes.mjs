@@ -5,8 +5,8 @@ import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 export function readPage(hash) {
   const match = /^#\/(list|task)\/([a-z0-9-]{1,64})$/.exec(hash)
   if (match) return { view: match[1], id: match[2] }
-  const view = hash ? hash.slice(2) : 'now'
-  return { view: ['now','today','inbox','board','calendar','graph','next','habits','review'].includes(view) ? view : 'tree', id: null }
+  const view = !hash || hash==='#/now' ? 'today' : hash.slice(2)
+  return { view: ['today','inbox','board','calendar','graph','next','habits','review'].includes(view) ? view : 'tree', id: null }
 }
 
 // A detail is one history layer above its source. Following a subtask or
@@ -16,7 +16,7 @@ export function createPages(win, editing, blocked, snapshot, render) {
   const { location, history } = win
   const session = crypto.randomUUID()
   const initial = readPage(location.hash)
-  const entry = shallowRef({ ...initial, session, hash:location.hash || '#/now' })
+  const entry = shallowRef({ ...initial, session, hash:location.hash || '#/today' })
   const returning = shallowRef(false)
   const source = computed(() => entry.value.source ?? { view:'tree', id:null })
   const taskId = computed(() => entry.value.view === 'task' ? entry.value.id : null)
@@ -66,7 +66,7 @@ export function createPages(win, editing, blocked, snapshot, render) {
       return
     }
     const saved = history.state
-    const hash = location.hash || '#/now'
+    const hash = location.hash || '#/today'
     display(saved?.session === session && saved.hash === hash ? saved : { ...readPage(hash), hash, session })
   }
   return { taskId, listId, flat, navigate, view, source, returning, backToSource, restore }

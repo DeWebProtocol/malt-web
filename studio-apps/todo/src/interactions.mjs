@@ -6,6 +6,30 @@ export function openBackground(event, open, id) {
   }
 }
 
+// A native dialog's backdrop targets the dialog itself. Require the press
+// and release outside, so selecting text or clicking padding never cancels.
+export function dialogBackdrop() {
+  let pressed
+  return event => {
+    const dialog = event.target
+    const bounds = dialog instanceof HTMLDialogElement && dialog.getBoundingClientRect()
+    const point = event.changedTouches?.[0] ?? event
+    const outside = bounds && (point.clientX < bounds.left || point.clientX > bounds.right ||
+      point.clientY < bounds.top || point.clientY > bounds.bottom)
+    if (event.type==='pointerdown') {
+      pressed = outside && event.button===0 ? dialog : null
+    } else {
+      if (outside && pressed===dialog && dialog.open) {
+        // A tap after a touch drag may have no click. Suppress a delayed
+        // synthetic click on the content exposed by dismissing the dialog.
+        if (event.type==='touchend' && event.cancelable) event.preventDefault()
+        if (dialog.dispatchEvent(new Event('cancel',{cancelable:true}))) dialog.close()
+      }
+      pressed = null
+    }
+  }
+}
+
 // A field left at its original display value must preserve the stored value,
 // including an omitted optional field on an older record.
 export function changedFields(initial, current) {

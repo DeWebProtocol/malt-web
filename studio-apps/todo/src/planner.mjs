@@ -78,8 +78,8 @@ export function project(tree, now, energy = 'normal', simple = null) {
     const scheduled = events.some(e => chain.includes(e.task.id))
     const due = chain.map(id => tree.nodes.get(id).dueDate).filter(Boolean).sort()[0]
     const urgent = due && due <= day
-    const selected = t.today === day
-    if (!current && !review && !follow && t.today > day) continue
+    const selected = (t.today || [...t.path].reverse().map(id=>tree.nodes.get(id).today).find(Boolean)) === day
+    if (!review && !follow && t.today > day && !t.slots?.some(s=>s.day===day)) continue
     if (!current && !urgent && !review && !follow && !selected && !t.inProgress && chain.some(id =>
       tree.nodes.get(id).slots?.some(s => s.day > day || (s.day === day && s.start > time)))) continue
     const duration = estimate(t)
@@ -106,8 +106,15 @@ export function project(tree, now, energy = 'normal', simple = null) {
     picks.push({ task: t, score, duration, current, reason: reason.join(' · '), action: follow ? '跟进' : review ? '验收' : '执行' })
   }
   picks.sort((a,b) => b.score - a.score || (a.task.dueDate || 'z').localeCompare(b.task.dueDate || 'z') || a.task.order - b.task.order)
-  const today = tree.leaves.filter(t => t.done ? t.completedOn === day :
-    t.today === day || t.dueDate === day || t.slots?.some(s => s.day === day) ||
-    t.stage==='review' || (t.stage==='waiting' && checkAt(t) && checkAt(t)<=at))
+  const today = tree.leaves.filter(t => {
+    if (t.done) return t.completedOn === day
+    if (t.today===day || t.dueDate===day || t.slots?.some(s=>s.day===day) || t.stage==='review' ||
+        (t.stage==='waiting' && checkAt(t) && checkAt(t)<=at)) return true
+    if (t.today>day) return false
+    return t.inProgress || t.path.some(id=>{
+      const parent = tree.nodes.get(id)
+      return parent.today===day || parent.dueDate===day || parent.slots?.some(s=>s.day===day)
+    })
+  })
   return { events, today, waiting, picks, gap, nextEvent, day }
 }

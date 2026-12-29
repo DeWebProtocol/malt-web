@@ -19,8 +19,9 @@ function plan(...items) {
 }
 const view = (s, energy) => project(buildTree(s.tasks), now, energy)
 
-it('opens Now first and protects deep work when there is room for it', () => {
-  assert.equal(readPage('').view,'now')
+it('opens Today first and protects deep work when there is room for it', () => {
+  assert.equal(readPage('').view,'today')
+  assert.equal(readPage('#/now').view,'today')
   const state = plan({ title:'写论文', priority:1 }, { title:'回复邮件' }, {})
   assert.equal(estimate(state.tasks[0]),60)
   assert.equal(view(state).picks[0].task.id,'t0')

@@ -31,7 +31,11 @@ export function workViews(tree, inbox) {
   const projects = { ...tree, roots:tree.roots.filter(project), leaves:tree.leaves.filter(project),
     next:tree.next.filter(project) }
   const actions = { ...tree, roots:tree.roots.filter(action), leaves:tree.leaves.filter(action) }
-  return { projects, actions, simple }
+  // Starting an ordinary action makes it visible on the board without
+  // requiring a project or polluting the project tree.
+  const onBoard = t => project(t) || (kind(t)==='simple' && (t.inProgress || t.onBoard))
+  const board = { ...tree, roots:tree.roots.filter(onBoard), leaves:tree.leaves.filter(onBoard) }
+  return { projects, actions, simple, board }
 }
 
 export function classify(state, task, listId, date = '') {
@@ -59,10 +63,11 @@ export function destination(state, id, name = '') {
   return [{ ...state, lists: [...state.lists,inbox] },id]
 }
 
-export function capture(state, { title, listId = inboxOf(state).id, parentId = null, today, name }) {
+export function capture(state, { title, listId = inboxOf(state).id, parentId = null, today, name, slot }) {
   if (today && listId === inboxOf(state).id && !parentId) listId = everyday
   const [base, id] = destination(state,listId,name)
   const next = addTasks(base,{ title, listId:id, parentId, priority:parentId ? 'inherit' : 0, dueDate:null })
+  if (slot) return editTask(next,next.tasks.at(-1).id,{ today:slot.day, slots:[slot] })
   return today ? editTask(next,next.tasks.at(-1).id,{ today }) : next
 }
 

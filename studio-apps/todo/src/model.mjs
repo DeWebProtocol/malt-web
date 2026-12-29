@@ -45,6 +45,7 @@ export function validateTodo(value) {
         ![0, 1, 2, 3, 'inherit'].includes(priority) || (!parentId && priority === 'inherit') ||
         !(dueDate === null || validDay(dueDate)) || typeof completed !== 'boolean' ||
         (task.doing !== undefined && typeof task.doing !== 'boolean') ||
+        (task.onBoard !== undefined && typeof task.onBoard !== 'boolean') ||
         !Number.isSafeInteger(order) || order < 0) throw new Error('任务数据无效。')
     const { slots = [], dependsOn = [], minutes = 0, energy = 'auto', stage = 'ready',
       waitingFor = '', expected = '', followUp = '', today = '', deferred = '' } = task
@@ -74,6 +75,13 @@ export function validateTodo(value) {
       !h.dates.every(validDay) || new Set(h.dates).size !== h.dates.length) ||
       new Set(habits.map(h => h.id)).size !== habits.length) throw new Error('请检查习惯名称、每周目标及打卡日期。')
   if (new Set(habits.map(h => h.name)).size !== habits.length) throw new Error('习惯名称重复。')
+  for (const { schedule:s, goal } of habits) {
+    if (s === undefined) continue
+    if (!validDay(s?.from) || !Array.isArray(s.days) || s.days.length!==goal || new Set(s.days).size!==goal ||
+        !s.days.every(d=>Number.isInteger(d) && d>=1 && d<=7) ||
+        !Number.isInteger(s.start) || s.start<0 || !Number.isInteger(s.duration) || s.duration<1 ||
+        s.start+s.duration>1440) throw new Error('请检查习惯的重复日期和时间。')
+  }
   if (new TextEncoder().encode(JSON.stringify(habits)).length > 65536) throw new Error('习惯记录已满，无法继续添加。')
   const { tickets = [] } = value
   const statuses = ['open','done','waiting','review','moved','extra','unknown']
