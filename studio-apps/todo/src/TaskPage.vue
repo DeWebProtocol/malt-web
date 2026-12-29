@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import TaskEditor from './TaskEditor.vue'
 import { priorities, maxDepth } from './model.mjs'
+import { checkAt, clock } from './planner.mjs'
 import { renderNote } from './markdown.mjs'
 
 const props = defineProps({
   task: Object, state: Object, tree: Object, editor: Object,
   writable: Boolean, undo: Boolean
 })
-defineEmits(['open', 'list', 'start', 'save', 'undo', 'cancel', 'toggle'])
+defineEmits(['open', 'list', 'start', 'save', 'undo', 'cancel', 'toggle','patch'])
 const list = computed(() => props.state.lists.find(item => item.id === props.task.listId))
 const html = computed(() => renderNote(props.task.description))
 </script>
@@ -30,13 +31,26 @@ const html = computed(() => renderNote(props.task.description))
       </div>
     </div>
     <div class="meta">
-      <button v-if="!task.children.length" :disabled="!writable || !!editor" @click="$emit('toggle')">
-        {{ task.done ? '✓ 已完成 · 重新打开' : '标记完成' }}
+      <button v-if="!task.children.length" :disabled="!writable || !!editor || (!task.done && (!!task.blockers.length || task.stage==='waiting'))" @click="$emit('toggle')">
+        {{ task.done ? '✓ 已完成 · 重新打开' : task.stage==='review' ? '验收通过' : '标记完成' }}
       </button>
       <span v-else>{{ task.finished }} / {{ task.total }} 项完成</span>
       <span>{{ priorities[task.effective] }}</span>
       <time v-if="task.dueDate">{{ task.dueDate }} 截止</time>
     </div>
+    <template v-if="!editor">
+      <div class="meta" v-if="!task.done && (task.stage==='waiting' || task.stage==='review')">
+        <span>{{ task.stage==='waiting'?'等待结果':'待验收' }} · {{ task.waitingFor }}</span>
+        <span v-if="task.stage==='waiting' && checkAt(task)">{{ checkAt(task).replace('T',' ') }} 跟进</span>
+        <button v-if="writable && task.stage==='waiting'" @click="$emit('patch',{stage:'review'})">收到结果</button>
+      </div>
+      <div class="meta" v-for="id in task.prerequisites" :key="id">
+        <button @click="$emit('open',id)">{{ tree.nodes.get(id).done?'✓ 前置已完成':'等待前置任务' }} · {{ tree.nodes.get(id).title }}</button>
+      </div>
+      <div class="meta" v-for="s in task.slots" :key="s.id">
+        <button :disabled="!writable" @click="$emit('start','edit',task.id)">{{ s.day }}　{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</button>
+      </div>
+    </template>
     <TaskEditor v-if="editor?.action === 'edit'" :editor="editor" :tree="tree" :state="state"
       @save="(value, id) => $emit('save', value, id)" @cancel="$emit('cancel')" />
     <template v-else>

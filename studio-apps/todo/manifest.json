@@ -1,9 +1,9 @@
 {
   "id": "studio.todo",
   "name": "Todo",
-  "version": "0.0.8",
-  "description": "用 Markdown 记录任务详情，拖动任务组织层级，按优先级和截止日期规划下一步。",
+  "version": "0.0.9",
+  "description": "打开就知道现在做什么。用任务树与依赖图拆解目标，拖动日程，跟进等待与验收。",
   "api": 1,
   "entry": "index.html",
-  "dataVersion": 1
+  "dataVersion": 2
 }

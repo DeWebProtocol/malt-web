@@ -5,7 +5,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 export function readPage(hash) {
   const match = /^#\/(list|task)\/([a-z0-9-]{1,64})$/.exec(hash)
   if (match) return { view: match[1], id: match[2] }
-  return { view: hash === '#/next' ? 'next' : 'tree', id: null }
+  const view = hash ? hash.slice(2) : 'now'
+  return { view: ['now','today','calendar','graph','waiting','next'].includes(view) ? view : 'tree', id: null }
 }
 
 export function usePages(editing, blocked) {
@@ -30,5 +31,5 @@ export function usePages(editing, blocked) {
   }
   onMounted(() => window.addEventListener('popstate', restore))
   onUnmounted(() => window.removeEventListener('popstate', restore))
-  return { taskId, listId, flat, navigate }
+  return { taskId, listId, flat, navigate, view: computed(() => route.value.view) }
 }

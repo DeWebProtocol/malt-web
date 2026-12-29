@@ -18,7 +18,7 @@ function text(value, max) {
   return typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max
 }
 
-function validDay(day) {
+export function validDay(day) {
   return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !day.startsWith('0000') &&
     Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day
 }
@@ -38,13 +38,28 @@ export function validateTodo(value) {
   if (ids.size !== lists.length || new Set(lists.map(l => l.name)).size !== lists.length) {
     throw new Error('清单重复。')
   }
-  const tasks = value.tasks.map(({ id, listId, parentId, title, description, priority, dueDate, completed, order }) => {
+  const tasks = value.tasks.map(task => {
+    const { id, listId, parentId, title, description, priority, dueDate, completed, order } = task
     if (!validId(id) || !ids.has(listId) || !(parentId === null || validId(parentId)) ||
         !text(title, 140) || typeof description !== 'string' || description.length > 2000 ||
         ![0, 1, 2, 3, 'inherit'].includes(priority) || (!parentId && priority === 'inherit') ||
         !(dueDate === null || validDay(dueDate)) || typeof completed !== 'boolean' ||
         !Number.isSafeInteger(order) || order < 0) throw new Error('任务数据无效。')
-    return { id, listId, parentId, title, description, priority, dueDate, completed, order }
+    const { slots = [], dependsOn = [], minutes = 0, energy = 'auto', stage = 'ready',
+      waitingFor = '', expected = '', followUp = '', today = '', deferred = '' } = task
+    if (!Array.isArray(slots) || slots.length > 48 ||
+        slots.some(s => !validId(s?.id) || !validDay(s.day) || !Number.isInteger(s.start) || s.start < 0 ||
+          !Number.isInteger(s.duration) || s.duration < 1 || s.start + s.duration > 1440) ||
+        new Set(slots.map(s => s.id)).size !== slots.length) throw new Error('时段无效。请在同一天内安排，单任务最多 48 段。')
+    if (!Array.isArray(dependsOn) || dependsOn.length > 50 || !dependsOn.every(validId) ||
+        new Set(dependsOn).size !== dependsOn.length) throw new Error('前置任务无效，最多 50 项。')
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440 ||
+        !['auto','light','deep'].includes(energy) || !['ready','waiting','review'].includes(stage) ||
+        typeof waitingFor !== 'string' || waitingFor.length > 140 ||
+        [expected, followUp, deferred].some(v => v !== '' && (typeof v !== 'string' ||
+          !validDay(v.slice(0,10)) || !/^.{10}T([01]\d|2[0-3]):[0-5]\d$/.test(v))) ||
+        (today !== '' && !validDay(today))) throw new Error('请检查预计用时、状态和跟进时间。')
+    return { ...task }
   }).sort((a,b) => a.order - b.order || a.id.localeCompare(b.id))
   buildTree(tasks)
   return { lists, tasks }
@@ -90,7 +105,28 @@ export function buildTree(tasks) {
   }
   for (const root of roots) walk(root, [], 0)
   if (visited !== tasks.length) throw new Error('不能把任务移到自己的下级。')
-  const next = leaves.filter(t => !t.done).sort((a, b) =>
+  // A parent requires all its leaves. Each leaf inherits every ancestor's
+  // prerequisites. Validate both kinds of edges together before projecting.
+  const visiting = new Set(), checked = new Set()
+  function check(t) {
+    if (checked.has(t)) return
+    if (visiting.has(t)) throw new Error('任务之间不能循环依赖。')
+    visiting.add(t)
+    t.children.forEach(check)
+    for (const id of t.prerequisites) {
+      if (!nodes.has(id)) throw new Error('找不到前置任务，请先解除依赖。')
+      check(nodes.get(id))
+    }
+    visiting.delete(t)
+    checked.add(t)
+  }
+  for (const t of nodes.values()) {
+    t.prerequisites = [...new Set([...t.path, t.id].flatMap(id => nodes.get(id).dependsOn ?? []))]
+    t.blockers = t.prerequisites.filter(id => !nodes.get(id)?.done)
+    if (t.children.length && ['waiting','review'].includes(t.stage)) throw new Error('请先恢复执行，再拆分等待或待验收的任务。')
+  }
+  nodes.forEach(check)
+  const next = leaves.filter(t => !t.done && !t.blockers.length && t.stage !== 'waiting').sort((a, b) =>
     (a.effective || 4) - (b.effective || 4) || (a.dueDate || 'z').localeCompare(b.dueDate || 'z'))
   return { roots, nodes, leaves, next }
 }

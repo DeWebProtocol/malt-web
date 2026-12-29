@@ -1,0 +1,79 @@
+.todo { --pine: #163e35; --green: #176652; --wash: #eef6f1; --muted: #5b7069 }
+.todo main { max-width: 1400px }
+.todo .workspace { min-height: min(78vh,850px); align-content:start }
+.todo .logo { background: #d4f487; color: var(--pine) }
+.todo nav button[aria-pressed=true],.todo button.primary { background: var(--pine) }
+.todo button.primary:hover:not(:disabled) { background: #235948 }
+.todo :is(.toolbar,.pool,.dayline,.day-row,.capture,.focus-tools,.node>div) { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.todo :is(.toolbar,.pool,.dayline) :is(input,select) { min-height:34px; border:1px solid var(--border); border-radius:7px; padding:5px 8px; background:white; max-width:100%; font-size:13px }
+.todo .dayline { margin:16px 0; justify-content:space-between; font-size:13px; color:var(--muted) }
+.todo .dayline div { background:#f3f6f4; border-radius:9px; padding:3px }
+.todo .dayline button { min-height:28px; font-size:12px; padding:4px 10px }
+.todo .dayline [aria-pressed=true] { background:white; color:var(--pine); box-shadow:0 1px 4px #143f3420 }
+.todo .capture { flex-wrap:nowrap; border:1px solid #d7e3de; border-radius:10px; padding:6px 8px 6px 14px; color:var(--green); background:#fafcfb }
+.capture span { font-size:19px }
+.capture input { flex:1; background:transparent; border:0; padding:6px; color:var(--ink) }
+.capture:focus-within { outline:2px solid #6b9f8a }
+.capture input:focus { outline:none }
+.focus { padding:clamp(19px,4cqi,38px); border-radius:16px; background:linear-gradient(115deg,#133c34,#215848); color:white; overflow-wrap:anywhere }
+.focus .eyebrow { color:#d3ef9a; font-weight:600; font-size:13px; letter-spacing:.04em }
+.focus .focus-title { display:block; text-align:left; font-size:clamp(22px,3.7cqi,34px); font-weight:620; margin:13px 0 9px; line-height:1.4; padding:0; overflow-wrap:anywhere; max-width:100% }
+.focus-title span { opacity:.65; font-weight:400; font-size:.75em }
+.focus p { color:#d7e7df; margin-top:6px; font-size:13px }
+.focus .focus-tools,.focus .light { margin-top:24px }
+.focus .focus-tools button,.focus .light { background:#ffffff16; padding:9px 14px }
+.focus .focus-tools button:first-child { background:#d3f58b; color:#143f34; font-weight:630 }
+.focus button:hover:not(:disabled) { color:var(--pine); background:#effcd5 }
+.focus .focus-title:hover:not(:disabled) { background:transparent; color:#def8ba }
+.upcoming { display:flex; justify-content:flex-start; gap:12px; color:var(--pine); background:var(--wash); width:100%; padding:12px; text-align:left; overflow-wrap:anywhere; margin-top:8px }
+.upcoming strong { flex:none }
+.todo .day-row { padding:9px 0; gap:4px; border-bottom:1px solid #edf0ee }
+.day-row button:not(.row-name) { color:var(--green) }
+.day-row .row-name { display:grid; flex:1 1 150px; gap:3px; justify-content:start; text-align:left; font-size:14px; overflow-wrap:anywhere }
+.row-name strong { font-weight:550 }
+.todo dialog { padding:0; border:0; border-radius:14px; width:min(620px,94vw); max-height:90vh; color:var(--ink); box-shadow:0 20px 80px #142a2150; background:#f6f8fa }
+.todo dialog::backdrop { background:#122b244c }
+.todo dialog .editor { border:0; margin:0; padding:20px }
+.todo dialog [role=alert] { padding:12px 20px }
+.todo .editor>.actions { position:sticky; bottom:0; background:#f6f8fa; padding:8px 0; width:100%; z-index:1 }
+.plan-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.plan-fields label,.plan-fields summary { font-size:12px; color:#48555f }
+.plan-fields summary { cursor:pointer; padding:8px 0; font-weight:600 }
+.options { max-height:160px; overflow:auto }
+.options label { display:flex; align-items:center; gap:8px; padding:7px 0 }
+.todo .options input { width:17px; height:17px; flex:none }
+.slot-fields { display:grid; grid-template-columns:minmax(136px,1.5fr) minmax(100px,1fr) minmax(70px,.7fr) 34px; gap:6px; align-items:end }
+.todo .slot-fields input { padding:6px; min-height:38px; min-width:0 }
+.todo .toolbar { gap:5px; margin-bottom:10px }
+.todo .calendar .pool { flex-wrap:nowrap; overflow:auto; padding:4px 0 10px }
+.pool button { background:var(--wash); color:var(--pine); flex:none; max-width:190px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:grab }
+.pool input { position:sticky; left:0; z-index:1; flex:none; width:100px }
+.pool [aria-pressed=true] { background:var(--pine); color:white }
+.todo .chooser { background:var(--wash); padding:8px; margin:8px 0 }
+.time-scroll,.graph { max-height:64vh; overflow:auto; margin-top:10px; border:1px solid var(--border); border-radius:10px; overscroll-behavior:contain }
+.time-grid { display:grid; grid-template-columns:50px repeat(var(--days),minmax(122px,1fr)); min-width:calc(50px + var(--days)*122px) }
+.date-head { background:white; font-size:12px; text-align:center; padding:10px 0; position:sticky; top:0; z-index:3; border-bottom:1px solid var(--border) }
+.date-head.live { background:var(--wash); color:var(--green); font-weight:700 }
+.scale small { display:block; height:calc(60 * var(--px)); padding:3px; font-size:11px; text-align:center }
+.day-col { position:relative; border-left:1px solid var(--border); cursor:crosshair; background:repeating-linear-gradient(to bottom,#dbe5df 0 1px,transparent 1px calc(var(--px)*60)),repeating-linear-gradient(to bottom,#eff3f0 0 1px,transparent 1px calc(var(--px)*15)) }
+.day-col .block,.shadow-slot { position:absolute; display:block; text-align:left; min-height:0; padding:4px 6px; background:#d6eee3; color:#164e40; border-left:3px solid #258363; border-radius:5px; font-size:12px; overflow:hidden; overflow-wrap:anywhere; cursor:grab; line-height:1.5 }
+.day-col .block:hover:not(:disabled) { background:#bbe6d5 }
+.day-col .complete,.graph .complete { background:#f2f4f3; color:#63716d }
+.shadow-slot { z-index:2; left:0; right:0; min-height:30px; pointer-events:none; background:#ddf5acdd }
+.now-line { position:absolute; border-top:2px solid #ed7352; width:100%; z-index:1; pointer-events:none }
+.graph { padding:14px; background:radial-gradient(#d6e3de 1px,transparent 1px) 0 0 / 17px 17px #f8fbf9 }
+.node { position:absolute; width:182px; height:80px; background:white; border:1px solid #9dc7b9; border-radius:10px; padding:6px 8px; box-shadow:0 2px 4px #123d3410 }
+.node.blocked { border-color:#dab183 }
+.node>button { display:block; text-align:left; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:610; padding:4px }
+.node>div button { min-height:27px; padding:3px; color:var(--green); font-size:12px }
+.node small { margin-right:auto }
+@media(max-width:680px) {
+  .todo nav { flex-wrap:nowrap; scrollbar-width:thin; overflow-x:auto; padding-bottom:5px }
+  .todo nav button { flex:none; white-space:nowrap; max-width:180px }
+  .todo .focus-tools button { padding:8px }
+  .todo .capture { gap:0; padding:3px 5px }
+  .todo .capture input { font-size:13px }
+  .slot-fields { grid-template-columns:minmax(125px,1fr) minmax(96px,1fr) }
+  .todo dialog .editor { padding:12px }
+  .todo .time-scroll { max-height:55vh }
+}

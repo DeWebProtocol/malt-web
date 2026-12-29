@@ -2,12 +2,15 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { validateTodo } from './model.mjs'
 
 function same(a, b) {
-  return a === b || JSON.stringify(a) === JSON.stringify(b)
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]))
 }
 
 // Render the latest edit immediately. Keep only one batch in flight
 // and diff the latest local tree against its verified snapshot on the next save.
-export function useTodoEdits(props, applied, reset) {
+export function useTodoEdits(props, applied, reset, editing = () => false) {
   const state = shallowRef(props.state)
   const undo = shallowRef(null)
   const error = ref('')
@@ -31,12 +34,12 @@ export function useTodoEdits(props, applied, reset) {
     if (same(verified, expected) || same(verified, state.value)) {
       failure.value = ''
       conflict.value = false
-    } else if (expected || !same(state.value, previous)) {
+    } else if (expected || editing() || !same(state.value, previous)) {
       // Keep the local work visible, but never replay it over another writer.
       conflict.value = true
       failure.value = '远端任务已变化。本页修改尚未保存，请先复制需要保留的内容。'
       undo.value = null
-      reset()
+      if (!editing()) reset()
     } else {
       discard()
     }

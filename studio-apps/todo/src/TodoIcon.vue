@@ -1,6 +1,11 @@
 <script setup>
 defineProps({ name: { type: String, required: true }, size: { type: Number, default: 18 } })
 const paths = {
+  now: 'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',
+  today: 'M4 4h16v16H4zM4 9h16M8 2v4M16 2v4m-7 8 2 2 4-4',
+  calendar: 'M4 4h16v16H4zM4 9h16M4 14h16M10 9v11M15 9v11',
+  waiting: 'M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5',
+  graph: 'M3 4h6v5H3zM3 15h6v5H3zM15 9h6v6h-6zM9 6l6 5M9 18l6-5',
   grip: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
   todo: 'm3 6 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M13 6h8m-8 7h8m-8 7h8',
   tasks: 'M4 4v14h6M4 11h6M10 4h11M14 11h7M14 18h7',

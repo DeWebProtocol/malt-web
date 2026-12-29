@@ -6,14 +6,14 @@ import { addTasks, editTask } from '../src/model.mjs'
 import { todoChanges } from '../src/records.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 
-function fixture() {
+function fixture(editing) {
   const saves = []
   const events = []
   const props = shallowReactive({
     state: sampleTodo(), writable: true, busy: false,
     save: async next => { saves.push(next) }
   })
-  const edits = useTodoEdits(props, focus => events.push(['applied', focus]), () => events.push(['reset']))
+  const edits = useTodoEdits(props, focus => events.push(['applied', focus]), () => events.push(['reset']), editing)
   return { props, events, saves, ...edits }
 }
 
@@ -166,4 +166,27 @@ it('does not retry an edit undone before admission failed', async () => {
   await first
   assert.equal(dirty.value, false)
   assert.equal(failure.value, '')
+})
+
+it('preserves an open draft on a concurrent update and refuses to submit stale fields', async () => {
+  const { props, state, conflict, events, saves, change, discard } = fixture(() => true)
+  const old = state.value
+  props.state = editTask(old, '4', { title: 'Changed elsewhere' })
+  await nextTick()
+  assert.ok(conflict.value)
+  assert.equal(state.value, old)
+  assert.deepEqual(events, [])
+  await change(editTask(old, '4', { title: 'Stale' }))
+  assert.equal(saves.length, 0)
+  discard()
+  assert.equal(state.value, props.state)
+})
+
+it('recognizes a confirmed snapshot even if the host reordered object keys', async () => {
+  const { props, state, conflict, change, dirty } = fixture()
+  await change(editTask(state.value, '4', { dependsOn: ['5'] }))
+  props.state = { tasks: state.value.tasks.map(t => Object.fromEntries(Object.entries(t).reverse())), lists: state.value.lists }
+  await nextTick()
+  assert.equal(conflict.value, false)
+  assert.equal(dirty.value, false)
 })

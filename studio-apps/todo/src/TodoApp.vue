@@ -1,13 +1,18 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import DayView from './DayView.vue'
+import CalendarBoard from './CalendarBoard.vue'
+import TaskGraph from './TaskGraph.vue'
+import { project, clock, checkAt } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
 import { usePages } from './routes.mjs'
 import { summary } from './markdown.mjs'
 import TaskEditor from './TaskEditor.vue'
 import TodoIcon from './TodoIcon.vue'
-import { addList, buildTree, calendarDay, editTask, moveTask, maxDepth, priorities } from './model.mjs'
+import { addTasks, addList, buildTree, calendarDay, editTask, moveTask, maxDepth, priorities } from './model.mjs'
 import { useTodoEdits } from './edits.mjs'
 import './todo.css'
+import './day.css'
 
 const props = defineProps({
   state: { type: Object, required: true }, writable: Boolean, busy: Boolean,
@@ -15,8 +20,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['editing'])
 const editor = ref(null)
-const { listId, taskId, flat, navigate } = usePages(editor, () => { error.value = '请先保存或取消编辑。' })
-const { state, change, undo, error, dirty, failure, conflict, retry, discard } = useTodoEdits(props, applyEdit, cancel)
+const { listId, taskId, flat, navigate, view } = usePages(editor, () => { error.value = '请先保存或取消编辑。' })
+const { state, change, undo, error, dirty, failure, conflict, retry, discard } = useTodoEdits(props, applyEdit, cancel, () => !!editor.value)
 const writable = computed(() => props.writable && !conflict.value)
 const tree = computed(() => buildTree(state.value.tasks))
 const page = computed(() => tree.value.nodes.get(taskId.value))
@@ -26,9 +31,40 @@ const listName = ref('')
 const listField = ref(null)
 const collapsed = ref(new Set(props.preview ? ['7'] : []))
 const highlight = ref(null)
-const today = ref(calendarDay())
+const now = ref(new Date())
+const energy = ref('normal')
+const day = computed(() => project(tree.value, now.value, energy.value))
+const today = computed(() => day.value.day)
+const tabs = { now:'现在', today:'今日', calendar:'日程', waiting:'等待与验收', tree:'任务树', graph:'依赖图', next:'下一步' }
+const planner = computed(() => ['now','today','calendar','waiting','graph'].includes(view.value))
+const dialog = ref()
+const from = ref('now')
+watch(editor, async value => {
+  if (value && planner.value) {
+    await nextTick()
+    dialog.value?.showModal()
+  }
+})
+function patch(t, fields) {
+  if (!editor.value && writable.value) change(editTask(state.value, t.id, fields))
+}
+function finish(t) {
+  if (!t.done && (t.blockers.length || t.stage === 'waiting')) {
+    error.value = '请先完成前置任务，或将等待中的任务转为待验收。'
+    return
+  }
+  patch(t,{ completed: !t.done, stage:'ready', deferred:'', expected:'', followUp:'' })
+}
+function quick(title, clear) {
+  try {
+    let next = addTasks(state.value,{title,listId:state.value.lists[0].id,parentId:null,priority:0,dueDate:null})
+    if (view.value==='today') next = editTask(next, next.tasks.at(-1).id, {today:today.value})
+    change(next,next.tasks.at(-1).id)
+    if (!error.value) clear()
+  } catch (e) { error.value = e.message }
+}
 let timer
-onMounted(() => { timer = setInterval(() => { today.value = calendarDay() }, 60000) })
+onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 60000) })
 onUnmounted(() => clearInterval(timer))
 const current = computed(() => state.value.lists.find(l => l.id === listId.value))
 const leaves = computed(() => tree.value.leaves.filter(t => !current.value || t.listId === current.value.id))
@@ -50,6 +86,9 @@ watch(state, () => {
 })
 watch(() => props.writable, enabled => { if (!enabled) cancel() })
 
+watch(conflict, active => {
+  if (active && editor.value) error.value = '其他入口已修改任务。请先复制草稿，取消编辑后加载远端版本。'
+})
 function cancel() {
   error.value = ''
   editor.value = null
@@ -63,7 +102,10 @@ function show(mode, id = null) {
 }
 
 function openTask(id) {
-  if (!editor.value) navigate('task', id)
+  if (!editor.value) {
+    if (!page.value) from.value = view.value === 'list' ? 'tree' : view.value
+    navigate('task', id)
+  }
 }
 
 function drag(event, task) {
@@ -95,9 +137,10 @@ function drop(parentId) {
   }
 }
 
-function start(action, id = null) {
+function start(action, id = null, slot = null) {
   if (!writable.value || editor.value) return
-  editor.value = { action, id, listId: current.value?.id ?? state.value.lists[0].id }
+  error.value = ''
+  editor.value = { action, id, slot, today: view.value === 'today' ? today.value : null, listId: current.value?.id ?? state.value.lists[0].id }
   if (action === 'list') {
     if (page.value) navigate('tree')
     nextTick(() => listField.value?.focus())
@@ -147,7 +190,7 @@ function pathLabel(t) {
 </script>
 
 <template>
-  <div class="todo" lang="zh-CN">
+  <div class="todo" lang="zh-CN" data-studio-skin="custom">
     <header v-if="preview" class="preview-bar">
       <span class="wordmark"><img src="./malt-wordmark.svg" alt="MALT" /></span>
       <span>/</span> Buckets <span>/</span> <strong>{{ name }}</strong>
@@ -161,8 +204,12 @@ function pathLabel(t) {
       </div>
       <div class="workspace">
         <nav aria-label="待办视图">
-          <button :disabled="!!editor" :aria-pressed="!page && !current && !flat" @click="show('tree')"><TodoIcon name="tasks" />任务树</button>
-          <button :disabled="!!editor" :aria-pressed="flat" @click="show('next')"><TodoIcon name="next" />下一步<small>{{ tree.next.length }}</small></button>
+          <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="view===key" @click="show(key)">
+            <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
+            <small v-if="key==='waiting' && day.waiting.length">{{ day.waiting.length }}</small>
+            <small v-if="key==='today'">{{ day.today.filter(t=>!t.done).length }}</small>
+            <small v-if="key==='next'">{{ tree.next.length }}</small>
+          </button>
           <h3>我的清单</h3>
           <button v-for="list in state.lists" :key="list.id" :disabled="!!editor" :aria-pressed="current?.id === list.id" @click="show('tree', list.id)">
             <TodoIcon name="list" /><span>{{ list.name }}</span>
@@ -177,21 +224,40 @@ function pathLabel(t) {
             <button :disabled="busy || !!editor" @click="discard">放弃本页修改</button>
           </div>
           <p v-if="error" role="alert">{{ error }}</p>
+          <button v-if="page" :disabled="!!editor" @click="show(from)">← 返回{{ tabs[from] }}</button>
           <TaskPage v-if="page" :key="page.id" :task="page" :tree="tree" :state="state" :editor="editor"
             :writable="writable" :undo="!!undo" @open="openTask" @list="show('tree', $event)"
             @start="start" @cancel="cancel" @save="change" @undo="change(undo, null, true)"
-            @toggle="change(editTask(state, page.id, {completed: !page.done}))" />
+            @toggle="finish(page)" @patch="patch(page,$event)" />
           <template v-else>
           <div class="board-heading">
             <div>
-              <h2>{{ flat ? '下一步' : current?.name || '任务树' }}</h2>
-              <small>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
+              <h2>{{ current?.name || tabs[view] }}</h2>
+              <small v-if="planner">{{ today }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
+              <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
             </div>
             <div v-if="writable" class="actions">
               <button v-if="undo" :disabled="!!editor" @click="change(undo, null, true)">撤销</button>
               <button class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />新任务</button>
             </div>
           </div>
+          <template v-if="planner">
+            <dialog v-if="editor" ref="dialog" @cancel.prevent="cancel">
+              <p v-if="error" role="alert">{{ error }}</p>
+              <TaskEditor v-if="editor.action !== 'list'" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
+              <div v-else class="editor">
+                <input ref="listField" aria-label="清单名称" v-model="listName" placeholder="清单名称" maxlength="40" @keydown.enter.prevent="!$event.isComposing && listName.trim() && change(addList(state,listName))">
+                <div class="actions"><button type="button" @click="cancel">取消</button><button class="primary" :disabled="!listName.trim()" @click="change(addList(state,listName))">创建清单</button></div>
+              </div>
+            </dialog>
+            <CalendarBoard v-if="view==='calendar'" :tree="tree" :now="now" :writable="writable"
+              @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
+            <TaskGraph v-else-if="view==='graph'" :tree="tree" :writable="writable"
+              @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
+            <DayView v-else :view="view" :tree="tree" :model="day" :now="now" :writable="writable" :energy="energy"
+              @open="openTask" @edit="start('edit',$event)" @patch="patch" @show="show" @quick="quick" @finish="finish" />
+          </template>
+          <template v-else>
           <div v-if="writable && !flat && !editor" class="drop-root" :class="{ target: dropTarget === 'root' }"
             @dragover="over($event, 'root')" @drop.prevent="drop(null)">{{ dragging ? '拖到这里移至清单顶层' : '拖到其他任务上可设为子任务' }}</div>
           <div v-if="editor?.action === 'list'" class="editor" @keydown.esc="cancel">
@@ -217,7 +283,7 @@ function pathLabel(t) {
                 </button>
                 <label v-else class="check">
                   <input type="checkbox" :checked="t.done" :aria-label="(t.done ? '重新打开' : '完成') + t.title"
-                    :disabled="!writable || !!editor" @change="change(editTask(state, t.id, { completed: !t.done }))" />
+                    :disabled="!writable || !!editor || (!t.done && (!!t.blockers.length || t.stage==='waiting'))" @change="finish(t)" />
                 </label>
                 <div class="body">
                   <div class="line">
@@ -227,6 +293,9 @@ function pathLabel(t) {
                     </span>
                     <span class="urgent" v-if="collapsed.has(t.id) && t.urgent && t.children.length">含 {{ t.urgent }} 项 P1</span>
                   </div>
+                  <span class="note" v-if="!t.done && (t.blockers.length || t.stage==='waiting' || t.stage==='review')">
+                    {{ t.blockers.length ? '等待前置任务 · '+tree.nodes.get(t.blockers[0]).title : t.stage==='review' ? '待验收' : '等待 '+(t.waitingFor || '结果')+' '+checkAt(t).replace('T',' ') }}
+                  </span>
                   <span class="note" v-if="t.description">{{ summary(t.description) }}</span>
                   <button v-if="flat" class="path" :disabled="!!editor" @click="locate(t)">{{ pathLabel(t) }} ↗</button>
                 </div>
@@ -248,6 +317,7 @@ function pathLabel(t) {
             </li>
           </ul>
           <p v-if="!rows.length && !editor" class="empty">{{ flat ? '没有未完成的任务' : '清单是空的，添加第一项任务吧。' }}</p>
+          </template>
           </template>
         </section>
       </div>

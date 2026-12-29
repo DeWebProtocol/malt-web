@@ -1,5 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import PlanFields from './PlanFields.vue'
 import { renderNote } from './markdown.mjs'
 import { addTasks, editTask, eligibleParents, priorities, removeSubtree } from './model.mjs'
 
@@ -17,6 +18,14 @@ const preview = ref(false)
 const removing = ref(false)
 const error = ref('')
 const field = ref()
+const source = editing ? target : {}
+const plan = reactive({
+  slots: (props.editor.slot ? [props.editor.slot] : source.slots || []).map(s => ({ ...s })),
+  dependsOn: [...(source.dependsOn || [])], minutes: source.minutes || '', energy: source.energy || 'auto',
+  stage: source.stage || 'ready', waitingFor: source.waitingFor || '', expected: source.expected || '',
+  followUp: source.followUp || '', deferred: source.deferred || ''
+})
+const advanced = ref(editing || !!props.editor.slot)
 const parent = computed(() => props.tree.nodes.get(parentId.value))
 const parents = computed(() => editing ? eligibleParents(props.tree, target) : [])
 const heading = editing ? '编辑任务' : target ? '拆分「' + target.title + '」' : '添加任务'
@@ -29,9 +38,18 @@ function save() {
   try {
     if (!name.value.trim()) throw new Error('请填写任务名称。')
     const fields = { title: name.value.trim(), priority: priority.value, dueDate: due.value || null, parentId: parentId.value }
+    const extra = { ...plan, slots: plan.slots.map(s => ({ ...s })), dependsOn: [...plan.dependsOn],
+      minutes: plan.minutes === '' ? 0 : plan.minutes }
+    if (extra.stage !== 'waiting') extra.followUp = extra.expected = ''
+    if (extra.stage === 'ready') extra.waitingFor = ''
+    if (props.editor.today && !editing) extra.today = props.editor.today
     const state = editing
-      ? editTask(props.state, target.id, { ...fields, description: description.value })
+      ? editTask(props.state, target.id, { ...fields, ...extra, description: description.value })
       : addTasks(props.state, { ...fields, listId: listId.value })
+    if (!editing && (advanced.value || extra.today)) {
+      state.tasks = state.tasks.map((t,i) => i < props.state.tasks.length ? t : { ...t, ...extra,
+        slots: extra.slots.map(s => ({ ...s, id: crypto.randomUUID() })) })
+    }
     emit('save', state, editing ? target.id : state.tasks[props.state.tasks.length].id)
   } catch (err) {
     error.value = err.message
@@ -61,7 +79,7 @@ function save() {
           <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</button>
         </div>
         <div v-if="preview" class="markdown" v-html="renderNote(description)"></div>
-        <textarea v-else v-model="description" rows="10" aria-label="Markdown 正文" maxlength="2000"
+        <textarea v-else v-model="description" rows="4" aria-label="Markdown 正文" maxlength="2000"
           placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
       </template>
       <div class="fields">
@@ -84,6 +102,8 @@ function save() {
         </label>
         <label>截止日期<input v-model="due" type="date" min="0001-01-01" max="9999-12-31" /></label>
       </div>
+      <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
+      <PlanFields v-if="advanced" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="actions">
         <button v-if="editing" class="danger" @click="removing = true">删除</button>
