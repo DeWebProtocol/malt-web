@@ -17,13 +17,13 @@ export async function inspectPackage(bytes, expected) {
   return { pkg, sha256 }
 }
 
-async function download(url, limit, signal) {
+async function download(url, limit, signal, cache = 'no-store') {
   if (url.username || url.password || !(url.protocol === 'https:' ||
       (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) {
     throw new Error('Use an HTTPS app catalog or a local development server.')
   }
   const res = await fetch(url, {
-    credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+    credentials: 'omit', redirect: 'error', cache, referrerPolicy: 'no-referrer',
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
   })
   if (!res.ok || !res.body) throw new Error('App download failed')
@@ -103,7 +103,7 @@ export async function getPackage(entry, signal = new AbortController().signal) {
   const key = JSON.stringify(entry)
   signal.throwIfAborted()
   if (releases.has(key)) return releases.get(key)
-  const bytes = await download(new URL(entry.file, catalogURL()), transportLimit, signal)
+  const bytes = await download(new URL(entry.file, catalogURL()), transportLimit, signal, 'default')
   const app = await inspectRelease(bytes, entry)
   signal.throwIfAborted()
   if (releases.size >= 4) releases.delete(releases.keys().next().value)

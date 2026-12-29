@@ -90,6 +90,16 @@ it('reuses the signed Push without prompting the KMS again after a lost response
   expect(result.commit).toEqual(JSON.parse(pushes[0]).signed_commit)
 })
 
+it('starts signing info before the selected commit download completes', async () => {
+  const response = Promise.withResolvers()
+  vi.stubGlobal('fetch', vi.fn(async input => new URL(input).pathname.endsWith('/signing-info')
+    ? json({ author: 'alice', merge_key: 'merge' }) : response.promise))
+  const read = fetchBranchCommit(access, { commit_id: ssh.id, root: ssh.root })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  response.resolve(json(ssh))
+  await expect(read).resolves.toMatchObject(ssh)
+})
+
 it('compares the Gateway device fingerprint with the public key on the signed branch commit', async () => {
   const branch = { commit_id: ssh.id, root: ssh.root }
   const record = { ...ssh, signing_device: { method: 'api_key', key_id: await signingKeyID(ssh.format, ssh.public_key) } }

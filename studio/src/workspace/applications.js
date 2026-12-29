@@ -124,6 +124,11 @@ export function createApplications(state, actions, lifetime, effects) {
           if (local) clearPreviewSession()
           error.value = 'Could not open application. ' + err.message
         }
+        // Stop the other in-flight read if either the release or the data failed.
+        if (!controller.signal.aborted) {
+          appLoading.value = false
+          controller.abort()
+        }
       } finally {
         if (!controller.signal.aborted) appLoading.value = false
       }

@@ -490,13 +490,15 @@ export function createBranchCommitReader({ baseURL, bucketID, apiKey, signal }) 
 	let identity
 	return async branch => {
 		const url = buildBucketURL(baseURL, bucketID, ['commits', branch.commit_id])
-		const result = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, apiKey, { signal })))
+		const [result, info] = await Promise.all([
+			fetch(url, gatewayRequestOptions(url, apiKey, { signal })).then(readJSONResponse),
+			identity ??= signingInfo(baseURL, bucketID, apiKey, signal)
+		])
 		const commit = validateBucketCommit(result, bucketID, 'branch commit')
 		if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
 			throw new Error('Commit does not match selected branch')
 		}
-		identity ??= signingInfo(baseURL, bucketID, apiKey, signal)
-		return verifyBranchCommit(commit, await identity)
+		return verifyBranchCommit(commit, info)
 	}
 }
 
@@ -1345,6 +1347,7 @@ function sameBucketScope(left, right) {
 export async function uploadUnixFSPayloads({
 	baseURL,
 	bucketID,
+	contentCache,
 	layout,
 	apiKey,
 	files,
@@ -1369,6 +1372,7 @@ export async function uploadUnixFSPayloads({
 	const uploaded = await uploadPayloadFiles({
 		baseURL,
 		bucketID,
+		remember: contentCache?.captureUploads({ baseURL, bucketID }),
 		layout,
 		apiKey,
 		selectedFiles,
@@ -1591,6 +1595,7 @@ export async function materializeUnixFSWriteIntents({
 		writer,
 		writerSession,
 		layout: selectedLayout,
+		remember: contentCache?.captureUploads({ baseURL, bucketID }),
 		signal,
 		onPhase
 	})
@@ -1665,10 +1670,10 @@ export async function readContent(options) {
 		: readContentUncached(options)
 }
 
-async function readContentUncached({ baseURL, root, path, layout = unixFSLayoutFlatV1, range, bucketID, apiKey, signal }, local) {
+async function readContentUncached({ baseURL, root, path, layout = unixFSLayoutFlatV1, range, bucketID, apiKey, signal, contentCache }, local) {
  return readAuthenticatedContent({ root, path, layout, range, local,
   query: (request) => authenticationRequest({ baseURL, bucketID, apiKey, signal, request }),
-  get: (cid) => readPayloadBlock({ baseURL, cid, signal }) })
+  get: (cid) => contentCache?.uploadedBlock({ baseURL, bucketID, cid }) ?? readPayloadBlock({ baseURL, cid, signal }) })
 }
 
 
@@ -1792,6 +1797,7 @@ export async function resolveUnixFSPathType({
 async function uploadPayloadFiles({
 	baseURL,
 	bucketID,
+	remember,
 	layout,
 	apiKey,
 	selectedFiles,
@@ -1837,6 +1843,7 @@ async function uploadPayloadFiles({
 			signal
 		})
 		for (const [index, cid] of cids.entries()) {
+			remember?.(cid, batch[index].bytes)
 			uploaded.push({ path: batch[index].path, payloadCID: cid })
 		}
 	}
@@ -2404,6 +2411,7 @@ async function materializeUnixFSTree({
 	baseURL,
 	oldRoot,
 	node,
+	remember,
 	bucketID,
 	apiKey,
 	writer,
@@ -2416,9 +2424,11 @@ async function materializeUnixFSTree({
 
 	const manifests = createCASBlockStager({
 		signal,
-		putBlocks: (blocks) => {
+		putBlocks: async (blocks) => {
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
-			return putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
+			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
+			confirmed.forEach((cid, i) => remember?.(cid, blocks[i].bytes))
+			return confirmed
 		}
 	})
 	const candidateURL = (selectedRoot) =>

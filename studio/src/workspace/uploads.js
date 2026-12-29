@@ -596,6 +596,7 @@ export function createUploads(state, actions, lifetime) {
           (signal) =>
             uploadUnixFSPayloads({
               ...context.access,
+              contentCache: verifiedContentCache,
               files,
               signal,
               onPhase: (phase) => updateUploadPhaseStatus(phase, writeIngressStatus)

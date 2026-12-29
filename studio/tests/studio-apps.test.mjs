@@ -97,8 +97,9 @@ describe('Studio releases', () => {
     expect(fetch.mock.calls.map(([url]) => url.href)).toEqual([url, new URL(release.file, url).href])
     expect((await checkInstall(app)).release).toBe(selected.root)
     await expect(checkInstall(app)).rejects.toThrow(/withdrawn/)
-    for (const [, options] of fetch.mock.calls) {
-      expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' })
+    for (const [request, options] of fetch.mock.calls) {
+      expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
+      expect(options.cache).toBe(request.href === url ? 'no-store' : 'default')
     }
   })
 
@@ -190,6 +191,16 @@ describe('Studio releases', () => {
 })
 
 describe('Studio application data', () => {
+  it('overlaps host data reads with the catalog check but never opens a revoked release', async () => {
+    const view = reader(lock)
+    const response = Promise.withResolvers()
+    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(response.promise)
+    const opening = readApplication(view)
+    await vi.waitFor(() => expect(view.readFile).toHaveBeenCalledWith('data/books/today.json'))
+    response.resolve(Response.json(catalog({ ...entry, status: 'revoked' })))
+    await expect(opening).rejects.toThrow(/withdrawn/)
+  })
+
   it('installs only a three-field binding and initial records, reopening from the pinned store release', async () => {
     const install = installation(snapshot)
     expect(install.files.map(file => file.path)).toEqual(['app.json', 'data/books/today.json'])
