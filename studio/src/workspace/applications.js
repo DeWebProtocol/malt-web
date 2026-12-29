@@ -1,6 +1,6 @@
 import { hasAppLayout, installation, readApplication, dataChanges } from '../apps/bucket.mjs'
 import { prepareMigration } from '../apps/migration.mjs'
-import { approvalIdentity, checkInstall } from '../apps/packages.mjs'
+import { approvalIdentity, availableUpdate, checkInstall, getPackage } from '../apps/packages.mjs'
 import { readContentBlob, readDirectory } from '../lib/malt-client.mjs'
 import { runInAction } from 'mobx'
 
@@ -228,6 +228,17 @@ export function createApplications(state, actions, lifetime, effects) {
     else if (!target.localOnly) await installApp(release)
   }
 
+  async function updateApp(current) {
+    if (!current?.approved || current !== appSession.value || !current.update ||
+        !availableUpdate([current.update], current) || !appWritable.value || appBusy.value ||
+        appEditing.value || accountPanel.value || bucketPickerOpen.value) return
+    try {
+      await writeApp({ update: current.update })
+    } catch (err) {
+      if (current === appSession.value) error.value = 'Could not update app. ' + err.message
+    }
+  }
+
   async function installApp(release) {
     if (appSession.value ? !appWritable.value || appBusy.value || appEditing.value : !canInstallApp.value) {
       error.value = 'This Bucket is not ready for app installation.'
@@ -256,9 +267,9 @@ export function createApplications(state, actions, lifetime, effects) {
     await writeApp({ message })
   }
 
-  async function writeApp({ release, message }) {
+  async function writeApp({ release, message, update }) {
     const epoch = lifetime.workspaceEpoch
-    appInstalling.value = Boolean(release)
+    appInstalling.value = Boolean(release || update)
     writeIngressPendingCount.value++
     error.value = ''
     actions.dismissUploadSuccessToast()
@@ -269,6 +280,9 @@ export function createApplications(state, actions, lifetime, effects) {
       const current = appSession.value
       let verified
       let migration
+      // Pin the version shown in the notice. Lock writes before downloading,
+      // then recheck its current catalog status just like a manual selection.
+      if (update) release = await getPackage(update)
       if (release) {
         verified = await checkInstall(release)
         if (epoch !== lifetime.workspaceEpoch || current !== appSession.value || root.value !== context.root) {
@@ -319,7 +333,9 @@ export function createApplications(state, actions, lifetime, effects) {
         (release && current !== appSession.value)
       )
         throw new Error('Bucket changed')
-      if (release) approvals.grant(context.scope, approvalIdentity(release))
+      if (update && (appEditing.value || !appWritable.value))
+        throw new Error('Finish editing at the current Bucket head before updating.')
+      if (release) approvals.grant(context.scope, approvalIdentity(verified))
       await actions.uploadWriteIntents({ ...context, atomic: true }, files, deletions)
       if (release) await lifetime.writeIntentDrainPromise
     } catch (err) {
@@ -350,6 +366,7 @@ export function createApplications(state, actions, lifetime, effects) {
     enablePreviewEdits,
     initializePreview,
     openAppInstaller,
+    updateApp,
     confirmInstall,
     installApp,
     commitApp,

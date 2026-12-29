@@ -12,6 +12,7 @@ import Administration from './Administration.jsx'
 import Buckets from './Buckets.jsx'
 import FileTree from './FileTree.jsx'
 import WorkspaceToolbar from './WorkspaceToolbar.jsx'
+import AppUpdateNotice from './AppUpdateNotice.jsx'
 import InstallDialog from './InstallDialog.jsx'
 import DirectoryTools from './DirectoryTools.jsx'
 import FilePreview from './FilePreview.jsx'
@@ -209,6 +210,13 @@ export default observer(function MaltApp(props) {
                     </p>
                   ) : null}
                   <WorkspaceToolbar model={model} />
+                  {model.appSession?.approved && model.appSession.source === 'store' &&
+                  model.appSession.update && model.appWritable ? (
+                    <AppUpdateNotice
+                      key={model.selectedBucket.id + model.appSession.update.root}
+                      model={model}
+                    />
+                  ) : null}
                   {model.readStatus && (model.entries.length || model.previewView) ? (
                     <p role="status" className="malt-app__status-line">{model.readStatus}</p>
                   ) : null}

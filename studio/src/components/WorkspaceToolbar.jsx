@@ -89,7 +89,7 @@ export default observer(function WorkspaceToolbar({ model }) {
                   disabled={model.appBusy || model.appEditing}
                   onClick={model.openAppInstaller}
                 >
-                  {model.appSession.update ? 'Update to ' + model.appSession.update.manifest.version : 'Versions'}
+                  Versions
                 </button>
               ) : null}
               <button

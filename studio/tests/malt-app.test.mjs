@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Root computation is exercised against the real writer in tests/wasm/studio-release.mjs.
 vi.mock('../src/apps/release-root.mjs', () => ({
   createReleaseWriter: vi.fn(),
-  releaseRoot: async () => 'b' + 'a'.repeat(80), isReleaseRoot: () => true
+  releaseRoot: async files => 'b' + (JSON.parse(files['manifest.json']).version === '0.0.10' ? 'b' : 'a').repeat(80),
+  isReleaseRoot: () => true
 }))
 
 const gatewayState = vi.hoisted(() => ({
@@ -4772,6 +4773,96 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.find('a[href="?app=obsidian"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Obsidian')
     expect(gatewayState.pushCalls).toHaveLength(0)
+  })
+
+  async function storeWithUpdate(role = 'writer') {
+    const selected = bucket('store-update', role)
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) } })
+    const accountFetch = globalThis.fetch
+    const { pkg } = await fixtureApp()
+    const { permissions, ...fields } = pkg.manifest
+    const bodies = new Map()
+    async function release(version, letter) {
+      const manifest = { ...fields, version, dataVersion: 1 }
+      const files = { 'manifest.json': JSON.stringify(manifest), 'index.html': pkg.html,
+        'initial.json': JSON.stringify(pkg.initial) }
+      const root = 'b' + letter.repeat(80)
+      const file = root + '.studio.json'
+      bodies.set('/studio-apps/' + file, { files })
+      return { manifest, root, file, sha256: await packageDigest({ files }), publisherId: 'studio',
+        tagIds: ['examples'], releaseNotes: 'New features', status: 'published' }
+    }
+    const installed = await release('0.0.9', 'a')
+    const update = await release('0.0.10', 'b')
+    globalThis.fetch = vi.fn(async (url, options) => {
+      if (!String(url).includes('/studio-apps/')) return accountFetch(url, options)
+      return Response.json(url.pathname.endsWith('/catalog.json')
+        ? { api: 1, apps: [installed, update] } : bodies.get(url.pathname))
+    })
+    gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] : ['app.json', 'data']
+    gatewayState.files = {
+      'app.json': JSON.stringify({ id: fields.id, version: installed.manifest.version, root: installed.root }),
+      'data/count.json': '7'
+    }
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    await openBucket(wrapper, selected.id)
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    expect(wrapper.find('.app-update').exists()).toBe(false)
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    return update
+  }
+
+  it('updates the advertised version in one click without opening the picker or rewriting records', async () => {
+    const update = await storeWithUpdate()
+    const app = wrapper.model
+    expect(wrapper.get('.app-update').text()).toContain('Tally 0.0.10')
+    app.appEditing = true
+    await flushPromises()
+    expect(wrapper.get('.app-update .primary').element.disabled).toBe(true)
+    await app.updateApp(app.appSession)
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+    app.appEditing = false
+    await flushPromises()
+    const push = deferred()
+    gatewayState.pushResult = () => push.promise
+    await wrapper.get('.app-update .primary').trigger('click')
+    await app.updateApp(app.appSession)
+    expect(app.appInstaller).toBeFalsy()
+    await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+    const files = gatewayState.uploadCalls.flatMap(item => item.files)
+    expect(files.map(item => item.path)).toEqual(['app.json'])
+    expect(JSON.parse(await files[0].file.text())).toEqual({
+      id: update.manifest.id, version: '0.0.10', root: update.root
+    })
+    gatewayState.files['app.json'] = await files[0].file.text()
+    push.resolve({ status: 'fast_forward', head: {
+      ...populatedHead('bkt_store-update'), revision: 4, commit_id: 'commit-4', root: candidateCID
+    } })
+    await vi.waitFor(() => expect(app.appSession?.release).toBe(update.root))
+    expect(app.appSession.approved).toBe(true)
+    expect(app.appSession.records['count.json']).toBe(7)
+    expect(wrapper.find('.app-update').exists()).toBe(false)
+  })
+
+  it('keeps the installed app when a suggested release is revoked, and allows deferring the notice', async () => {
+    const update = await storeWithUpdate()
+    update.status = 'revoked'
+    await wrapper.get('.app-update .primary').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Could not update app'))
+    expect(wrapper.model.appSession.pkg.manifest.version).toBe('0.0.9')
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+    await wrapper.get('.app-update button:not(.primary)').trigger('click')
+    expect(wrapper.find('.app-update').exists()).toBe(false)
+    await buttonByText(wrapper, 'Versions').trigger('click')
+    expect(wrapper.model.appInstaller.current).toBe(wrapper.model.appSession)
+  })
+
+  it('does not prompt readers to update a shared app', async () => {
+    await storeWithUpdate('reader')
+    expect(wrapper.find('.app-update').exists()).toBe(false)
+    await wrapper.model.updateApp(wrapper.model.appSession)
+    expect(gatewayState.uploadCalls).toHaveLength(0)
   })
 
   it('installs a verified store release with only the binding and initial records in a single push', async () => {

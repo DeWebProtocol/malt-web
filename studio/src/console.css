@@ -178,6 +178,22 @@ body {
 .malt-app .malt-app__main.app-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .malt-app .app-open .malt-app__content { display: flex; flex-direction: column; grid-row: 1; padding: 0; gap: 0; }
 .malt-app .app-open .malt-app__content > :not(iframe) { padding: 8px 16px; flex-shrink: 0; }
+.malt-app .app-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f3fae7;
+  color: #25351a;
+  border-bottom: 1px solid #d3e5b9;
+  font-size: 13px;
+}
+.malt-app .app-update > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.malt-app .app-update span { display: inline-block; color: #526443; margin-inline-start: 12px; }
+.malt-app .app-update button { flex: none; }
+.malt-app .app-update button:not(.primary) { background: transparent; border-color: transparent; }
+@media (max-width: 680px) {
+  .malt-app .app-update span { display: block; font-size: 12px; margin: 2px 0 0; }
+}
 .malt-app__danger-zone button { flex-shrink: 0; }
 .bucket-dialog .malt-app__folder-create-backdrop { position: static; padding: 0; background: none; }
 .bucket-dialog .malt-app__folder-create { width: 100%; box-shadow: none; padding: 0; border: 0; }
