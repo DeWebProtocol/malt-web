@@ -2,6 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import CaptureBar from './CaptureBar.vue'
 import HabitView from './HabitView.vue'
+import TodayTicket from './TodayTicket.vue'
+import TicketPicker from './TicketPicker.vue'
+import { reconcileTicket, toggleFocus } from './ticket.mjs'
 import ReviewView from './ReviewView.vue'
 import InboxView from './InboxView.vue'
 import { capture, destinations, inboxOf, inboxGroups, recordCompletions, toggleHabit } from './daily.mjs'
@@ -57,7 +60,8 @@ const habitField = ref()
 const overview = computed(() => ['now','today'].includes(view.value))
 const dayText = computed(() => (now.value.getMonth()+1)+' 月 '+now.value.getDate()+' 日　星期'+'日一二三四五六'[now.value.getDay()])
 function change(next, focus, isUndo = false) {
-  return commit(isUndo ? next : recordCompletions(state.value,next,calendarDay()), focus, isUndo)
+  const updated = isUndo ? next : reconcileTicket(recordCompletions(state.value,next,calendarDay()),new Date())
+  return commit(updated, focus, isUndo)
 }
 function habitEdit(id) {
   const item = state.value.habits.find(h => h.id === id)
@@ -81,6 +85,38 @@ function fileTask(t, project) {
   catch (err) { error.value = err.message }
 }
 const planner = computed(() => ['now','today','board','calendar','waiting','graph','inbox','habits','review'].includes(view.value))
+const ticketDialog = ref()
+const ticketOpen = ref(false)
+const timing = computed(() => state.value.tasks.some(t => t.ticketFocus?.day===today.value && t.ticketFocus.start))
+const ticketProps = computed(() => ({
+  state:state.value, tree:tree.value, model:day.value, now:now.value,
+  pending:groups.value.pending.length, writable:writable.value && !editor.value
+}))
+function closeTicket() {
+  ticketDialog.value?.close()
+  ticketOpen.value = false
+}
+async function openTicket() {
+  ticketOpen.value = true
+  await nextTick()
+  ticketDialog.value?.showModal()
+}
+watch([view,listId,taskId],closeTicket)
+const ticketActions = {
+  show(mode) { closeTicket(); show(mode) },
+  open(id) { closeTicket(); openTask(id) },
+  pick(mode) { start('ticket',mode) },
+  finish,
+  remove(t) { patch(t,{today:''}) },
+  focus(t) { change(toggleFocus(state.value,t,new Date())) },
+  tick:tickHabit,
+  async habit(id) {
+    closeTicket()
+    if (!planner.value) show('habits')
+    await nextTick()
+    habitEdit(id)
+  }
+}
 const boardList = ref('')
 const expanded = ref(new Set())
 const inboxTab = ref('pending')
@@ -201,7 +237,7 @@ watch([returnAfterSave, dirty, failure, conflict], ([id, pending, failed, stale]
   }
 })
 watch(editor, async value => {
-  if (value && planner.value) {
+  if (value && value.action !== 'ticket' && planner.value) {
     await nextTick()
     dialog.value?.showModal()
   }
@@ -321,6 +357,7 @@ function locate(t) {
 }
 
 function applyEdit(focus) {
+  const ticketEdit = editor.value?.action === 'ticket'
   const addedList = editor.value?.action === 'list'
   const savedDetail = editor.value?.action === 'draft' && focus === taskId.value
   const deleted = taskId.value && !page.value && undo.value?.tasks.some(t => t.id === taskId.value)
@@ -334,6 +371,7 @@ function applyEdit(focus) {
     if (savedDetail) returnAfterSave.value = focus
   }
   highlight.value = focus
+  if (ticketEdit && undo.value) groupNotice.value = '今日小票已更新'
   if (addedList) show('tree', state.value.lists.at(-1).id)
   if (focus) {
     const t = tree.value.nodes.get(focus)
@@ -421,9 +459,12 @@ function pathLabel(t) {
               <small v-else-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
               <small v-else>{{ flat ? '先按优先级，再按截止日期' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
             </div>
-            <div v-if="writable" class="actions">
-              <button v-if="view==='habits'" class="primary" :disabled="!!editor" @click="habitEdit(null)"><TodoIcon name="plus" />新建习惯</button>
-              <button v-else class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />新任务</button>
+            <div class="actions">
+              <button class="outline ticket-button" aria-label="打开今日小票" title="今日小票" :disabled="!!editor" @click="openTicket">
+                <TodoIcon name="ticket" :size="17" /><span>今日小票</span><i v-if="timing" title="专注计时中"></i>
+              </button>
+              <button v-if="writable && view==='habits'" class="primary" :disabled="!!editor" @click="habitEdit(null)"><TodoIcon name="plus" />新建习惯</button>
+              <button v-else-if="writable" class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />新任务</button>
             </div>
           </div>
           <div v-if="writable && !editor && !dragging && undoNotice" class="undo-notice" role="status">
@@ -432,8 +473,15 @@ function pathLabel(t) {
             <button @click="undo && change(undo, null, true)">{{ undo.tasks.length > state.tasks.length ? '恢复删除' : '撤销' }}</button>
             <button aria-label="关闭操作提示" @click="undo = null">×</button>
           </div>
+          <dialog v-if="ticketOpen" ref="ticketDialog" class="ticket-modal" aria-label="今日小票" @cancel.prevent="closeTicket">
+            <button class="close-ticket" aria-label="关闭今日小票" @click="closeTicket">×</button>
+            <p v-if="failure || error" role="alert">{{ failure || error }}</p>
+            <TodayTicket v-bind="ticketProps" v-on="ticketActions" />
+          </dialog>
+          <TicketPicker v-if="editor?.action==='ticket'" :sorting="editor.id==='order'" :writable="writable" :state="state" :tree="tree"
+            :day="today" :error="error" @save="change" @cancel="cancel" />
           <template v-if="planner">
-            <dialog v-if="editor" ref="dialog" @cancel.prevent="cancel">
+            <dialog v-if="editor && editor.action!=='ticket'" ref="dialog" @cancel.prevent="cancel">
               <p v-if="error" role="alert">{{ error }}</p>
               <div v-if="editor.action==='habit'" class="editor">
                 <strong>{{ editor.id ? '修改习惯' : '新建习惯' }}</strong>
@@ -479,15 +527,10 @@ function pathLabel(t) {
               <div>
                 <CaptureBar v-if="writable && overview" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
                 <DayView :view="view" :tree="tree" :model="day" :now="now" :writable="writable" :energy="energy"
-                  @energy="energy=$event" @open="openTask" @edit="start('edit',$event)" @patch="patch" @show="show" @finish="finish" />
+                  @energy="energy=$event" @pause="ticketActions.focus" @open="openTask" @edit="start('edit',$event)" @patch="patch" @show="show" @finish="finish" />
               </div>
               <aside v-if="overview" class="daily-slip">
-                <div class="between"><strong>今日概览</strong><small>{{ today.slice(5).replace('-',' / ') }}</small></div>
-                <button class="summary-link" @click="show('today')">今日任务 <b>{{ day.today.filter(t=>t.done).length }} / {{ day.today.length }}</b></button>
-                <button class="summary-link" @click="show('inbox')">收集箱待整理 <b>{{ groups.pending.length }}</b></button>
-                <button class="summary-link" @click="show('waiting')">等待与验收 <b>{{ day.waiting.length }}</b></button>
-                <HabitView compact :habits="state.habits" :day="today" :writable="writable" @show="show" @edit="habitEdit" @toggle="tickHabit" />
-                <button class="review-link" @click="show('review')">回顾今天　→</button>
+                <TodayTicket v-if="!ticketOpen" v-bind="ticketProps" v-on="ticketActions" />
               </aside>
             </div>
           </template>

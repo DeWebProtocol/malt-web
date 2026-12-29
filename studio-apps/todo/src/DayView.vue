@@ -4,7 +4,7 @@ import { minute, clock, addMinutes, checkAt } from './planner.mjs'
 import { summary } from './markdown.mjs'
 import { openBackground } from './interactions.mjs'
 const props = defineProps({ view: String, tree: Object, model: Object, now: Date, writable: Boolean, energy: String })
-const emit = defineEmits(['open','edit','patch','energy','show','finish'])
+const emit = defineEmits(['open','edit','patch','energy','show','finish','pause'])
 const focus = computed(() => props.model.picks[0])
 const candidates = computed(() => [...props.tree.nodes.values()].filter(t => !t.done && !t.children.length && !props.model.today.includes(t)))
 const rows = computed(() => {
@@ -45,13 +45,14 @@ function label(t) {
       <p v-if="top.waitingFor || top.description">{{ top.waitingFor || summary(top.description) }}</p>
       <p>{{ focus.reason }}</p>
       <div v-if="writable" class="focus-tools">
-        <button v-if="action==='执行' && !focus.current" @click="startNow">{{ top.inProgress ? '继续' : '开始' }} {{ Math.min(focus.duration,model.gap) }} 分钟</button>
+        <button v-if="top.ticketFocus?.day===model.day && top.ticketFocus.start" @click="emit('pause',top)">暂停计时</button>
+        <button v-else-if="action==='执行' && !focus.current" @click="startNow">{{ top.inProgress ? '继续' : '开始' }} {{ Math.min(focus.duration,model.gap) }} 分钟</button>
         <button v-else-if="action==='执行' && !top.inProgress" @click="patch(top,{doing:true})">开始执行</button>
         <button v-if="action==='跟进'" @click="patch(top,{stage:'review'})">收到结果</button>
         <button v-else @click="emit('finish',top)">{{ action==='验收'?'验收通过':'标记完成' }}</button>
         <button v-if="action==='跟进'" @click="nextDay(top)">明天再问</button>
         <button v-else-if="action==='验收'" @click="patch(top,{stage:'waiting',followUp:addMinutes(now,1440)})">退回修改</button>
-        <button v-else @click="patch(top,{deferred:addMinutes(now,30)})">30 分钟后</button>
+        <button v-else-if="!(top.ticketFocus?.day===model.day && top.ticketFocus.start)" @click="patch(top,{deferred:addMinutes(now,30)})">30 分钟后</button>
         <button @click="emit('edit',top.id)">{{ focus.unfiled ? '整理到项目' : '编辑与排期' }}</button>
       </div>
     </section>

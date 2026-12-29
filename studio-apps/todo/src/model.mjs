@@ -48,6 +48,10 @@ export function validateTodo(value) {
         !Number.isSafeInteger(order) || order < 0) throw new Error('任务数据无效。')
     const { slots = [], dependsOn = [], minutes = 0, energy = 'auto', stage = 'ready',
       waitingFor = '', expected = '', followUp = '', today = '', deferred = '' } = task
+    const timer = task.ticketFocus
+    if (task.todayOrder !== undefined && (!Number.isSafeInteger(task.todayOrder) || task.todayOrder < 0) ||
+        timer !== undefined && (!validDay(timer?.day) || !Number.isSafeInteger(timer.elapsed) || timer.elapsed < 0 ||
+          !Number.isSafeInteger(timer.start) || timer.start < 0)) throw new Error('今日小票记录无效。')
     if (!Array.isArray(slots) || slots.length > 48 ||
         slots.some(s => !validId(s?.id) || !validDay(s.day) || !Number.isInteger(s.start) || s.start < 0 ||
           !Number.isInteger(s.duration) || s.duration < 1 || s.start + s.duration > 1440) ||

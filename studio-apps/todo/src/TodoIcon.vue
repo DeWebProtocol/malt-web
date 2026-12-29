@@ -1,6 +1,9 @@
 <script setup>
 defineProps({ name: { type: String, required: true }, size: { type: Number, default: 18 } })
 const paths = {
+  ticket:'M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM8 9h8m-8 4h8m-8 3h4',
+  play:'M7 4l12 8-12 8z',
+  pause:'M8 5v14m8-14v14',
   inbox:'M3 13l3-9h12l3 9v6H3zM3 13h5l2 3h4l2-3h5',
   habits:'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5m-5 0 8-8m-3 3V4l3-2v3h3l-3 3h-3',
   review:'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h5',

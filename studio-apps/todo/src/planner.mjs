@@ -87,6 +87,7 @@ export function project(tree, now, energy = 'normal', inboxId = 'inbox') {
     const reason = []
     let score = 0
     function boost(points, label) { score += points; reason.push(label) }
+    if (t.ticketFocus?.day === day && t.ticketFocus.start) boost(4000,'正在专注')
     const unfiled = t.listId === inboxId && !t.parentId && !selected && !scheduled && !due &&
       !t.inProgress && !t.effective && !follow && !review && !t.slots?.length
     if (unfiled) boost(-1000, '收集箱 · 可以先整理或直接开始')
