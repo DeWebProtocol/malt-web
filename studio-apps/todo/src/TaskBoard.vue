@@ -8,7 +8,7 @@ import TodoIcon from './TodoIcon.vue'
 const props = defineProps({ tree: Object, today: String, writable: Boolean, filter: String })
 const emit = defineEmits(['open', 'move', 'waiting'])
 const groups = computed(() => boardTasks(props.tree, props.filter))
-const expanded = ref(new Set())
+const expanded = defineModel('expanded', { required:true })
 const moving = ref(null)
 const over = ref('')
 const mobileLayout = window.matchMedia('(max-width: 680px), (hover: none) and (pointer: coarse)')
@@ -21,8 +21,10 @@ mobileLayout.addEventListener('change', updateLayout)
 onUnmounted(() => mobileLayout.removeEventListener('change', updateLayout))
 
 function toggle(id) {
-  if (expanded.value.has(id)) expanded.value.delete(id)
-  else expanded.value.add(id)
+  const next = new Set(expanded.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expanded.value = next
 }
 function open(id) { emit('open', id) }
 function dateLabel(day) { return day === props.today ? '今天' : day.slice(5) }

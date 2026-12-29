@@ -4,8 +4,8 @@ import { agenda, layout, clock, dayKey, minute, shift, estimate } from './planne
 
 const props = defineProps({ tree: Object, now: Date, writable: Boolean })
 const emit = defineEmits(['create','edit','open','patch'])
-const origin = ref(dayKey(props.now))
-const span = ref(innerWidth < 720 ? 1 : 3)
+const origin = defineModel('origin', { required:true })
+const span = defineModel('span', { required:true })
 const days = computed(() => Array.from({length: span.value}, (_,i) => {
   const day = shift(origin.value,i)
   return { day, label: '日一二三四五六'[new Date(day+'T12:00').getDay()], events: layout(agenda(props.tree,day), 16) }

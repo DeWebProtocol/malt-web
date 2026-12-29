@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { openBackground } from './interactions.mjs'
 const props = defineProps({ tree: Object, writable: Boolean })
 const emit = defineEmits(['open','edit','split'])
-const root = ref('')
+const root = defineModel('root', { default:'' })
 const diagram = computed(() => {
   const nodes = new Map(), lines = [], layers = []
   function visit(t) {

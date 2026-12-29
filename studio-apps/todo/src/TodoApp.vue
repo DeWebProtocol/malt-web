@@ -29,7 +29,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['editing','treeHint'])
 const editor = ref(null)
-const { listId, taskId, flat, navigate, view } = usePages(editor, () => { error.value = '请先保存或取消编辑。' })
+const { listId, taskId, flat, navigate, view, source, returning, backToSource } = usePages(
+  editor, () => { error.value = '请先保存或取消编辑。' }, rememberView, restoreView)
 const { state, change:commit, undo, error, dirty, failure, conflict, retry, discard } = useTodoEdits(props, applyEdit, cancel, () => !!editor.value)
 const writable = computed(() => props.writable && !conflict.value)
 const tree = computed(() => buildTree(state.value.tasks))
@@ -81,6 +82,44 @@ function fileTask(t, project) {
 }
 const planner = computed(() => ['now','today','board','calendar','waiting','graph','inbox','habits','review'].includes(view.value))
 const boardList = ref('')
+const expanded = ref(new Set())
+const inboxTab = ref('pending')
+const graphRoot = ref('')
+const calendarStart = ref(today.value)
+const calendarSpan = ref(innerWidth < 720 ? 1 : 3)
+const board = ref()
+const fromList = computed(() => source.value.view === 'list' ? source.value.id : null)
+const from = computed(() => source.value.view === 'list' ? 'tree' : source.value.view)
+const activeView = computed(() => taskId.value ? source.value.view : view.value)
+function rememberView() {
+  const pane = board.value?.querySelector('.graph,.time-scroll')
+  return {
+    top:window.scrollY, left:pane?.scrollLeft, innerTop:pane?.scrollTop,
+    filter:boardList.value, expanded:[...expanded.value], collapsed:[...collapsed.value],
+    tab:inboxTab.value, goal:graphRoot.value, date:calendarStart.value, span:calendarSpan.value
+  }
+}
+function restoreView(position) {
+  if (position) {
+    if (view.value === 'board') {
+      boardList.value = state.value.lists.some(l => l.id === position.filter) ? position.filter : ''
+      expanded.value = new Set(position.expanded)
+    }
+    if (view.value === 'list' || view.value === 'tree') collapsed.value = new Set(position.collapsed)
+    if (view.value === 'inbox') inboxTab.value = position.tab
+    if (view.value === 'graph') graphRoot.value = tree.value.nodes.has(position.goal) ? position.goal : ''
+    if (view.value === 'calendar') {
+      calendarStart.value = position.date
+      calendarSpan.value = position.span
+    }
+  }
+  nextTick(() => {
+    window.scrollTo(0, position?.top ?? 0)
+    if (position?.innerTop != null) {
+      board.value?.querySelector('.graph,.time-scroll')?.scrollTo(position.left, position.innerTop)
+    }
+  })
+}
 const doingCount = computed(() => boardTasks(tree.value).doing.length)
 watch(state, value => {
   if (boardList.value && !value.lists.some(l => l.id === boardList.value)) boardList.value = ''
@@ -97,9 +136,6 @@ watch([view,writable,editor,dragging,undo], ([mode,enabled,editing,moving,notice
   const timer = setTimeout(() => { treeHint.value = false }, 4500)
   cleanup(() => clearTimeout(timer))
 }, { immediate:true })
-const from = ref('now')
-const fromList = ref(null)
-let returnScroll = 0
 const groupNotice = ref('')
 function moveOnBoard(id, from, to) {
   if (!writable.value || editor.value) return
@@ -146,17 +182,24 @@ watch(undo, previous => {
   if (previous) undoTimer = setTimeout(() => { undo.value = null }, 12000)
 })
 onUnmounted(() => clearTimeout(undoTimer))
-// Never carry a workspace-level undo into or out of a detail page.
-watch([view,listId,taskId], () => { undo.value = null }, { flush: 'sync' })
+// Only a freshly deleted detail can carry its restore action back to the list.
+watch([view,listId,taskId], () => {
+  if (!returning.value || !undo.value || undo.value.tasks.length <= state.value.tasks.length) undo.value = null
+}, { flush: 'sync' })
 function draft(active) {
   if (active) editor.value = { action: 'draft', id: taskId.value }
   else cancel()
 }
-function backToSource(replace = false) {
-  const list = state.value.lists.find(l => l.id === fromList.value)
-  navigate(list ? 'list' : from.value, list?.id ?? null, replace)
-  nextTick(() => window.scrollTo(0, returnScroll))
-}
+// Admission is not confirmation. Return only after the SDK has supplied
+// the matching snapshot, and only if this same detail is still open.
+const returnAfterSave = ref(null)
+watch([taskId, editor], () => { returnAfterSave.value = null }, { flush:'sync' })
+watch([returnAfterSave, dirty, failure, conflict], ([id, pending, failed, stale]) => {
+  if (id && taskId.value === id && !pending && !failed && !stale && !editor.value) {
+    returnAfterSave.value = null
+    backToSource()
+  }
+})
 watch(editor, async value => {
   if (value && planner.value) {
     await nextTick()
@@ -202,16 +245,17 @@ const rows = computed(() => {
 })
 
 watch(() => !!editor.value || dirty.value, value => emit('editing', value))
-watch(state, () => {
-  if (taskId.value && !page.value) backToSource(true)
+watch([state,taskId,listId], () => {
+  if (taskId.value && !page.value && !returning.value) navigate(source.value.view, source.value.id, true)
   else if (listId.value && !current.value) navigate('tree', null, true)
-})
+}, { immediate:true })
 watch(() => props.writable, enabled => { if (!enabled) cancel() })
 
 watch(conflict, active => {
   if (active && editor.value) error.value = '其他入口已修改任务。请先复制草稿，取消编辑后加载远端版本。'
 })
 function cancel() {
+  returnAfterSave.value = null
   error.value = ''
   editor.value = null
   listName.value = ''
@@ -225,15 +269,7 @@ function show(mode, id = null) {
 }
 
 function openTask(id) {
-  if (!editor.value) {
-    if (!page.value) {
-      from.value = view.value === 'list' ? 'tree' : view.value
-      fromList.value = current.value?.id ?? null
-      returnScroll = window.scrollY
-    }
-    navigate('task', id)
-    nextTick(() => window.scrollTo(0, 0))
-  }
+  if (!editor.value && tree.value.nodes.has(id)) navigate('task', id)
 }
 
 function drag(event, task) {
@@ -286,13 +322,17 @@ function locate(t) {
 
 function applyEdit(focus) {
   const addedList = editor.value?.action === 'list'
+  const savedDetail = editor.value?.action === 'draft' && focus === taskId.value
   const deleted = taskId.value && !page.value && undo.value?.tasks.some(t => t.id === taskId.value)
   cancel()
   if (deleted) {
     const previous = undo.value
-    backToSource(true)
+    backToSource()
     undo.value = previous
-  } else if (page.value) undo.value = null
+  } else if (page.value) {
+    undo.value = null
+    if (savedDetail) returnAfterSave.value = focus
+  }
   highlight.value = focus
   if (addedList) show('tree', state.value.lists.at(-1).id)
   if (focus) {
@@ -339,7 +379,7 @@ function pathLabel(t) {
             <span class="logo"><TodoIcon name="todo" :size="21" /></span>
             <div><h1>{{ name }}</h1><small>Todo</small></div>
           </div>
-          <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="view===key" @click="show(key)">
+          <button v-for="(label,key) in tabs" :key="key" :disabled="!!editor" :aria-pressed="activeView===key" @click="show(key)">
             <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
             <small v-if="key==='inbox'">{{ groups.pending.length }}</small>
             <small v-if="key==='waiting' && day.waiting.length">{{ day.waiting.length }}</small>
@@ -352,13 +392,13 @@ function pathLabel(t) {
             <button v-if="writable" :disabled="!!editor" aria-label="新建项目" title="新建项目" @click="start('list')"><TodoIcon name="plus" /></button>
           </div>
           <button v-for="(list,i) in projects" :key="list.id" class="project-link" :disabled="!!editor"
-            :aria-pressed="current?.id === list.id" @click="show('tree', list.id)">
+            :aria-pressed="(taskId ? fromList : current?.id) === list.id" @click="show('tree', list.id)">
             <i :style="{background:colors[i%colors.length]}"></i><span>{{ list.name }}</span>
             <small>{{ tree.leaves.filter(t => !t.done && t.listId === list.id).length }}</small>
           </button>
         </nav>
-        <section class="board">
-          <div class="sync" role="status">{{ failure ? '未保存' : dirty ? '正在保存…' : status || (!writable ? '只读' : '') }}</div>
+        <section class="board" ref="board">
+          <div class="sync" role="status">{{ failure ? '未保存' : dirty ? (returnAfterSave ? '正在保存，完成后返回…' : '正在保存…') : status || (!writable ? '只读' : '') }}</div>
           <div v-if="failure" role="alert">
             {{ failure }}
             <button v-if="!conflict && writable" :disabled="busy" @click="retry">重试保存</button>
@@ -423,17 +463,17 @@ function pathLabel(t) {
               </div>
             </dialog>
             <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :view="view" :day="today" @quick="quick" />
-            <InboxView v-if="view==='inbox'" :groups="groups" :projects="projects" :day="today" :writable="writable"
+            <InboxView v-if="view==='inbox'" v-model:tab="inboxTab" :groups="groups" :projects="projects" :day="today" :writable="writable"
               @open="openTask" @organize="start('edit',$event)" @patch="patch" @finish="finish" @file="fileTask" />
             <HabitView v-else-if="view==='habits'" :habits="state.habits" :day="today" :writable="writable"
               @edit="habitEdit" @toggle="tickHabit" />
             <ReviewView v-else-if="view==='review'" :habits="state.habits" :model="day" :tree="tree" :pending="groups.pending.length"
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
-            <CalendarBoard v-else-if="view==='calendar'" :tree="tree" :now="now" :writable="writable"
+            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="tree" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
-            <TaskBoard v-else-if="view==='board'" :tree="tree" :today="today" :filter="boardList"
+            <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="tree" :today="today" :filter="boardList"
               :writable="writable" @open="openTask" @move="moveOnBoard" @waiting="show('waiting')" />
-            <TaskGraph v-else-if="view==='graph'" :tree="tree" :writable="writable"
+            <TaskGraph v-else-if="view==='graph'" v-model:root="graphRoot" :tree="tree" :writable="writable"
               @open="openTask" @edit="start('edit',$event)" @split="start('split',$event)" />
             <div v-else :class="{dashboard:overview}">
               <div>

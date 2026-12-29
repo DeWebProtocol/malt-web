@@ -1,12 +1,11 @@
 <script setup>
-import { ref } from 'vue'
 import { openBackground } from './interactions.mjs'
 import { summary } from './markdown.mjs'
 import TodoIcon from './TodoIcon.vue'
 
 defineProps({ groups:Object, projects:Array, writable:Boolean, day:String })
 const emit = defineEmits(['open','organize','patch','finish','file'])
-const tab = ref('pending')
+const tab = defineModel('tab', { default:'pending' })
 const tabs = { pending:'待整理', planned:'已安排', done:'已完成' }
 </script>
 <template>
