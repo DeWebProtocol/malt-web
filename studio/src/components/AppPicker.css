@@ -32,16 +32,6 @@
   background: #f0fadc;
   border-color: #89ad38;
 }
-.initial[data-apppicker] {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: #cdfc5f;
-  font-weight: 700;
-}
 .app-name[data-apppicker] {
   flex: 1;
   text-align: left;
@@ -84,7 +74,4 @@ small[data-apppicker] {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.choices button:nth-child(even) .initial[data-apppicker] {
-  background: #d7ebff;
 }

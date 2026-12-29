@@ -9,6 +9,7 @@ import Login from './Login.jsx'
 import Topbar from './Topbar.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import Administration from './Administration.jsx'
+import AppStore from './AppStore.jsx'
 import Buckets from './Buckets.jsx'
 import FileTree from './FileTree.jsx'
 import WorkspaceToolbar from './WorkspaceToolbar.jsx'
@@ -67,6 +68,8 @@ export default observer(function MaltApp(props) {
               <AccountSettings model={model} />
             ) : model.accountPanel === 'console' && model.isAdmin ? (
               <Administration model={model} />
+            ) : model.accountPanel === 'app-store' ? (
+              <AppStore model={model} />
             ) : model.bucketPickerOpen ? (
               <Buckets model={model} />
             ) : null}

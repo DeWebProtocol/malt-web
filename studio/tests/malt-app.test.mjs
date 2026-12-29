@@ -4781,15 +4781,19 @@ describe('managed MALT app Bucket login', () => {
     await buttonByText(wrapper, 'Create Bucket').trigger('click')
     await wrapper.get('.malt-app__bucket-editor input').setValue('Private bucket')
     expect(wrapper.find('.desktop-obsidian').exists()).toBe(false)
-    await buttonByText(wrapper, 'Apps').trigger('click')
+    expect(wrapper.find('.app-picker').exists()).toBe(false)
+    await buttonByText(wrapper, 'Cancel').trigger('click')
+    await buttonByText(wrapper, 'App Store').trigger('click')
     expect(wrapper.find('a[href="?app=obsidian"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Obsidian')
     expect(gatewayState.pushCalls).toHaveLength(0)
   })
 
-  async function storeWithUpdate(role = 'writer') {
+  async function storeWithUpdate(role = 'writer', { browse = false, multiple = false, community = false } = {}) {
     const selected = bucket('store-update', role)
-    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) } })
+    const buckets = multiple ? [selected, bucket('Travel')] : [selected]
+    const requests = installAccountGateway({ restored: true, buckets,
+      heads: Object.fromEntries(buckets.map(b => [b.id, populatedHead(b.id)])) })
     const accountFetch = globalThis.fetch
     const { pkg } = await fixtureApp()
     const { permissions, ...fields } = pkg.manifest
@@ -4806,10 +4810,15 @@ describe('managed MALT app Bucket login', () => {
     }
     const installed = await release('0.0.9', 'a')
     const update = await release('0.0.10', 'b')
+    const apps = [installed, update]
+    if (community) {
+      const other = await release('0.0.2', 'c')
+      apps.push({ ...other, publisherId: 'alice', manifest: { ...other.manifest, id: 'studio.notes', name: 'Notes' } })
+    }
     globalThis.fetch = vi.fn(async (url, options) => {
       if (!String(url).includes('/studio-apps/')) return accountFetch(url, options)
       return Response.json(url.pathname.endsWith('/catalog.json')
-        ? { api: 1, apps: [installed, update] } : bodies.get(url.pathname))
+        ? { api: 1, apps } : bodies.get(url.pathname))
     })
     gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] : ['app.json', 'data']
     gatewayState.files = {
@@ -4818,12 +4827,88 @@ describe('managed MALT app Bucket login', () => {
     }
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
+    if (browse) return requests
     await openBucket(wrapper, selected.id)
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
     expect(wrapper.find('.app-update').exists()).toBe(false)
     await buttonByText(wrapper, 'Trust and open').trigger('click')
     return update
   }
+
+  it('keeps the independent store destination through sign-in', async () => {
+    window.history.replaceState(null, '', '/app-store')
+    installAccountGateway({ buckets: [] })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await flushPromises()
+    expect(window.location.pathname).toBe('/signin')
+    expect(window.history.state.destination).toBe('/app-store')
+    await signIn(wrapper)
+    expect(window.location.pathname).toBe('/app-store')
+    expect(wrapper.get('h1').text()).toBe('App Store')
+  })
+
+  it('restores the store as a page and groups apps by publisher even with a studio ID', async () => {
+    window.history.replaceState({}, '', '/app-store')
+    await storeWithUpdate('writer', { browse: true, community: true })
+    await vi.waitFor(() => expect(wrapper.findAll('.store-card')).toHaveLength(2))
+    expect(window.location.pathname).toBe('/app-store')
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(wrapper.find('.malt-app__bucket-card').exists()).toBe(false)
+    expect(wrapper.get('[aria-label="MALT apps"]').text()).toContain('Tally')
+    expect(wrapper.get('[aria-label="MALT apps"]').text()).not.toContain('Notes')
+    expect(wrapper.get('[aria-label="Third-party apps"]').text()).toContain('alice')
+    await wrapper.get('[aria-label="Search apps"]').setValue('alice')
+    expect(wrapper.findAll('.store-card')).toHaveLength(1)
+    expect(wrapper.get('.store-card').text()).toContain('Notes')
+    await openPicker(wrapper)
+    expect(window.location.pathname).toBe('/buckets')
+    window.history.replaceState({}, '', '/app-store')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await vi.waitFor(() => expect(wrapper.findAll('.store-card')).toHaveLength(2))
+  })
+
+  it('recognizes an older release in the collection and opens it without creating another instance', async () => {
+    const requests = await storeWithUpdate('writer', { browse: true })
+    await vi.waitFor(() => expect(wrapper.find('.tile .studio-app-icon').exists()).toBe(true))
+    expect(wrapper.get('.tile strong').text()).toBe('Tally')
+    expect(gatewayState.contentReads.map(read => read.path)).toEqual(['app.json'])
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    await wrapper.get('[aria-label="Search Buckets"]').setValue('tally')
+    expect(wrapper.findAll('.tile')).toHaveLength(1)
+    await buttonByText(wrapper, 'App Store').trigger('click')
+    expect(window.location.pathname).toBe('/app-store')
+    await vi.waitFor(() => expect(wrapper.get('.store-card').text()).toContain('Installed'))
+    expect(wrapper.text()).toContain('No third-party apps available yet.')
+    await wrapper.get('.store-card').trigger('click')
+    await buttonByText(wrapper, 'Open').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    expect(wrapper.model.bucketID).toBe('bkt_store-update')
+    expect(requests.some(r => r.url.pathname === '/api/v1/buckets' && r.options.method === 'POST')).toBe(false)
+  })
+
+  it('labels multiple instances and only creates an additional one with a distinct name', async () => {
+    const requests = await storeWithUpdate('writer', { browse: true, multiple: true })
+    await vi.waitFor(() => expect(wrapper.findAll('.instance-name')).toHaveLength(2))
+    await wrapper.get('[aria-label="Search Buckets"]').setValue('travel')
+    expect(wrapper.get('.instance-name').text()).toBe('Travel')
+    await buttonByText(wrapper, 'App Store').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.store-card').text()).toContain('Installed'))
+    await wrapper.get('.store-card').trigger('click')
+    expect(wrapper.get('.app-instances').text()).toContain('Open Travel')
+    await buttonByText(wrapper, 'New instance').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-store label input').exists()).toBe(true))
+    const creates = () => requests.filter(r => r.url.pathname === '/api/v1/buckets' && r.options.method === 'POST')
+    expect(buttonByText(wrapper, 'Create instance').element.disabled).toBe(true)
+    await wrapper.get('.app-store label input').setValue(' travel ')
+    await wrapper.get('.app-store').trigger('submit')
+    expect(creates()).toHaveLength(0)
+    expect(wrapper.text()).toContain('Choose a different name')
+    await wrapper.get('.app-store label input').setValue(' Home ')
+    await wrapper.get('.app-store').trigger('submit')
+    await vi.waitFor(() => expect(creates()).toHaveLength(1))
+    expect(creates()[0].body).toEqual({ name: 'Home', layout: 'rooted-v1' })
+    await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+  })
 
   it('updates the advertised version in one click without opening the picker or rewriting records', async () => {
     const update = await storeWithUpdate()
@@ -4906,7 +4991,7 @@ describe('managed MALT app Bucket login', () => {
   })
 
   it('installs a verified store release with only the binding and initial records in a single push', async () => {
-    installAccountGateway({ restored: true })
+    const requests = installAccountGateway({ restored: true, buckets: [] })
     const accountFetch = globalThis.fetch
     const { pkg } = await fixtureApp()
     const { permissions, ...fields } = pkg.manifest
@@ -4924,15 +5009,17 @@ describe('managed MALT app Bucket login', () => {
     })
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
-    await buttonByText(wrapper, 'Create Bucket').trigger('click')
-    await wrapper.get('.malt-app__bucket-editor input').setValue('Store demo')
-    await buttonByText(wrapper, 'Apps').trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('.choices button').exists()).toBe(true))
+    await buttonByText(wrapper, 'App Store').trigger('click')
+    expect(wrapper.find('[placeholder="Bucket name"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(wrapper.find('.store-card').exists()).toBe(true))
     await wrapper.get('select[aria-label="Filter by tag"]').setValue('examples')
-    await wrapper.get('.choices button').trigger('click')
+    await wrapper.get('.store-card').trigger('click')
     await vi.waitFor(() => expect(wrapper.get('.app-review').text()).toContain('example.tally'))
+    expect(buttonByText(wrapper, 'Install').element.disabled).toBe(false)
     await wrapper.get('.malt-app__bucket-editor').trigger('submit')
     await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+    expect(requests.find(r => r.url.pathname === '/api/v1/buckets' && r.options.method === 'POST').body)
+      .toEqual({ name: 'Tally', layout: 'rooted-v1' })
     expect(downloads.filter(([path]) => path.endsWith('catalog.json')).length).toBeGreaterThanOrEqual(2)
     expect(downloads.every(([, mode]) => mode === 'omit')).toBe(true)
     const uploaded = gatewayState.uploadCalls.flatMap(call => call.files)
@@ -4945,10 +5032,8 @@ describe('managed MALT app Bucket login', () => {
     installAccountGateway({ restored: true })
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
-    await buttonByText(wrapper, 'Create Bucket').trigger('click')
-    await wrapper.get('.malt-app__bucket-editor input').setValue('App demo')
-    await buttonByText(wrapper, 'Apps').trigger('click')
-    expect(wrapper.get('.malt-app__bucket-editor button[type=submit]').element.disabled).toBe(true)
+    await buttonByText(wrapper, 'App Store').trigger('click')
+    await vi.waitFor(() => expect(buttonByText(wrapper, 'Local preview').element.disabled).toBe(false))
     const { pkg } = await fixtureApp()
     const input = wrapper.get('input[aria-label="App package"]')
     const { permissions, ...manifest } = pkg.manifest

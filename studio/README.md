@@ -9,7 +9,7 @@ The Console supports:
 - discoverable Passkey sign-in and Passkey management;
 - automatic Bucket discovery with explicit Bucket selection and current-root loading;
 - signed-out entry at `/signin`, registration at `/register`, and signed-in
-  pages at `/buckets`, `/profile` and `/administration`;
+  pages at `/buckets`, `/app-store`, `/profile` and `/administration`;
 - workspace navigation at `/{bucketId}/{path...}`. Use `?view=files` to
   browse an app's files. Apps navigate their own frame using fragments.
   Browser Back traverses those entries before returning to the Bucket list;
@@ -237,10 +237,18 @@ its draft when another writer publishes a new root. Attachments are opened
 in Obsidian. The independent package API below remains limited to its own
 data permissions.
 
-Choose **Create Bucket → Apps** and select a catalog release or use
-**Load package** with a `.studio.json` file. Empty writable Buckets also
-offer **Install app**. Files remains the default for a new Bucket. Each
-application instance has its own package and records. Only approve apps
+Open **App Store** from the Buckets page or go to `/app-store`.
+Browse **MALT apps** and **Third-party apps** separately. Search by
+name, publisher or tag, then select an app.
+Review its access and choose **Install**. Studio creates a Bucket with the
+app’s name. Select an installed app to open it, or choose **New instance**
+and give the extra instance a distinct name. Each instance has separate
+records and its own release binding. The collection shows the app icon
+and name, adding instance labels when there are several.
+
+Use **Create Bucket** for files. Empty writable Buckets also offer
+**Install app**. Use **Local preview** to test a `.studio.json` file.
+Only approve apps
 you trust. Use non-sensitive data because anyone with a content CID can
 read the corresponding unencrypted bytes.
 

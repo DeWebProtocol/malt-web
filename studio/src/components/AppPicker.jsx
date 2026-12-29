@@ -1,10 +1,82 @@
 import React from 'react'
 import { observer } from 'mobx-react-lite'
+import AppIcon from './AppIcon.jsx'
 import AppReview from './AppReview.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import './AppPicker.css'
 import { useModel } from '../state/store.js'
-import { createAppPickerModel } from './AppPickerModel.js'
+import { createAppPickerModel, publisherName } from './AppPickerModel.js'
+
+export const LocalPreview = observer(function LocalPreview({ model, disabled }) {
+  return (
+    <>
+      <input
+        data-apppicker=""
+        ref={model.inputRef}
+        type="file"
+        accept=".studio.json,.json"
+        hidden
+        aria-label="App package"
+        onChange={model.importFile}
+      />
+      <button
+        data-apppicker=""
+        type="button"
+        disabled={disabled || model.loadingPackage}
+        onClick={(event) => {
+          model.input.click()
+        }}
+      >
+        <ConsoleIcon name="upload" size={15} />
+        {'Local preview '}
+      </button>
+    </>
+  )
+})
+
+export const AppFilters = observer(function AppFilters({ model, disabled }) {
+  return (
+    <div data-apppicker="" className="filters">
+      <input
+        data-apppicker=""
+        aria-label="Search apps"
+        type="search"
+        placeholder="Search apps"
+        disabled={disabled || model.loadingPackage}
+        value={model.query}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+        }}
+        onInput={(event) => {
+          model.selection = null
+        }}
+        onChange={(event) => {
+          model.query = event.currentTarget.value
+        }}
+      />
+      <select
+        data-apppicker=""
+        aria-label="Filter by tag"
+        disabled={disabled || model.loadingPackage}
+        value={model.tag}
+        onChange={(event) => {
+          model.tag = event.currentTarget.value
+          model.selection = null
+        }}
+      >
+        <option data-apppicker="" value="">
+          All tags
+        </option>
+        {model.tags.map((key) => (
+          <option data-apppicker="" key={key} value={key}>
+            {key}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+})
 
 export default observer(function AppPicker(props) {
   const model = useModel(createAppPickerModel, props)
@@ -13,70 +85,11 @@ export default observer(function AppPicker(props) {
       <div data-apppicker="" className="app-picker">
         <div data-apppicker="" className="source">
           <strong data-apppicker="">
-            {props.localOnly ? 'Development' : props.current ? 'Versions' : 'App Store'}
+            {props.localOnly ? 'Development' : props.current ? 'Versions' : 'Install here'}
           </strong>
-          <input
-            data-apppicker=""
-            ref={model.inputRef}
-            type="file"
-            accept=".studio.json,.json"
-            hidden
-            aria-label="App package"
-            onChange={model.importFile}
-          />
-          <button
-            data-apppicker=""
-            type="button"
-            disabled={props.disabled || model.loadingPackage}
-            onClick={(event) => {
-              model.input.click()
-            }}
-          >
-            <ConsoleIcon name="upload" size={15} />
-            {'Local preview '}
-          </button>
+          <LocalPreview model={model} disabled={props.disabled} />
         </div>
-        {model.catalog.length && !props.current ? (
-          <div data-apppicker="" className="filters">
-            <input
-              data-apppicker=""
-              aria-label="Search apps"
-              type="search"
-              placeholder="Search apps or tags"
-              disabled={props.disabled || model.loadingPackage}
-              value={model.query}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-              }}
-              onInput={(event) => {
-                model.selection = null
-              }}
-              onChange={(event) => {
-                model.query = event.currentTarget.value
-              }}
-            />
-            <select
-              data-apppicker=""
-              aria-label="Filter by tag"
-              disabled={props.disabled || model.loadingPackage}
-              value={model.tag}
-              onChange={(event) => {
-                model.tag = event.currentTarget.value
-                model.selection = null
-              }}
-            >
-              <option data-apppicker="" value="">
-                All tags
-              </option>
-              {model.tags.map((key) => (
-                <option data-apppicker="" key={key} value={key}>
-                  {key}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
+        {model.catalog.length && !props.current ? <AppFilters model={model} disabled={props.disabled} /> : null}
         {model.loadingPackage || model.loading ? (
           <small data-apppicker="" role="status">
             {model.loadingPackage ? 'Checking package…' : 'Loading catalog…'}
@@ -86,30 +99,31 @@ export default observer(function AppPicker(props) {
         ) : null}
         {model.results.length ? (
           <div data-apppicker="" className="choices">
-            {model.results.map((item) => (
-              <button
-                data-apppicker=""
-                key={item.root}
-                type="button"
-                disabled={props.disabled || model.loadingPackage || props.current?.release === item.root}
-                aria-pressed={model.selection?.source === 'store' && model.selection.release === item.root}
-                onClick={(event) => {
-                  model.select(() => model.getPackage(item, model.controller.signal))
-                }}
-              >
-                <span data-apppicker="" className="initial">
-                  {item.manifest.name.slice(0, 1)}
-                </span>
-                <span data-apppicker="" className="app-name">
-                  {item.manifest.name}
-                  <small data-apppicker="">{item.tagIds.join(' · ') || item.manifest.id}</small>
-                </span>
-                <small data-apppicker="">
-                  {item.manifest.version}
-                  {props.current?.release === item.root ? ' · Installed' : ''}
-                </small>
-              </button>
-            ))}
+            {model.groups.map(({ title, items }) => items.length ? (
+              <React.Fragment key={title}>
+                {title ? <strong>{title}</strong> : null}
+                {items.map(item => (
+                  <button
+                    data-apppicker=""
+                    key={item.root}
+                    type="button"
+                    disabled={props.disabled || model.loadingPackage || props.current?.release === item.root}
+                    aria-pressed={model.selection?.source === 'store' && model.selection.release === item.root}
+                    onClick={() => model.select(() => model.getPackage(item, model.controller.signal))}
+                  >
+                    <AppIcon app={item.manifest} />
+                    <span data-apppicker="" className="app-name">
+                      {item.manifest.name}
+                      <small data-apppicker="">{publisherName(item.publisherId)} · {item.tagIds.join(' · ') || item.manifest.id}</small>
+                    </span>
+                    <small data-apppicker="">
+                      {item.manifest.version}
+                      {props.current?.release === item.root ? ' · Installed' : ''}
+                    </small>
+                  </button>
+                ))}
+              </React.Fragment>
+            ) : null)}
           </div>
         ) : null}
         {model.failure ? (

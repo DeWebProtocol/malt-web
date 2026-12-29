@@ -2,6 +2,14 @@ import { migrationPlan } from '../apps/migration.mjs'
 import { getCatalog, getPackage, inspectRelease, pickerReleases } from '../apps/packages.mjs'
 import { transportLimit } from '../../../studio-apps/release.mjs'
 import { cell, derived, bindings } from '../state/store.js'
+
+// The review service reserves both IDs. App names and ID prefixes cannot
+// establish ownership.
+const officialPublishers = new Set(['studio', 'malt'])
+export function publisherName(id) {
+  return officialPublishers.has(id) ? 'MALT' : id
+}
+
 export function createAppPickerModel(props, effects) {
   const selection = {
     get value() {
@@ -19,12 +27,24 @@ export function createAppPickerModel(props, effects) {
   const results = derived(() => {
     const term = query.value.trim().toLowerCase()
     return catalog.value.filter(
-      ({ manifest, tagIds }) =>
+      ({ manifest, tagIds, publisherId }) =>
         (!tag.value || tagIds.includes(tag.value)) &&
-        [manifest.id, manifest.name, manifest.description, ...tagIds].some((text) =>
+        [manifest.id, manifest.name, manifest.description, publisherId, publisherName(publisherId), ...tagIds].some((text) =>
           text.toLowerCase().includes(term)
         )
     )
+  })
+  const groups = derived(() => {
+    if (props.current) return [{ title: '', items: results.value }]
+    const official = [], thirdParty = []
+    for (const item of results.value) {
+      const group = officialPublishers.has(item.publisherId) ? official : thirdParty
+      group.push(item)
+    }
+    return [
+      { title: 'MALT apps', items: official, empty: 'No MALT apps available yet.' },
+      { title: 'Third-party apps', items: thirdParty, empty: 'No third-party apps available yet.' }
+    ]
   })
   const loadingPackage = cell(false)
   const failure = cell('')
@@ -75,7 +95,7 @@ export function createAppPickerModel(props, effects) {
     })
   }
   return bindings(
-    { selection, catalog, loading, query, tag, tags, results, loadingPackage, failure, input },
+    { selection, catalog, loading, query, tag, tags, results, groups, loadingPackage, failure, input },
     { controller, select, importFile, getPackage },
     ['input']
   )

@@ -1,3 +1,4 @@
+import { appIdentity } from '../apps/instances.js'
 import { hasAppLayout, installation, readApplication, dataChanges } from '../apps/bucket.mjs'
 import { prepareMigration } from '../apps/migration.mjs'
 import { approvalIdentity, availableUpdate, checkInstall, getPackage } from '../apps/packages.mjs'
@@ -127,7 +128,7 @@ export function createApplications(state, actions, lifetime, effects) {
           approved: Boolean(local) || approvals.has(snapshot.scope, approvalIdentity(app))
         }
         if (!local && snapshot.root === bucketHead.value?.root) {
-          if (app) runInAction(() => appBuckets.set(snapshot.bucketID, app.pkg.manifest.name))
+          if (app) runInAction(() => appBuckets.set(snapshot.bucketID, appIdentity(app)))
           else runInAction(() => appBuckets.delete(snapshot.bucketID))
         }
         if (app && !local && state.localHead.value && !bucketPickerOpen.value && !accountPanel.value) {

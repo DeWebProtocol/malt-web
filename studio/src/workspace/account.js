@@ -290,6 +290,7 @@ export function createAccount(state, actions, lifetime) {
     activeProfile.value = `${nextIdentity.tenant_id}/${nextIdentity.principal_id}`
     buckets.value = nextBuckets
     providerChoice.value = actions.storedChoice()
+    if (requestedRoute.page === 'app-store') return actions.openAppStore('replace')
     if (requestedRoute.page === 'profile') return openProfile('replace')
     if (requestedRoute.page === 'administration' && isAdmin.value) return openConsole('replace')
     const requestedBucket = nextBuckets.find(

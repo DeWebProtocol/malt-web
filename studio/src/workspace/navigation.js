@@ -660,11 +660,11 @@ export function createNavigation(state, actions, lifetime) {
     if (!signedIn.value) {
       page = authView.value === 'register' ? 'register' : 'signin'
       const requested = mode === 'signout' ? {} : currentAppRouteState()
-      if (requested.bucketID || ['profile', 'administration'].includes(requested.page)) {
+      if (requested.bucketID || ['app-store', 'profile', 'administration'].includes(requested.page)) {
         entry.destination = studioPath(base, requested)
       }
     } else if (accountPanel.value) {
-      page = accountPanel.value === 'profile' ? 'profile' : 'administration'
+      page = accountPanel.value === 'console' ? 'administration' : accountPanel.value
     }
     const path = studioPath(base, { ...entry, page, files: showFiles.value })
     const here = window.location.pathname + window.location.search + window.location.hash
@@ -693,6 +693,7 @@ export function createNavigation(state, actions, lifetime) {
     actions.closeFolderCreate()
     actions.closeEntryDelete()
     try {
+      if (route.page === 'app-store') return actions.openAppStore('replace')
       if (route.page === 'profile') return await actions.openProfile('replace')
       if (route.page === 'administration' && isAdmin.value) return await actions.openConsole('replace')
       if (!route.bucketID) {

@@ -1,6 +1,7 @@
 import React from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
+import AppIcon from './AppIcon.jsx'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import './BucketCollection.css'
@@ -76,7 +77,7 @@ export default observer(function BucketCollection(props) {
       </div>
       {model.visible.length ? (
         <ul data-bucketcollection="" className={clsx('malt-app__bucket-table', { compact: model.list })}>
-          {model.visible.map((bucket) => (
+          {model.visible.map(({ bucket, app, title, instance }) => (
             <li
               data-bucketcollection=""
               key={bucket.id}
@@ -86,23 +87,23 @@ export default observer(function BucketCollection(props) {
                 data-bucketcollection=""
                 type="button"
                 aria-current={bucket.id === props.selected ? 'true' : undefined}
-                title={bucket.name + ' · ' + bucket.id}
+                title={[title, title !== bucket.name && bucket.name, bucket.id].filter(Boolean).join(' · ')}
                 disabled={props.navigationBusy || bucket.state === 'archived'}
                 className="malt-app__bucket-card"
                 onClick={(event) => {
                   emit('open', bucket)
                 }}
               >
-                {props.appBuckets?.has(bucket.id) ? (
-                  <span data-bucketcollection="" className="app-badge">
-                    <ConsoleIcon name="grid" size={16} />
-                    <span data-bucketcollection="">{props.appBuckets.get(bucket.id)}</span>
-                  </span>
+                {app ? (
+                  <AppIcon app={app} />
                 ) : (
                   <BucketIcon encrypted={bucket.encryption === 'e2ee'} archived={bucket.state === 'archived'} />
                 )}
-                <strong data-bucketcollection="">{bucket.name}</strong>
-                <span data-bucketcollection="" className="tile-info">
+                <strong data-bucketcollection="">
+                  {title}
+                  {instance ? <span className="instance-name">{instance}</span> : null}
+                </strong>
+                <span data-bucketcollection="" className={clsx('tile-info', { owner: bucket.role === 'owner' && bucket.state === 'active' && !bucket.encryption })}>
                   <span
                     data-bucketcollection=""
                     className={clsx('access', { restricted: bucket.state !== 'active' })}
@@ -113,7 +114,7 @@ export default observer(function BucketCollection(props) {
                         ? 'Archived'
                         : bucket.role}
                   </span>
-                  {bucket.encryption === 'e2ee' ? (
+                  {app && !model.list ? null : bucket.encryption === 'e2ee' ? (
                     <span data-bucketcollection="" className="extension-label">
                       Open in MALT Extension ↗
                     </span>
@@ -123,7 +124,7 @@ export default observer(function BucketCollection(props) {
                     </span>
                   )}
                 </span>
-                {bucket.quota_bytes > 0 ? (
+                {app && !model.list && model.bucketUsagePercent(bucket) < 90 ? null : bucket.quota_bytes > 0 ? (
                   <span data-bucketcollection="" className="capacity">
                     <span data-bucketcollection="" className="meter">
                       <i
@@ -156,7 +157,7 @@ export default observer(function BucketCollection(props) {
                 <button
                   data-bucketcollection=""
                   type="button"
-                  aria-label={'Open ' + bucket.name + ' in Files'}
+                  aria-label={'Open ' + (instance ? title + ' · ' + instance : title) + ' in Files'}
                   title="Open in Files"
                   disabled={props.navigationBusy}
                   className="tile-actions tile-files"
@@ -169,7 +170,7 @@ export default observer(function BucketCollection(props) {
                 <button
                   data-bucketcollection=""
                   type="button"
-                  aria-label={'Settings for ' + bucket.name}
+                  aria-label={'Settings for ' + (instance ? title + ' · ' + instance : title)}
                   title="Bucket settings"
                   disabled={props.busy}
                   className="tile-actions"

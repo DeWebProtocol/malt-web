@@ -3,7 +3,6 @@ import { observer } from 'mobx-react-lite'
 import BucketCollection from './BucketCollection.jsx'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
-import AppPicker from './AppPicker.jsx'
 
 const LayoutField = observer(function LayoutField({ model, editing = false }) {
   const locked = editing && !model.canChangeBucketLayout(model.settingsBucket)
@@ -56,10 +55,15 @@ export default observer(function Buckets({ model }) {
               type="button"
               disabled={model.interactionBusy}
               onClick={model.beginBucketCreate}
-              className="primary"
             >
               <ConsoleIcon name="plus" />
-              {'Create Bucket '}
+              Create Bucket
+            </button>
+            <button type="button" disabled={model.interactionBusy} onClick={model.openAppStore}
+              className="primary"
+            >
+              <ConsoleIcon name="grid" />
+              App Store
             </button>
           </div>
         </div>
@@ -116,7 +120,7 @@ export default observer(function Buckets({ model }) {
                 className="malt-app__bucket-editor"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  model.submitBucketCreate(event)
+                  model.submitBucketCreate()
                 }}
               >
                 <div>
@@ -137,42 +141,6 @@ export default observer(function Buckets({ model }) {
                     }}
                   />
                 </label>
-                <div>
-                  <div role="group" aria-label="Bucket application" className="bucket-template">
-                    <button
-                      type="button"
-                      aria-pressed={model.bucketTemplate === 'files'}
-                      disabled={model.interactionBusy}
-                      onClick={(event) => {
-                        model.bucketTemplate = 'files'
-                        model.appChoice = null
-                      }}
-                    >
-                      <ConsoleIcon name="folder" />
-                      {' Files '}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={model.bucketTemplate === 'apps'}
-                      disabled={model.interactionBusy}
-                      onClick={(event) => {
-                        model.bucketTemplate = 'apps'
-                      }}
-                    >
-                      <ConsoleIcon name="grid" />
-                      {' Apps '}
-                    </button>
-                  </div>
-                  {model.bucketTemplate === 'apps' ? (
-                    <AppPicker
-                      disabled={model.interactionBusy}
-                      modelValue={model.appChoice}
-                      onUpdateModelValue={(next) => {
-                        model.appChoice = next
-                      }}
-                    />
-                  ) : null}
-                </div>
                 <label>
                   {' Storage limit '}
                   <select
@@ -193,14 +161,7 @@ export default observer(function Buckets({ model }) {
                 </label>
                 <LayoutField model={model} />
                 <div className="malt-app__button-row">
-                  <button
-                    type="submit"
-                    disabled={model.interactionBusy || (model.bucketTemplate === 'apps' && !model.appChoice)}
-                  >
-                    {model.bucketTemplate === 'apps' && model.appChoice?.source === 'local'
-                      ? 'Create & preview'
-                      : 'Create'}
-                  </button>
+                  <button type="submit" disabled={model.interactionBusy}>Create</button>
                   <button type="button" disabled={model.interactionBusy} onClick={model.closeBucketEditor}>
                     Cancel
                   </button>
@@ -377,16 +338,7 @@ export default observer(function Buckets({ model }) {
           <div className="empty-collection">
             <BucketIcon />
             <h2>No Buckets yet</h2>
-            <p>Create a Bucket for your files or an app.</p>
-            <button
-              type="button"
-              disabled={model.interactionBusy}
-              onClick={model.beginBucketCreate}
-              className="primary"
-            >
-              <ConsoleIcon name="plus" />
-              {'Create Bucket '}
-            </button>
+            <p>Install an app from the App Store or create a Bucket for files.</p>
           </div>
         )}
       </div>

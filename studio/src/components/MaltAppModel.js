@@ -265,7 +265,7 @@ export function createMaltAppModel(props, effects) {
   const verifiedPaths = cell({})
   const bucketPickerOpen = cell(false)
   const bucketCreateOpen = cell(false)
-  const bucketTemplate = cell('files')
+  const appDiscovery = cell('idle')
   const appSession = cell(null)
   const appChoice = cell(null)
   const localBuild = cell(null)
@@ -279,7 +279,7 @@ export function createMaltAppModel(props, effects) {
   const appLoading = cell(false)
   const appEditing = cell(false)
   const appMode = derived(() => Boolean(appSession.value || appLoading.value || appInstalling.value))
-  // A display hint for Buckets opened in this session. Selecting any Bucket
+  // Account-scoped display hints for the collection and store. Selecting any Bucket
   // still verifies the manifest at its selected root before mounting the app.
   const appBuckets = observable.map([], { deep: false })
   effects.observe([baseURL, activeProfile, () => account.value?.id, sessionAuthenticated], () =>
@@ -1015,7 +1015,7 @@ export function createMaltAppModel(props, effects) {
     verifiedPaths,
     bucketPickerOpen,
     bucketCreateOpen,
-    bucketTemplate,
+    appDiscovery,
     appSession,
     appChoice,
     localBuild,
@@ -1132,7 +1132,7 @@ export function createMaltAppModel(props, effects) {
 
   Object.assign(actions, createVerifier(state, actions, lifetime))
 
-  Object.assign(actions, createBuckets(state, actions, lifetime))
+  Object.assign(actions, createBuckets(state, actions, lifetime, effects))
 
   Object.assign(actions, createHeads(state, actions, lifetime, effects))
 
@@ -1189,6 +1189,7 @@ export function createMaltAppModel(props, effects) {
     withLocalVerifier,
     refreshBuckets,
     beginBucketCreate,
+    openAppStore,
     beginBucketSettings,
     closeBucketEditor,
     submitBucketCreate,
@@ -1323,7 +1324,7 @@ export function createMaltAppModel(props, effects) {
       verifiedPaths,
       bucketPickerOpen,
       bucketCreateOpen,
-      bucketTemplate,
+      appDiscovery,
       appSession,
       appChoice,
       localEditing,
@@ -1432,6 +1433,7 @@ export function createMaltAppModel(props, effects) {
       closeAccountPanel,
       refreshBuckets,
       beginBucketCreate,
+      openAppStore,
       beginBucketSettings,
       closeBucketEditor,
       submitBucketCreate,

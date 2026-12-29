@@ -1,3 +1,5 @@
+import { runInAction } from 'mobx'
+import { appIdentity, discoverApps, instanceLabel, instancesFor } from '../apps/instances.js'
 import { canDeleteBucket, canManageBucket, formatStorage } from '../lib/bucket-display.mjs'
 import {
   bucketCanOpen,
@@ -10,7 +12,7 @@ import {
   unixFSLayoutRootedV1
 } from '../lib/malt-client.mjs'
 
-export function createBuckets(state, actions, lifetime) {
+export function createBuckets(state, actions, lifetime, effects) {
   const {
     baseURL,
     apiKey,
@@ -35,8 +37,8 @@ export function createBuckets(state, actions, lifetime) {
     verifiedPaths,
     bucketPickerOpen,
     bucketCreateOpen,
-    bucketTemplate,
-    appChoice,
+    appBuckets,
+    appDiscovery,
     bucketNameDraft,
     bucketQuotaDraft,
     bucketLayoutDraft,
@@ -52,6 +54,30 @@ export function createBuckets(state, actions, lifetime) {
     bucketCapacityOptions,
     SessionIntegrityError
   } = state
+
+  const browsingApps = () => bucketPickerOpen.value || accountPanel.value === 'app-store'
+  effects.observe([browsingApps, signedIn, buckets, baseURL, apiKey, activeProfile],
+    (_, previous, onCleanup) => {
+      appDiscovery.value = 'idle'
+      if (!signedIn.value || !browsingApps() || !buckets.value.length) return
+      const controller = new AbortController()
+      const access = { baseURL: baseURL.value, apiKey: apiKey.value, signal: controller.signal }
+      appDiscovery.value = 'checking'
+      // Skip transient picker visits while restoring a deep link.
+      const timer = setTimeout(async () => {
+        const complete = await discoverApps(buckets.value, access, actions.withLocalVerifier, (bucket, app) => {
+          runInAction(() => {
+            if (app) appBuckets.set(bucket.id, app)
+            else appBuckets.delete(bucket.id)
+          })
+        })
+        if (!access.signal.aborted) appDiscovery.value = complete ? 'ready' : 'partial'
+      }, 150)
+      onCleanup(() => {
+        clearTimeout(timer)
+        controller.abort()
+      })
+    })
 
   async function refreshBuckets() {
     if (!signedIn.value) return
@@ -116,13 +142,20 @@ export function createBuckets(state, actions, lifetime) {
 
   function beginBucketCreate() {
     error.value = ''
-    bucketTemplate.value = 'files'
-    appChoice.value = null
     bucketSettingsID.value = ''
     bucketNameDraft.value = ''
     bucketQuotaDraft.value = 0
     bucketLayoutDraft.value = unixFSLayoutRootedV1
     bucketCreateOpen.value = true
+  }
+
+  function openAppStore(mode) {
+    closeBucketEditor()
+    error.value = ''
+    accountMenuOpen.value = false
+    accountPanel.value = 'app-store'
+    bucketPickerOpen.value = false
+    actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
   }
 
   function beginBucketSettings(value) {
@@ -142,10 +175,20 @@ export function createBuckets(state, actions, lifetime) {
     bucketDeleteNameDraft.value = ''
   }
 
-  async function submitBucketCreate() {
+  async function submitBucketCreate(release = null, instanceName = '') {
     if (!signedIn.value || interactionBusy.value) return
-    const release = bucketTemplate.value === 'apps' ? appChoice.value : null
-    if (bucketTemplate.value === 'apps' && !release) return
+    let name = bucketNameDraft.value
+    if (release) {
+      if (accountPanel.value !== 'app-store' || appDiscovery.value === 'checking') return
+      const app = appIdentity(release)
+      const installed = release.source === 'store' ? instancesFor(buckets.value, appBuckets, app) : []
+      name = installed.length ? instanceName.trim() : app.name
+      if (installed.length && (!name || installed.some(b =>
+        [b.name, instanceLabel(b, app)].some(label => label.toLowerCase() === name.toLowerCase())))) {
+        error.value = 'Choose a different name for this instance.'
+        return
+      }
+    } else if (!bucketCreateOpen.value) return
     error.value = ''
     busy.value = true
     try {
@@ -153,9 +196,9 @@ export function createBuckets(state, actions, lifetime) {
         createBucket({
           baseURL: baseURL.value,
           apiKey: apiKey.value,
-          name: bucketNameDraft.value,
-          quotaBytes: bucketQuotaDraft.value,
-          layout: bucketLayoutDraft.value,
+          name,
+          quotaBytes: release ? 0 : bucketQuotaDraft.value,
+          layout: release ? unixFSLayoutRootedV1 : bucketLayoutDraft.value,
           signal
         })
       )
@@ -293,6 +336,7 @@ export function createBuckets(state, actions, lifetime) {
     if (!bucketCanOpen(selected) || selected.encryption)
       throw new Error('Open encrypted Buckets in MALT Extension.')
     await actions.signingClient().ensure(selected.id)
+    accountPanel.value = ''
     bucketID.value = selected.id
     const scope = actions.currentBucketScope()
     bucketPickerOpen.value = false
@@ -345,6 +389,7 @@ export function createBuckets(state, actions, lifetime) {
   return {
     refreshBuckets,
     beginBucketCreate,
+    openAppStore,
     beginBucketSettings,
     closeBucketEditor,
     submitBucketCreate,

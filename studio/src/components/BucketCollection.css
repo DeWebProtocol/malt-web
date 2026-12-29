@@ -64,6 +64,14 @@
     box-shadow 0.16s,
     border-color 0.16s;
 }
+.malt-app__bucket-table:not(.compact) .malt-app__bucket-card {
+  justify-items: center;
+  text-align: center;
+  padding-top: 40px;
+}
+.malt-app__bucket-table:not(.compact) strong { width: 100%; }
+.malt-app__bucket-table:not(.compact) .tile-info { margin: 2px 0 4px; }
+.malt-app__bucket-table:not(.compact) .tile-info.owner { display: none; }
 .tile.current .malt-app__bucket-card[data-bucketcollection] {
   border-color: #8ca364;
 }
@@ -73,36 +81,25 @@
   box-shadow: 0 5px 18px #1d2b1710;
 }
 .tile .bucket-icon {
-  width: 65px;
-  margin: -2px 0 10px -4px;
+  width: 72px;
+  margin: 0 0 12px;
 }
-.app-badge[data-bucketcollection] {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  margin-bottom: 23px;
-  background: #cdfc5f;
+.tile .studio-app-icon {
+  --size: 64px;
+  margin: 0 0 12px;
+}
+.compact .studio-app-icon {
+  --size: 36px;
+  margin: 0;
+}
+.tile .instance-name {
+  display: block;
   font-size: 13px;
-  font-weight: 650;
-  border-radius: 10px;
-}
-.app-badge[data-bucketcollection] {
-  max-width: min(90%, 150px);
-}
-.app-badge span[data-bucketcollection] {
-  min-width: 0;
+  font-weight: 500;
+  line-height: 18px;
+  color: #52615a;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-.compact .app-badge[data-bucketcollection] {
-  flex-direction: column;
-  margin: 0;
-  gap: 1px;
-  font-size: 10px;
-  padding: 5px;
 }
 .tile strong[data-bucketcollection] {
   font-size: 16px;
@@ -162,7 +159,7 @@
 }
 .tile .tile-actions[data-bucketcollection] {
   position: absolute;
-  top: 78px;
+  top: 6px;
   right: 10px;
   min-height: 36px;
   width: 32px;
@@ -172,12 +169,14 @@
   opacity: 0;
 }
 .tile .tile-files[data-bucketcollection] {
-  top: 10px;
+  left: 10px;
+  right: auto;
   z-index: 1;
 }
 .compact .tile .tile-files[data-bucketcollection] {
   top: calc(50% - 18px);
   right: 44px;
+  left: auto;
 }
 .tile:hover .tile-actions[data-bucketcollection],
 .tile:focus-within .tile-actions[data-bucketcollection] {
@@ -235,7 +234,7 @@
     grid-column: 2;
   }
   .compact .bucket-icon,
-  .compact .app-badge[data-bucketcollection] {
+  .compact .studio-app-icon {
     grid-row: 1 / 3;
   }
   .compact .capacity[data-bucketcollection] {
@@ -262,19 +261,19 @@
   }
   .tile .malt-app__bucket-card[data-bucketcollection] {
     min-height: 169px;
-    padding: 11px;
+    padding: 33px 11px 11px;
     border-radius: 12px;
   }
   .tile .bucket-icon {
-    width: 49px;
-    margin: 0 0 4px;
+    width: 54px;
+    margin: 0 0 8px;
   }
   .tile strong[data-bucketcollection] {
     font-size: 14px;
     width: calc(100% - 18px);
   }
   .tile .tile-actions[data-bucketcollection] {
-    top: 54px;
+    top: 0;
     right: 0;
     opacity: 1;
   }
@@ -307,10 +306,10 @@
     align-self: start;
   }
   .tile .tile-files[data-bucketcollection] {
-    top: 4px;
+    left: 0;
   }
-  .tile .app-badge[data-bucketcollection] { max-width: calc(100% - 24px); }
-  .compact .tile .app-badge[data-bucketcollection] { max-width: 100%; }
+  .tile .studio-app-icon { --size: 48px; margin: 0 0 8px; }
+  .compact .tile .studio-app-icon { --size: 32px; margin: 0; }
   .compact .tile .tile-files[data-bucketcollection] {
     top: 8px;
     right: 32px;
@@ -326,15 +325,5 @@
   .collection-bar select[data-bucketcollection] {
     flex: 1;
     max-width: none;
-  }
-  .tile .capacity[data-bucketcollection] {
-    align-self: end;
-  }
-  .tile .malt-app__bucket-card[data-bucketcollection] {
-    grid-template-rows: auto auto 1fr auto;
-    align-content: stretch;
-  }
-  .compact .malt-app__bucket-card[data-bucketcollection] {
-    grid-template-rows: auto;
   }
 }

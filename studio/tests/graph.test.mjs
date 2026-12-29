@@ -82,6 +82,42 @@ it('keeps a scoped verified projection after publication and rechecks persisted 
   expect(fetchGraph).toHaveBeenCalledOnce()
 })
 
+it('discovers store instances from just the verified binding, ignoring corrupt and inaccessible Buckets', async () => {
+  const { discoverApps } = await import('../src/apps/instances.js')
+  const client = await import('../src/lib/malt-client.mjs')
+  const release = await import('../src/apps/release-root.mjs')
+  const packages = await import('../src/apps/packages.mjs')
+  const manifest = { id: 'example.tally', name: 'Tally', version: '0.0.1' }
+  const root = 'b' + 'c'.repeat(80)
+  const bytes = encode({ id: manifest.id, version: manifest.version, root })
+  const cid = await rawCID(bytes)
+  const state = candidateShape('', [{ label: label('app.json'), target: cid }]).state
+  const main = decode(await reader().prepareAuthentication('kzg', encode(state)))
+  const layout = 'rooted-v1'
+  const graph = { root: main.root, layout, sets: { [main.root]: state }, blocks: { [cid]: Buffer.from(bytes).toString('base64') } }
+  const open = vi.spyOn(client, 'fetchBucketOpening').mockImplementation(async ({ bucketID }) => ({
+    main, graph: bucketID === 'bad' ? { ...graph, blocks: { [cid]: 'AA==' } } : graph
+  }))
+  const create = vi.spyOn(release, 'createReleaseWriter').mockImplementation(reader)
+  const catalog = vi.spyOn(packages, 'getCatalog').mockResolvedValue([{ manifest, root, publisherId: 'studio' }])
+  const publish = vi.fn()
+  try {
+    const buckets = [{ id: 'good' }, { id: 'bad' }, { id: 'encrypted', encryption: 'e2ee' },
+      { id: 'archived', state: 'archived' }, { id: 'empty', layout_editable: true }]
+      .map(bucket => ({ layout, open_snapshot: true, ...bucket }))
+    const complete = await discoverApps(buckets, { signal: new AbortController().signal }, null, publish)
+    expect(complete).toBe(false)
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(open.mock.calls[0][0].select).toEqual([{ path: 'app.json', depth: 0 }])
+    expect(publish).toHaveBeenCalledOnce()
+    expect(publish).toHaveBeenCalledWith(buckets[0], { id: manifest.id, name: 'Tally', publisherId: 'studio' })
+  } finally {
+    open.mockRestore()
+    create.mockRestore()
+    catalog.mockRestore()
+  }
+})
+
 it('requires a verified main commit even when the opening response omits cached data', async () => {
   const { fetchBucketOpening } = await import('../src/lib/malt-client.mjs')
   const { request } = await fixture()

@@ -1,6 +1,6 @@
 import { buildAppStatePath, parseAppStatePath } from './malt-client.mjs'
 
-const pages = ['signin', 'register', 'profile', 'administration', 'buckets']
+const pages = ['signin', 'register', 'app-store', 'profile', 'administration', 'buckets']
 const prefix = base => base.replace(/\/+$/, '')
 
 export function readStudioRoute(base, location) {
@@ -27,5 +27,5 @@ export function signInTarget(base, state) {
   const target = state.destination
   if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return null
   const route = readStudioRoute(base, new URL(target, window.location.origin))
-  return route.bucketID || ['profile', 'administration'].includes(route.page) ? route : null
+  return route.bucketID || ['app-store', 'profile', 'administration'].includes(route.page) ? route : null
 }

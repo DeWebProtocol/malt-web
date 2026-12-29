@@ -159,19 +159,6 @@ body {
 .malt-app__bucket-editor code { color: #647079; display: block; font-size: 12px; margin: 4px 0 8px; }
 .malt-app__bucket-editor .malt-app__button-row { justify-content: flex-end; }
 .malt-app__bucket-editor .malt-app__button-row button:first-child { order: 2; }
-.bucket-template { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.malt-app .bucket-template button { padding: 12px; }
-.malt-app .bucket-template [aria-pressed=true] { background: #f0fadc; border-color: #89ad38; }
-.malt-app .bucket-template + .app-picker { margin-top: 14px; }
-.bucket-dialog .malt-app__bucket-editor:has(.app-picker) > .malt-app__button-row {
-  position: sticky;
-  bottom: -26px;
-  background: white;
-  border-top: 1px solid #e2e8eb;
-  padding: 12px 0 18px;
-  margin-bottom: -18px;
-  flex-wrap: wrap;
-}
 .malt-app .app-consent { margin: 5vh auto; width: min(450px, 100%); display: grid; gap: 14px; }
 .malt-app .installed-app { font-weight: 600; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 680px) { .malt-app .installed-app { display: none; } }
@@ -322,7 +309,7 @@ body {
   .collection-title { margin-bottom: 16px; flex-wrap: wrap; }
   .collection-actions { gap: 5px; }
   .collection-actions .icon-tool { width: 32px; }
-  .collection-actions .primary { font-size: 12px; padding: 0 9px; gap: 3px; }
+  .collection-actions button { font-size: 12px; padding: 0 7px; gap: 3px; }
   .storage-band { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; }
   .storage-icon, .plan-label > span { display: none; }
   .storage-track { grid-column: 1; grid-row: 2; margin: 0; height: 16px; }
@@ -373,10 +360,13 @@ body {
 .malt-app__admin-table th { text-align: left; background: #f8faf9; font-size: 12px; }
 .empty-folder { background: white; border-radius: 13px; }
 @media (max-width: 365px) {
+  .malt-app:has(.store-page) .malt-app__top-actions { gap: 2px; }
+  .malt-app:has(.store-page) .nav-separator { padding-inline: 1px; }
   .malt-app .proof-toggle { width: 38px; padding: 0; }
   .proof-toggle span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .collection-actions { width: 100%; }
-  .collection-actions .primary { flex: 1; }
+  .collection-actions button:not(.icon-tool) { flex: 1; white-space: nowrap; }
+  .collection-actions button:not(.icon-tool) svg { display: none; }
 }
 @media (max-width: 960px) {
   .profile-sections { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }

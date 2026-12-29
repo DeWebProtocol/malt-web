@@ -30,9 +30,7 @@ export default observer(function Topbar({ model }) {
             </span>
             <strong className="current-location">
               {model.accountPanel
-                ? model.accountPanel === 'profile'
-                  ? 'Profile'
-                  : 'Administration'
+                ? { profile: 'Profile', console: 'Administration', 'app-store': 'App Store' }[model.accountPanel]
                 : model.selectedBucket.name}
             </strong>
           </Fragment>
