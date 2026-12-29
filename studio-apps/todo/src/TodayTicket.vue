@@ -5,7 +5,7 @@ import TodoIcon from './TodoIcon.vue'
 import { duration, focusTime, ticketSummary, ticketTime } from './ticket.mjs'
 
 const props = defineProps({ state:Object, tree:Object, model:Object, now:Date, pending:Number, writable:Boolean })
-const emit = defineEmits(['open','show','pick','finish','remove','focus','habit','tick'])
+const emit = defineEmits(['open','show','pick','finish','remove','focus','habit','tick','end'])
 const date = computed(() => props.model.day)
 const summary = computed(() => ticketSummary(props.tree,props.model,props.now))
 const lists = computed(() => new Map(props.state.lists.map(l => [l.id,l.name])))
@@ -76,7 +76,8 @@ function available(t) {
         <span>未完项估时 {{ duration(summary.remaining) }}</span>
         <b>已专注 {{ spentLabel }}</b>
       </div>
-      <button class="primary end-day" @click="writable && running && emit('focus',running); emit('show','review')">结束今天　→</button>
+      <button class="primary end-day" @click="emit('end',running)">{{ writable ? '结束今天　→' : '查看回顾　→' }}</button>
+      <div class="archive-note">每天自动归档，无需手动结束</div>
       <div class="barcode" aria-hidden="true"></div>
       <div class="micro">M · {{ date.slice(2).replaceAll('-','') }} · 01</div>
     </div>
@@ -117,6 +118,7 @@ function available(t) {
 .slip .habit-panel .empty { padding:10px 0 }
 .slip .totals { font-size:12px; flex-wrap:wrap; gap:4px }
 .slip .end-day { width:100%; margin-top:13px }
+.slip .archive-note { margin-top:7px; font-size:11px; text-align:center; color:#686b5b }
 .barcode { height:25px; margin:17px auto 5px; width:68%; background:repeating-linear-gradient(90deg,#3e4136 0 2px,transparent 2px 4px,#3e4136 4px 5px,transparent 5px 7px,#3e4136 7px 11px,transparent 11px 12px,#3e4136 12px 13px,transparent 13px 17px,#3e4136 17px 20px,transparent 20px 23px,#3e4136 23px 24px,transparent 24px 26px) }
 .ticket-shortcuts { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--muted) }
 .ticket-shortcuts button { padding:3px 6px; font-weight:400; font-size:12px }

@@ -1,5 +1,43 @@
 import { validateTodo } from './model.mjs'
 
+// Pack oldest first so a normal edit only changes the last page. Split
+// between rows, since even a single busy day can exceed 64 KiB.
+function writeTickets(tickets, docs) {
+  const encoder = new TextEncoder()
+  let page = [], size = 2, index = 0
+  function append(item) {
+    const bytes = encoder.encode(JSON.stringify(item)).length + 1
+    if (size + bytes > 65536) {
+      docs.set('tickets/' + index++ + '.json',page)
+      page = []
+      size = 2
+    }
+    page.push(item)
+    size += bytes
+  }
+  for (const { rows, habits, ...header } of tickets) {
+    append(header)
+    rows.forEach(append)
+    habits.forEach(append)
+  }
+  if (page.length) docs.set('tickets/' + index + '.json',page)
+}
+
+function readTickets(records) {
+  const tickets = []
+  const paths = Object.keys(records).filter(p => p.startsWith('tickets/')).sort()
+  for (const [i,path] of paths.entries()) {
+    if (path !== 'tickets/' + i + '.json' || !Array.isArray(records[path])) throw new Error('历史小票分页无效。')
+    for (const item of records[path]) {
+      if (item?.day) tickets.push({ ...item, rows:[], habits:[] })
+      else if (!tickets.length) throw new Error('历史小票缺少日期。')
+      else if (item?.title) tickets.at(-1).rows.push(item)
+      else tickets.at(-1).habits.push(item)
+    }
+  }
+  return tickets
+}
+
 export function readTodo(records) {
   const tasks = []
   for (const [path, task] of Object.entries(records)) {
@@ -7,14 +45,15 @@ export function readTodo(records) {
     if (path !== 'tasks/' + task?.id + '.json') throw new Error('任务 ID 与文件名不符。')
     tasks.push(task)
   }
-  return validateTodo({ lists: records['lists.json'], tasks, habits: records['habits.json'] })
+  return validateTodo({ lists: records['lists.json'], tasks, habits: records['habits.json'], tickets:readTickets(records) })
 }
 
 function documents(state) {
-  const { tasks, lists, habits } = validateTodo(state)
+  const { tasks, lists, habits, tickets } = validateTodo(state)
   const docs = new Map([['lists.json', lists]])
   if (habits.length) docs.set('habits.json', habits)
   for (const task of tasks) docs.set('tasks/' + task.id + '.json', task)
+  writeTickets(tickets,docs)
   return docs
 }
 

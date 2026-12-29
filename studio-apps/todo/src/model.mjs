@@ -75,7 +75,16 @@ export function validateTodo(value) {
       new Set(habits.map(h => h.id)).size !== habits.length) throw new Error('请检查习惯名称、每周目标及打卡日期。')
   if (new Set(habits.map(h => h.name)).size !== habits.length) throw new Error('习惯名称重复。')
   if (new TextEncoder().encode(JSON.stringify(habits)).length > 65536) throw new Error('习惯记录已满，无法继续添加。')
-  return { lists, tasks, habits }
+  const { tickets = [] } = value
+  const statuses = ['open','done','waiting','review','moved','extra','unknown']
+  if (!Array.isArray(tickets) || tickets.some((t,i) => !validDay(t?.day) || (i && tickets[i-1].day >= t.day) ||
+      !Number.isFinite(t.focus) || t.focus < 0 || typeof t.interrupted !== 'boolean' || typeof t.partial !== 'boolean' ||
+      !Array.isArray(t.rows) || t.rows.some(r => !validId(r?.id) || !text(r.title,140) || !text(r.project,40) ||
+        !statuses.includes(r.status)) ||
+      !Array.isArray(t.habits) || t.habits.some(h => !validId(h?.id) || !text(h.name,50) || typeof h.checked !== 'boolean'))) {
+    throw new Error('历史小票记录无效。')
+  }
+  return { lists, tasks, habits, tickets }
 }
 
 export function buildTree(tasks) {

@@ -5,6 +5,7 @@ import HabitView from './HabitView.vue'
 import TodayTicket from './TodayTicket.vue'
 import TicketPicker from './TicketPicker.vue'
 import { reconcileTicket, toggleFocus } from './ticket.mjs'
+import { recordTickets } from './history.mjs'
 import ReviewView from './ReviewView.vue'
 import InboxView from './InboxView.vue'
 import { capture, destinations, inboxOf, inboxGroups, recordCompletions, toggleHabit } from './daily.mjs'
@@ -59,9 +60,15 @@ const removingHabit = ref(false)
 const habitField = ref()
 const overview = computed(() => ['now','today'].includes(view.value))
 const dayText = computed(() => (now.value.getMonth()+1)+' 月 '+now.value.getDate()+' 日　星期'+'日一二三四五六'[now.value.getDay()])
-function change(next, focus, isUndo = false) {
-  const updated = isUndo ? next : reconcileTicket(recordCompletions(state.value,next,calendarDay()),new Date())
-  return commit(updated, focus, isUndo)
+function change(next, focus, isUndo = false, end = false) {
+  if (isUndo) return commit(next,focus,true)
+  try {
+    const date = calendarDay()
+    const updated = reconcileTicket(recordCompletions(state.value,next,date),new Date())
+    return commit(recordTickets(state.value,updated,date,end),focus)
+  } catch (err) {
+    error.value = err.message
+  }
 }
 function habitEdit(id) {
   const item = state.value.habits.find(h => h.id === id)
@@ -103,6 +110,11 @@ async function openTicket() {
 }
 watch([view,listId,taskId],closeTicket)
 const ticketActions = {
+  end(running) {
+    if (writable.value) change(running ? toggleFocus(state.value,running,new Date()) : state.value,null,false,true)
+    closeTicket()
+    show('review')
+  },
   show(mode) { closeTicket(); show(mode) },
   open(id) { closeTicket(); openTask(id) },
   pick(mode) { start('ticket',mode) },
@@ -264,8 +276,25 @@ function quick(draft, clear) {
   } catch (e) { error.value = e.message }
 }
 let timer
-onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 60000) })
-onUnmounted(() => clearInterval(timer))
+function refreshClock() {
+  clearTimeout(timer)
+  const previous = today.value
+  now.value = new Date()
+  if (previous !== today.value) undo.value = null
+  timer = setTimeout(refreshClock,60000 - (+now.value % 60000))
+}
+onMounted(() => {
+  refreshClock()
+  document.addEventListener('visibilitychange',refreshClock)
+  window.addEventListener('pageshow',refreshClock)
+  window.addEventListener('focus',refreshClock)
+})
+onUnmounted(() => {
+  clearTimeout(timer)
+  document.removeEventListener('visibilitychange',refreshClock)
+  window.removeEventListener('pageshow',refreshClock)
+  window.removeEventListener('focus',refreshClock)
+})
 const current = computed(() => state.value.lists.find(l => l.id === listId.value))
 const leaves = computed(() => tree.value.leaves.filter(t => !current.value || t.listId === current.value.id))
 const remaining = computed(() => leaves.value.filter(t => !t.done).length)
@@ -515,7 +544,7 @@ function pathLabel(t) {
               @open="openTask" @organize="start('edit',$event)" @patch="patch" @finish="finish" @file="fileTask" />
             <HabitView v-else-if="view==='habits'" :habits="state.habits" :day="today" :writable="writable"
               @edit="habitEdit" @toggle="tickHabit" />
-            <ReviewView v-else-if="view==='review'" :habits="state.habits" :model="day" :tree="tree" :pending="groups.pending.length"
+            <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="groups.pending.length" @ticket="openTicket"
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
             <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="tree" :now="now" :writable="writable"
               @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
