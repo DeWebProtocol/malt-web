@@ -176,7 +176,8 @@ receipt. The browser reuses that snapshot if it covers the receipt and
 independently verifies a newer main. Missing or invalid snapshots trigger
 a conditional read. A failed read never retries a completed Push.
 
-For atomic app transactions Studio retains the exact signed commit and
+For atomic app transactions Studio requests `Prefer: return=minimal` on
+the first attempt and every retry. It retains the exact signed commit and
 verifies it once against the returned commit ID, then checks the batch
 receipt with the writer. A fast-forward updates main in the cached branch
 list only when the signed base matches and both revisions advance by one.
@@ -187,6 +188,7 @@ An auto-merge that adds remote changes follows the same verified update
 path as changes from another device.
 
 While the page is visible, server-sent events announce the Bucket-wide
+`fil_one_degraded` warning when the Gateway is retrying replication and the
 `refs_revision` on connection and after changes to any branch. The browser
 checks refs if the announced revision is newer than its snapshot. A pending
 Push can satisfy its own notification. Checks every 30 seconds and on focus

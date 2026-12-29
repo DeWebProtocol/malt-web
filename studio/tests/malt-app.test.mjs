@@ -971,6 +971,12 @@ describe('managed MALT app Bucket login', () => {
     const reads = gatewayState.directoryReads.length
     snapshot = refsSnapshot(10, conflict, main)
     const { onHead, read, signal } = gatewayState.headObserver
+    await onHead({ ...main, refs_revision: 9, fil_one_degraded: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Fil One storage')
+    await onHead({ ...main, refs_revision: 9 })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Fil One storage')
     await onHead({ ...main, refs_revision: 10 })
     await onHead({ ...main, refs_revision: 10 })
     await onHead({ ...main, refs_revision: 9 })
@@ -3532,6 +3538,12 @@ describe('managed MALT app Bucket login', () => {
       baseCommit: head.commit_id, baseRevision: head.revision, baseRoot: head.root, createdAt: expect.any(String)
     })
     expect(wrapper.text()).toContain('Retry push')
+    expect(wrapper.text()).toContain('Publication is unconfirmed')
+    wrapper.model.pendingPush.retryState.signed = { id: 'commit-3' }
+    await gatewayState.headObserver.onHead({ ...head, revision: 3, commit_id: 'commit-3', root: candidateCID })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Retry push to verify the receipt')
+    expect(wrapper.text()).not.toContain('Refresh to latest')
     expect(storedValues(window.localStorage).join('\n')).not.toContain(original.pushID)
     expect(storedValues(window.sessionStorage).join('\n')).not.toContain(original.pushID)
 

@@ -848,7 +848,11 @@ export async function pushBucketRoot({
 	if (retryState) Object.assign(retryState, { binding, signed })
 	const push = { ...request, signed_commit: signed }
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
-		method: 'POST', headers: { ...writeHeaders('application/json', bucketID, transaction?.layout), 'X-Malt-Device-Name': browserDeviceName() },
+		method: 'POST', headers: {
+			...writeHeaders('application/json', bucketID, transaction?.layout),
+			...(transaction ? { Prefer: 'return=minimal' } : {}),
+			'X-Malt-Device-Name': browserDeviceName()
+		},
 		body: JSON.stringify(transaction ? { cas: transaction.cas, update: transaction.update, push } : push), signal
 	}))
 	let payload

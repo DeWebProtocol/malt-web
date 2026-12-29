@@ -67,6 +67,7 @@ it.each([false, true])('signs a multi-file app edit once and verifies its versio
     requests.push(options.body)
     expect(new URL(url).pathname).toBe('/api/v1/buckets/bk/transactions')
     expect(new Headers(options.headers).get('X-Malt-Bucket-Layout')).toBe(unixFSLayoutFlatV1)
+    expect(new Headers(options.headers).get('Prefer')).toBe('return=minimal')
     const { cas, update, push } = JSON.parse(options.body)
     const commit = push.signed_commit
     expect(cas.blocks.filter(block => block.codec === 85)).toHaveLength(2)

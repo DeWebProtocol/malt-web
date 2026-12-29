@@ -41,7 +41,12 @@ export default observer(function MaltApp(props) {
         ) : (
           <Fragment>
             <Topbar model={model} />
-            {model.newerHeadAvailable ? (
+            {model.filOneDegraded ? (
+              <p role="status" className="malt-app__bucket-status">
+                Fil One storage is experiencing problems. The Gateway is retrying synchronization.
+              </p>
+            ) : null}
+            {model.newerHeadAvailable && !model.pendingPush ? (
               <div role="status" className="malt-app__bucket-status">
                 {model.headSyncError ? (
                   <span>{model.headSyncError}</span>
@@ -122,7 +127,11 @@ export default observer(function MaltApp(props) {
                         </Fragment>
                       ) : (
                         <Fragment>
-                          {' Publication is pending in this tab. Retry before closing or reloading the page. '}
+                          {model.bucketHead?.commit_id &&
+                          model.bucketHead.commit_id === model.pendingPush.retryState.signed?.id &&
+                          model.bucketHead.root === model.pendingPush.candidateRoot
+                            ? 'The Gateway reports this commit on main. Retry push to verify the receipt before reloading. '
+                            : 'Publication is unconfirmed. Retry push to check the original submission before reloading. '}
                           <button
                             type="button"
                             disabled={model.interactionBusy || !model.canWriteBucket}

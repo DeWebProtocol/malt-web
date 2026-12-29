@@ -128,6 +128,7 @@ export function createMaltAppModel(props, effects) {
   const headSyncError = cell('')
   const bucketHeadScope = cell(null)
   const headConnectionStatus = cell('')
+  const filOneDegraded = cell(false)
   const bucketStatus = cell('')
   const writeQueues = new Map()
   const pendingPushes = observable.map([], { deep: false })
@@ -418,6 +419,7 @@ export function createMaltAppModel(props, effects) {
     ],
     (_value, _previous, onCleanup) => {
       verifiedContentCache.clear()
+      filOneDegraded.value = false
       if (!bucketConfigured.value || !bucketRefs.value) return
       const controller = new AbortController()
       onCleanup(() => controller.abort())
@@ -450,6 +452,7 @@ export function createMaltAppModel(props, effects) {
         async onHead(head) {
           if (controller.signal.aborted || !bucketScopeIsCurrent(scope)) return
           if (head.refs_revision) {
+            filOneDegraded.value = head.fil_one_degraded === true
             // Our own notification can arrive before the Push response.
             // The response often contains the entire requested snapshot.
             if (lifetime.publicationRefresh) await lifetime.publicationRefresh
@@ -1284,6 +1287,7 @@ export function createMaltAppModel(props, effects) {
       localHead,
       headSyncError,
       headConnectionStatus,
+      filOneDegraded,
       bucketStatus,
       dismissPushID,
       pendingPush,
