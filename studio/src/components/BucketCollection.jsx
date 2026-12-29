@@ -152,6 +152,19 @@ export default observer(function BucketCollection(props) {
                   {bucket.id}
                 </span>
               </button>
+              {!bucket.encryption && bucket.state !== 'archived' ? (
+                <button
+                  data-bucketcollection=""
+                  type="button"
+                  aria-label={'Open ' + bucket.name + ' in Files'}
+                  title="Open in Files"
+                  disabled={props.navigationBusy}
+                  className="tile-actions tile-files"
+                  onClick={() => props.onFiles(bucket)}
+                >
+                  <ConsoleIcon name="files" />
+                </button>
+              ) : null}
               {!bucket.encryption && (model.canManageBucket(bucket) || model.canDeleteBucket(bucket)) ? (
                 <button
                   data-bucketcollection=""

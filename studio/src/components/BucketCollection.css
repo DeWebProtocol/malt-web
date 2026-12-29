@@ -171,6 +171,14 @@
   background: transparent;
   opacity: 0;
 }
+.tile .tile-files[data-bucketcollection] {
+  top: 10px;
+  z-index: 1;
+}
+.compact .tile .tile-files[data-bucketcollection] {
+  top: calc(50% - 18px);
+  right: 44px;
+}
 .tile:hover .tile-actions[data-bucketcollection],
 .tile:focus-within .tile-actions[data-bucketcollection] {
   opacity: 1;
@@ -182,7 +190,7 @@
 .compact .malt-app__bucket-card[data-bucketcollection] {
   min-height: 72px;
   grid-template-columns: 48px minmax(0, 1.25fr) minmax(165px, 1fr) minmax(150px, 0.8fr);
-  padding: 10px 56px 10px 18px;
+  padding: 10px 86px 10px 18px;
   border-radius: 10px;
 }
 .compact .bucket-icon {
@@ -285,7 +293,7 @@
   }
   .compact .malt-app__bucket-card[data-bucketcollection] {
     min-height: 0;
-    padding: 12px 38px 12px 10px;
+    padding: 12px 70px 12px 10px;
     grid-template-columns: 40px minmax(0, 1fr);
   }
   .compact .capacity[data-bucketcollection] {
@@ -297,6 +305,15 @@
   .compact .bucket-icon {
     width: 32px;
     align-self: start;
+  }
+  .tile .tile-files[data-bucketcollection] {
+    top: 4px;
+  }
+  .tile .app-badge[data-bucketcollection] { max-width: calc(100% - 24px); }
+  .compact .tile .app-badge[data-bucketcollection] { max-width: 100%; }
+  .compact .tile .tile-files[data-bucketcollection] {
+    top: 8px;
+    right: 32px;
   }
   .compact .tile-actions[data-bucketcollection] {
     top: 8px;

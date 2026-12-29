@@ -40,9 +40,20 @@ export function createFiles(state, actions) {
     await actions.loadRoot(currentPath.value, { history: 'replace' })
   }
 
+  // Versions come from the verified commit reader. Opening a saved copy
+  // never promotes it or supplies a write base for main.
+  async function openVersion(versionRoot) {
+    if (!versionRoot || state.interactionBusy.value || state.hasLocalChanges.value) return
+    if (versionRoot === state.bucketHead.value?.root) return actions.refreshBucketHead()
+    currentPath.value = ''
+    uploadStatus.value = ''
+    uploadResult.value = null
+    await selectUploadedRoot(versionRoot)
+  }
+
   async function openCandidateRoot() {
     const candidate = String(uploadResult.value?.candidateRoot || '').trim()
-    if (!candidate || uploadResult.value?.selected) {
+    if (!candidate || uploadResult.value?.selected || state.hasLocalChanges.value || state.interactionBusy.value) {
       return
     }
     error.value = ''
@@ -448,6 +459,7 @@ export function createFiles(state, actions) {
   return {
     selectPublishedHead,
     openCandidateRoot,
+    openVersion,
     openEntry,
     statEntry,
     previewFile,

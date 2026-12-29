@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import BucketBranches from './BucketBranches.jsx'
+import { hasAppLayout } from '../apps/bucket.mjs'
 import { createReleaseWriter } from '../apps/release-root.mjs'
 export default observer(function WorkspaceToolbar({ model }) {
   const bindFilePicker = React.useCallback(
@@ -21,22 +22,50 @@ export default observer(function WorkspaceToolbar({ model }) {
     },
     [model]
   )
+  if (model.appMode) {
+    if (model.appSession?.source !== 'local') return null
+    return (
+      <div className="malt-app__repo-bar malt-app__crumbbar">
+        <span className="installed-app">
+          {model.appSession.pkg.manifest.name}
+          {' · '}
+          {model.appSession.pkg.manifest.version}
+        </span>
+        <span className="local-label">
+          {'Local · '}
+          {model.localEditing && !model.previewNeedsData ? 'Editing' : 'Preview'}
+        </span>
+        {model.appWritable && !model.localEditing ? (
+          <button type="button" disabled={model.appBusy} onClick={model.enablePreviewEdits}>
+            Enable edits
+          </button>
+        ) : null}
+        {model.localEditing && model.previewNeedsData ? (
+          <button type="button" disabled={model.appBusy} onClick={model.initializePreview}>
+            Initialize test data
+          </button>
+        ) : null}
+        <button type="button" disabled={model.appBusy} onClick={model.stopPreview}>
+          Close preview
+        </button>
+      </div>
+    )
+  }
+  const appFiles = model.showFiles && !model.currentPath && !model.previewView && hasAppLayout(model.entries)
   return (
     <div className="malt-app__repo-bar malt-app__crumbbar">
-      {!model.appMode ? (
-        <button
-          type="button"
-          aria-label="Toggle file tree"
-          aria-controls="file-tree"
-          aria-expanded={model.treeOpen}
-          className="tree-toggle icon-tool"
-          onClick={(event) => {
-            model.treeOpen = !model.treeOpen
-          }}
-        >
-          <ConsoleIcon name="tree" />
-        </button>
-      ) : null}
+      <button
+        type="button"
+        aria-label="Toggle file tree"
+        aria-controls="file-tree"
+        aria-expanded={model.treeOpen}
+        className="tree-toggle icon-tool"
+        onClick={(event) => {
+          model.treeOpen = !model.treeOpen
+        }}
+      >
+        <ConsoleIcon name="tree" />
+      </button>
       <BucketBranches
         authorize={model.requireSession}
         key={model.selectedBucket.id}
@@ -47,6 +76,8 @@ export default observer(function WorkspaceToolbar({ model }) {
           layout: model.selectedBucket.layout
         }}
         loadBranches={model.loadBranches}
+        openVersion={model.openVersion}
+        selectionLocked={model.interactionBusy || model.hasLocalChanges}
         root={model.root}
         conflict={model.uploadResult?.gatewayPush?.branch?.name || model.savedConflicts[0]?.name}
         conflictCount={model.savedConflicts.length}
@@ -54,104 +85,57 @@ export default observer(function WorkspaceToolbar({ model }) {
         createWriter={createReleaseWriter}
       />
       <span className="file-heading-spacer" />
-      {model.appSession ? (
+      {appFiles ? (
         <Fragment>
-          <span className="installed-app">
-            {model.appSession.pkg.manifest.name}
-            {' · '}
-            {model.appSession.pkg.manifest.version}
-          </span>
-          {model.appSession.source === 'local' ? (
-            <Fragment>
-              <span className="local-label">
-                {'Local · '}
-                {model.localEditing && !model.previewNeedsData ? 'Editing' : 'Preview'}
-              </span>
-              {model.appWritable && !model.localEditing ? (
-                <button type="button" disabled={model.appBusy} onClick={model.enablePreviewEdits}>
-                  Enable edits
-                </button>
-              ) : null}
-              {model.localEditing && model.previewNeedsData ? (
-                <button type="button" disabled={model.appBusy} onClick={model.initializePreview}>
-                  Initialize test data
-                </button>
-              ) : null}
-              <button type="button" disabled={model.appBusy} onClick={model.stopPreview}>
-                Close preview
-              </button>
-            </Fragment>
-          ) : (
-            <Fragment>
-              {model.appWritable && model.appSession.source === 'store' ? (
-                <button
-                  type="button"
-                  disabled={model.appBusy || model.appEditing}
-                  onClick={model.openAppInstaller}
-                >
-                  Versions
-                </button>
-              ) : null}
-              <button
-                type="button"
-                disabled={model.appBusy || model.appEditing}
-                onClick={() => model.switchWorkspaceView(true)}
-              >
-                Files
-              </button>
-            </Fragment>
-          )}
+          {model.appWritable && !model.newerHeadAvailable ? (
+            <button type="button" disabled={model.appLocked} onClick={model.openAppVersions}>
+              App versions
+            </button>
+          ) : null}
+          <button type="button" disabled={model.appLocked} onClick={() => model.switchWorkspaceView(false)}>
+            Open app
+          </button>
         </Fragment>
-      ) : model.showFiles && !model.currentPath && !model.previewView ? (
-        <button
-          type="button"
-          disabled={model.appLocked}
-          onClick={() => model.switchWorkspaceView(false)}
-        >
-          Open app
-        </button>
       ) : model.localTarget ? (
         <button type="button" onClick={model.openAppInstaller}>
           Local preview
         </button>
       ) : null}
       <button
-        title={model.appMode ? 'Refresh app' : 'Refresh files'}
+        title="Refresh files"
         type="button"
         disabled={model.interactionBusy || model.hasLocalChanges}
         onClick={model.refreshBucketHead}
         className="icon-tool"
       >
         <ConsoleIcon name="refresh" />
-        <span className="malt-app__sr-only">{model.appMode ? 'Refresh app' : 'Refresh files'}</span>
+        <span className="malt-app__sr-only">Refresh files</span>
       </button>
-      {!model.appMode ? (
-        <button
-          type="button"
-          aria-controls="verification-panel"
-          aria-expanded={model.proofOpen}
-          title={model.proofVerificationLabel(model.proofView)}
-          className={clsx('proof-toggle', {
-            valid: model.proofView?.verification?.valid,
-            invalid: model.proofView?.verification?.valid === false
-          })}
-          onClick={(event) => {
-            model.proofOpen = !model.proofOpen
-          }}
-        >
-          <ConsoleIcon name="proof" />
-          <span>
-            {model.proofView?.verification?.valid
-              ? model.proofView.authentication?.source === 'Writer ArcSet'
-                ? 'Writer verified'
-                : 'Proof verified'
-              : model.proofView?.verification?.valid === false
-                ? 'Invalid proof'
-                : 'Proof'}
-          </span>
-        </button>
-      ) : null}
-      {!model.appMode && model.canWriteBucket && !model.previewView ? (
+      <button
+        type="button"
+        aria-controls="verification-panel"
+        aria-expanded={model.proofOpen}
+        title={model.proofVerificationLabel(model.proofView)}
+        className={clsx('proof-toggle', {
+          valid: model.proofView?.verification?.valid,
+          invalid: model.proofView?.verification?.valid === false
+        })}
+        onClick={(event) => {
+          model.proofOpen = !model.proofOpen
+        }}
+      >
+        <ConsoleIcon name="proof" />
+        <span>
+          {model.proofView?.verification?.valid
+            ? model.proofView.authentication?.source === 'Writer ArcSet'
+              ? 'Writer verified'
+              : 'Proof verified'
+            : model.proofView?.verification?.valid === false
+              ? 'Invalid proof'
+              : 'Proof'}
+        </span>
+      </button>
+      {model.localHead && model.canWriteBucket && !model.previewView ? (
         <div className="malt-app__crumb-actions">
           <button type="button" disabled={model.interactionBusy} onClick={model.beginFolderCreate}>
             <ConsoleIcon name="folder" />

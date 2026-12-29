@@ -651,6 +651,11 @@ export function createNavigation(state, actions, lifetime) {
     const entry = workspace
       ? { bucketID: bucketID.value.trim(), root: root.value.trim(), path: actions.normalizeOptionalPath(pathOverride) }
       : { bucketID: '', root: '', path: '' }
+    // Ordinary app visits follow main. Only an explicit saved copy pins
+    // an app root when returning from Files or another Bucket.
+    if (workspace && !showFiles.value && !entry.path && state.appSession.value && localHead.value) {
+      entry.followMain = true
+    }
     let page = 'buckets'
     if (!signedIn.value) {
       page = authView.value === 'register' ? 'register' : 'signin'
@@ -696,9 +701,14 @@ export function createNavigation(state, actions, lifetime) {
         return
       }
       const prior = event?.state
-      const restoredRoot = prior?.bucketID === route.bucketID && prior.path === route.path
-        ? String(prior.root || '').trim() : ''
+      const matches = prior?.bucketID === route.bucketID && prior.path === route.path
+      const follow = matches && prior.followMain && !route.path && !route.files
+      const restoredRoot = matches && !follow ? String(prior.root || '').trim() : ''
       if (route.bucketID === bucketID.value) showFiles.value = route.files
+      if (follow && route.bucketID === bucketID.value && !localHead.value && !state.hasLocalChanges.value) {
+        await actions.useObservedBucketHead('', { syncURL: false })
+        return
+      }
       await openAppRouteState(route, { syncURL: false, root: restoredRoot })
     } catch (err) {
       bucketPickerOpen.value = true

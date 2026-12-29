@@ -368,6 +368,7 @@ export default observer(function Buckets({ model }) {
             busy={model.interactionBusy}
             navigationBusy={model.navigationBusy}
             onSettings={model.beginBucketSettings}
+            onFiles={(bucket) => model.selectBucket(bucket, { files: true })}
             onOpen={(bucket) =>
               bucket.encryption === 'e2ee' ? model.openEncryptedFiles(bucket) : model.selectBucket(bucket)
             }

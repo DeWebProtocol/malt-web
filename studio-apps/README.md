@@ -136,7 +136,7 @@ The [packager](tools/pack.mjs) reads project metadata and the finished
   manifest and optional initial data. The JSON transport limit is 16 MiB.
 - In an empty writable test Bucket choose **Install app** and select the
   local file. For a Bucket containing only `data/` use **Local preview**.
-  For a store instance use **Versions** or the update button. The local
+  For a store instance use **View app data → App versions**. The local
   build must match its ID and data version.
 - Local preview starts read-only in this tab. **Enable edits** requires
   confirmation. **Initialize test data** is available on an empty Bucket
@@ -171,7 +171,7 @@ original binding.
 
 ### Upgrade stored data
 
-Use **Versions** to select a release with a new data format. Omitted
+Use **View app data → App versions** to select a release with a new data format. Omitted
 `dataVersion` in a source manifest defaults to 1. Ship self-contained
 classic scripts under `dist/migrations/`, for example `1-2.js`.
 

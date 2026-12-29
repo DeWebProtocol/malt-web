@@ -138,6 +138,7 @@ export function createUploads(state, actions, lifetime) {
       signedIn.value &&
       Boolean(selectedBucket.value) &&
       !bucketPickerOpen.value &&
+      Boolean(localHead.value) &&
       canWriteBucket.value &&
       !accountPanel.value &&
       !interactionBusy.value
@@ -325,6 +326,10 @@ export function createUploads(state, actions, lifetime) {
     }
     if (!selectedBucket.value) {
       error.value = 'choose a Bucket before uploading'
+      return
+    }
+    if (root.value && !localHead.value) {
+      error.value = 'Return to main before uploading.'
       return
     }
     if (!canWriteBucket.value) {

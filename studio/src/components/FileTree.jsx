@@ -14,8 +14,8 @@ export default observer(function FileTree({ model }) {
         <div>
           <strong>{model.selectedBucket.name}</strong>
           <small>
-            {model.canWriteBucket ? 'UnixFS' : 'Read only'}
-            {' · main'}
+            {model.localHead && model.canWriteBucket ? 'UnixFS' : 'Read only'}
+            {model.localHead ? ' · main' : ' · saved copy'}
           </small>
         </div>
       </div>

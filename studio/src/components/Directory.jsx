@@ -50,7 +50,7 @@ export default observer(function Directory({ model }) {
             <div className="malt-app__empty empty-folder">
               <BucketIcon />
               <strong>{model.root ? 'This folder is empty' : 'This Bucket is empty'}</strong>
-              {model.canWriteBucket ? (
+              {model.localHead && model.canWriteBucket ? (
                 <span>
                   {model.root
                     ? 'No entries yet. Upload files or create a folder.'
@@ -174,7 +174,7 @@ export default observer(function Directory({ model }) {
                     >
                       Proof
                     </button>
-                    {model.canWriteBucket ? (
+                    {model.localHead && model.canWriteBucket ? (
                       <button
                         type="button"
                         className="malt-app__menu-danger"

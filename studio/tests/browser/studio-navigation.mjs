@@ -41,7 +41,8 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
       const url = route.request().url()
       if (url === origin + '/') return route.fulfill({ contentType: 'text/html', body: index })
       if (url === origin + '/src/main.js') return route.fulfill({
-        contentType: 'text/javascript', body: 'window.fixture = ' + JSON.stringify(fixture) + ';\n' + host
+        contentType: 'text/javascript',
+        body: 'window.layoutTest = ' + (mode === 'layout') + '; window.fixture = ' + JSON.stringify(fixture) + ';\n' + host
       })
       if (url === origin + '/src/assets/favicon.svg') return route.fulfill({ status: 204 })
       requests.push(url)
@@ -69,6 +70,25 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     }
     return { page, ui, frame, requests, checkDraft }
   }
+
+  await t.test('an update floats over the full app viewport on desktop and mobile', async t => {
+    const { page, checkDraft } = await launch(t, 'layout')
+    for (const path of ['style.css', 'console.css', 'components/AppHost.css']) {
+      await page.addStyleTag({ path: 'src/' + path })
+    }
+    for (const [width, height] of [[1280, 800], [360, 640], [640, 320]]) {
+      await page.setViewportSize({ width, height })
+      const bar = await page.locator('.malt-app__topbar').boundingBox()
+      const frame = await page.locator('iframe').boundingBox()
+      const notice = await page.locator('.app-update').boundingBox()
+      assert.deepEqual(frame, { x: 0, y: bar.height, width, height: height - bar.height })
+      assert.ok(notice.x >= 0 && notice.x + notice.width <= width && notice.y >= bar.height)
+    }
+    const before = await page.locator('iframe').boundingBox()
+    await page.locator('.app-update button:not(.primary)').click()
+    assert.deepEqual(await page.locator('iframe').boundingBox(), before)
+    await checkDraft()
+  })
 
   await t.test('the published SDK reads, writes, lists and removes records across host snapshot changes', async t => {
     const { ui, checkDraft } = await launch(t, 'native')

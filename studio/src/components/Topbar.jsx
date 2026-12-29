@@ -1,7 +1,10 @@
 import React, { Fragment } from 'react'
+import ConsoleIcon from './ConsoleIcon.jsx'
 import { observer } from 'mobx-react-lite'
 
 export default observer(function Topbar({ model }) {
+  const app = !model.accountPanel && !model.bucketPickerOpen && model.appSession
+  const dataLabel = navigator.language?.toLowerCase().startsWith('zh') ? '查看应用数据' : 'View app data'
   return (
     <header className="malt-app__topbar">
       <div className="malt-app__top-actions">
@@ -36,7 +39,19 @@ export default observer(function Topbar({ model }) {
         ) : null}
       </div>
       <div className="user-tools">
-        <span className="account-name">{model.identityLabel}</span>
+        {app && app.source !== 'local' ? (
+          <button
+            type="button"
+            className="icon-tool app-data"
+            title={dataLabel}
+            aria-label={dataLabel}
+            disabled={model.appBusy || model.appEditing}
+            onClick={() => model.switchWorkspaceView(true)}
+          >
+            <ConsoleIcon name="files" size={19} />
+          </button>
+        ) : null}
+        {!app ? <span className="account-name">{model.identityLabel}</span> : null}
         <div onBlur={model.closeAccountMenuOnBlur} className="malt-app__account-menu">
           <button
             type="button"

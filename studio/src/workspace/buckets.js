@@ -322,7 +322,7 @@ export function createBuckets(state, actions, lifetime) {
     if (!workspaceVerificationActive.value) actions.scheduleSelectedWriterSessionWarmup()
   }
 
-  async function selectBucket(bucket) {
+  async function selectBucket(bucket, { files = false } = {}) {
     const selected = buckets.value.find((candidate) => candidate.id === bucket?.id)
     if (!selected || !bucketCanOpen(selected) || navigationBusy.value) return
     const selectionGeneration = ++lifetime.bucketSelectionGeneration
@@ -330,7 +330,7 @@ export function createBuckets(state, actions, lifetime) {
     error.value = ''
     busy.value = true
     try {
-      await openBucketWorkspace(selected, '', { history: 'push' })
+      await openBucketWorkspace(selected, '', { history: 'push', files })
     } catch (err) {
       if (actions.bucketSelectionIsCurrent(selectionGeneration)) {
         error.value = err instanceof Error ? err.message : String(err)

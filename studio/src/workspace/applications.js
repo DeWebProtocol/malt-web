@@ -41,9 +41,20 @@ export function createApplications(state, actions, lifetime, effects) {
     appBusy
   } = state
 
+  // A version picker requested from Files must use a freshly verified binding.
+  let versionRequest
+  function openAppVersions() {
+    if (!showFiles.value || appLocked.value || !appWritable.value || currentPath.value ||
+        previewView.value || !hasAppLayout(entries.value)) return
+    versionRequest = actions.captureWorkspaceSnapshot('')
+    actions.switchWorkspaceView(false)
+  }
+
   effects.observe(
     [root, currentPath, previewView, proofView, bucketID, apiKey, localBuild, showFiles],
     async (_values, _old, onCleanup) => {
+      const requested = versionRequest
+      versionRequest = null
       appLoading.value = false
       const local = localBuild.value
       if (local && !actions.bucketScopeIsCurrent(local.scope)) {
@@ -119,6 +130,9 @@ export function createApplications(state, actions, lifetime, effects) {
           if (app) runInAction(() => appBuckets.set(snapshot.bucketID, app.pkg.manifest.name))
           else runInAction(() => appBuckets.delete(snapshot.bucketID))
         }
+        if (app && !local && state.localHead.value && !bucketPickerOpen.value && !accountPanel.value) {
+          actions.syncBrowserLocation('replace')
+        }
       } catch (err) {
         if (!controller.signal.aborted && actions.workspaceSnapshotMatches(snapshot)) {
           appSession.value = null
@@ -131,7 +145,14 @@ export function createApplications(state, actions, lifetime, effects) {
           controller.abort()
         }
       } finally {
-        if (!controller.signal.aborted) appLoading.value = false
+        if (!controller.signal.aborted) {
+          appLoading.value = false
+          if (requested && actions.workspaceSnapshotMatches(requested) && !bucketPickerOpen.value &&
+              !accountPanel.value && !state.newerHeadAvailable.value) {
+            if (appSession.value?.source === 'store') openAppInstaller()
+            else error.value = 'Only store apps have published versions.'
+          }
+        }
       }
     }
   )
@@ -228,12 +249,12 @@ export function createApplications(state, actions, lifetime, effects) {
     else if (!target.localOnly) await installApp(release)
   }
 
-  async function updateApp(current) {
-    if (!current?.approved || current !== appSession.value || !current.update ||
-        !availableUpdate([current.update], current) || !appWritable.value || appBusy.value ||
+  async function updateApp(current, update = current?.update) {
+    if (!current?.approved || current !== appSession.value || !update || state.newerHeadAvailable.value ||
+        !availableUpdate([update], current) || !appWritable.value || appBusy.value ||
         appEditing.value || accountPanel.value || bucketPickerOpen.value) return
     try {
-      await writeApp({ update: current.update })
+      await writeApp({ update })
     } catch (err) {
       if (current === appSession.value) error.value = 'Could not update app. ' + err.message
     }
@@ -333,7 +354,7 @@ export function createApplications(state, actions, lifetime, effects) {
         (release && current !== appSession.value)
       )
         throw new Error('Bucket changed')
-      if (update && (appEditing.value || !appWritable.value))
+      if (update && (appEditing.value || !appWritable.value || state.newerHeadAvailable.value))
         throw new Error('Finish editing at the current Bucket head before updating.')
       if (release) approvals.grant(context.scope, approvalIdentity(verified))
       await actions.uploadWriteIntents({ ...context, atomic: true }, files, deletions)
@@ -366,6 +387,7 @@ export function createApplications(state, actions, lifetime, effects) {
     enablePreviewEdits,
     initializePreview,
     openAppInstaller,
+    openAppVersions,
     updateApp,
     confirmInstall,
     installApp,

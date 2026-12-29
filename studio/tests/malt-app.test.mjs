@@ -4665,10 +4665,10 @@ describe('managed MALT app Bucket login', () => {
     return { pkg, sha256: await packageDigest(pkg) }
   }
 
-  async function installedApp(role = 'writer', openingSnapshot) {
+  async function installedApp(role = 'writer', openingSnapshot, listRefs) {
     const selected = bucket('app-tree', role)
     if (openingSnapshot) Object.assign(selected, { graph_snapshot: true, open_snapshot: true })
-    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) }, openingSnapshot })
+    installAccountGateway({ restored: true, buckets: [selected], heads: { [selected.id]: populatedHead(selected.id) }, openingSnapshot, listRefs })
     gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] : ['app', 'app.json', 'data']
     const { pkg, sha256 } = await fixtureApp()
     gatewayState.files = {
@@ -4687,11 +4687,11 @@ describe('managed MALT app Bucket login', () => {
     const app = await installedApp('writer', reset)
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
     await buttonByText(wrapper, 'Trust and open').trigger('click')
-    await buttonByText(wrapper, 'Files').trigger('click')
+    await wrapper.get('[aria-label="View app data"]').trigger('click')
     expect(app.showFiles).toBe(true)
     await buttonByText(wrapper, 'Open app').trigger('click')
     await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
-    await buttonByText(wrapper, 'Files').trigger('click')
+    await wrapper.get('[aria-label="View app data"]').trigger('click')
     await openPicker(wrapper)
     await openBucket(wrapper, 'bkt_app-tree')
     await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
@@ -4729,7 +4729,9 @@ describe('managed MALT app Bucket login', () => {
   })
 
   it('keeps a provisional app root out of the UI until publication reports a conflict', async () => {
-    const app = await installedApp()
+    const app = await installedApp('writer', null, (head, since) => jsonResponse(
+      since ? { revision: since, unchanged: true } : refsSnapshot(4, head)
+    ))
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
     await buttonByText(wrapper, 'Trust and open').trigger('click')
     const push = deferred()
@@ -4739,11 +4741,21 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
     expect(app.uploadResult.candidateRoot).toBeTruthy()
     expect(wrapper.find('.malt-app__result').exists()).toBe(false)
-    push.resolve({
-      status: 'branched', head: populatedHead('app-tree'),
-      branch: { name: 'conflicts/bernard/web-test' }
-    })
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Open conflict candidate'))
+    const head = populatedHead('bkt_app-tree')
+    const branch = { ...head, kind: 'conflict', name: 'conflicts/bernard/web-test',
+      root: candidateCID, revision: 1, commit_id: 'mine' }
+    push.resolve({ status: 'branched', head, branch, bucket_head: refsSnapshot(5, head, branch) })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Open conflict copy'))
+    expect(wrapper.find('.malt-app__result').exists()).toBe(false)
+    expect(app.root).toBe(rootCID)
+    await buttonByText(wrapper, 'Open conflict copy').trigger('click')
+    await vi.waitFor(() => expect(app.appSession?.root).toBe(candidateCID))
+    expect(app.sessionWritable).toBe(false)
+    expect(app.bucketHead.root).toBe(rootCID)
+    await buttonByText(wrapper, 'Return to main').trigger('click')
+    await vi.waitFor(() => expect(app.appSession?.root, wrapper.text()).toBe(rootCID))
+    expect(app.sessionWritable).toBe(true)
+    expect(gatewayState.pushCalls).toHaveLength(1)
   })
 
   it('cancels a failed app transaction as one change, including its revision marker', async () => {
@@ -4819,7 +4831,7 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.get('.app-update').text()).toContain('Tally 0.0.10')
     app.appEditing = true
     await flushPromises()
-    expect(wrapper.get('.app-update .primary').element.disabled).toBe(true)
+    expect(wrapper.find('.app-update').exists()).toBe(false)
     await app.updateApp(app.appSession)
     expect(gatewayState.uploadCalls).toHaveLength(0)
     app.appEditing = false
@@ -4854,8 +4866,36 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.uploadCalls).toHaveLength(0)
     await wrapper.get('.app-update button:not(.primary)').trigger('click')
     expect(wrapper.find('.app-update').exists()).toBe(false)
-    await buttonByText(wrapper, 'Versions').trigger('click')
-    expect(wrapper.model.appInstaller.current).toBe(wrapper.model.appSession)
+    await wrapper.get('.app-data').trigger('click')
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.studio-app-frame').exists()).toBe(true))
+    expect(wrapper.find('.app-update').exists()).toBe(false)
+    await wrapper.get('.app-data').trigger('click')
+    await buttonByText(wrapper, 'App versions').trigger('click')
+    await vi.waitFor(() => expect(wrapper.model.appInstaller?.current).toBe(wrapper.model.appSession))
+  })
+
+  it('rechecks a long-lived tab on focus without remounting the app or interrupting drafts', async () => {
+    const release = await storeWithUpdate()
+    const frame = wrapper.get('.studio-app-frame').element
+    await buttonByText(wrapper, 'Later').trigger('click')
+    release.manifest.version = '0.0.11'
+    release.root = 'b' + 'c'.repeat(80)
+    release.file = release.root + '.studio.json'
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 310000)
+    try {
+      wrapper.model.appEditing = true
+      window.dispatchEvent(new Event('focus'))
+      await flushPromises()
+      expect(wrapper.find('.app-update').exists()).toBe(false)
+      wrapper.model.appEditing = false
+      await flushPromises()
+      expect(wrapper.get('.app-update').text()).toContain('0.0.11')
+      expect(wrapper.get('.studio-app-frame').element).toBe(frame)
+      expect(gatewayState.pushCalls).toHaveLength(0)
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it('does not prompt readers to update a shared app', async () => {
@@ -4967,7 +5007,11 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
     await buttonByText(wrapper, 'Trust and open').trigger('click')
     const appPath = window.location.pathname
-    await buttonByText(wrapper, 'Files').trigger('click')
+    expect(wrapper.find('.malt-app__crumbbar').exists()).toBe(false)
+    expect(wrapper.find('.branches-trigger').exists()).toBe(false)
+    expect(wrapper.find('.installed-app').exists()).toBe(false)
+    expect(wrapper.find('[title="Refresh app"]').exists()).toBe(false)
+    await wrapper.get('.malt-app__topbar [aria-label="View app data"]').trigger('click')
     await flushPromises()
     expect(window.location.search).toBe('?view=files')
     expect(wrapper.find('iframe').exists()).toBe(false)
@@ -4979,6 +5023,44 @@ describe('managed MALT app Bucket login', () => {
     expect(window.location.pathname).toBe('/buckets')
     expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
     expect(wrapper.find('[title="Return to files"]').exists()).toBe(false)
+  })
+
+  it('follows main on default app visits and opens an explicitly chosen data version read-only', async () => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    const visit = window.history.state
+    expect(visit.followMain).toBe(true)
+    const url = window.location.pathname
+    await wrapper.get('.app-data').trigger('click')
+    await app.openVersion(candidateCID)
+    await vi.waitFor(() => expect(app.interactionBusy).toBe(false))
+    expect(app.localHead).toBeNull()
+    expect(wrapper.find('[aria-label="Choose files to upload"]').exists()).toBe(false)
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(app.appSession?.root).toBe(candidateCID))
+    expect(app.sessionWritable).toBe(false)
+    expect(window.history.state.followMain).toBeUndefined()
+    window.history.replaceState(visit, '', url)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: visit }))
+    await vi.waitFor(() => expect(app.appSession?.root).toBe(rootCID))
+    expect(app.sessionWritable).toBe(true)
+    expect(gatewayState.pushCalls).toHaveLength(0)
+  })
+
+  it('opens Files directly from a reader card, with an explicit path back to the app', async () => {
+    const app = await installedApp('reader')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await openPicker(wrapper)
+    gatewayState.contentReads.length = 0
+    await wrapper.get('.tile-files').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.branches-trigger').exists()).toBe(true))
+    expect(window.location.search).toBe('?view=files')
+    expect(gatewayState.contentReads.map(r => r.path)).not.toContain('app.json')
+    expect(wrapper.find('.app-consent').exists()).toBe(false)
+    expect(app.appSession).toBeNull()
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
   })
 
   it('does not open an app if the package cannot be verified', async () => {

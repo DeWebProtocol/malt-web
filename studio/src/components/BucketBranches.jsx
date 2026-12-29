@@ -285,6 +285,15 @@ export default observer(function BucketBranches(props) {
                 </button>
                 {model.expanded === version ? (
                   <div data-bucketbranches="" className="version-delta">
+                    {props.openVersion && version.root !== props.root ? (
+                      <button type="button" disabled={props.selectionLocked || model.saving}
+                        onClick={() => {
+                          model.dialog.close()
+                          props.openVersion(version.root)
+                        }}>
+                        {version.root === model.main?.root ? 'Return to main' : 'Open read-only'}
+                      </button>
+                    ) : null}
                     <small data-bucketbranches="">
                       {model.compareMain ? 'Compared with main' : version.parents?.length === 2
                         ? 'Merge changes from first parent' : version.base_root ? 'Changes in this version' : 'Initial version'}

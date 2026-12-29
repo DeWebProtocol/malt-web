@@ -244,8 +244,19 @@ application instance has its own package and records. Only approve apps
 you trust. Use non-sensitive data because anyone with a content CID can
 read the corresponding unencrypted bytes.
 
-Studio verifies the release lock (`app.json`), the complete package
-(`app/package.json`) and the JSON records in `data/` at the selected root.
+Apps fill the workspace below the Studio header. Use **View app data**
+in the header or **Open in Files** on a Bucket card to browse UnixFS.
+Opening Files directly skips app launch. Use **Open app** at the Bucket
+root to return.
+
+Studio follows verified main by default and keeps drafts on their original
+base. If a save conflicts, Studio keeps both versions. You can stay on
+main or inspect the saved copy without publishing it. In Files, open
+**Branches**, choose a branch and expand a version to **Open read-only**.
+**Return to main** resumes normal editing for writers.
+
+Studio verifies the release lock (`app.json`), the bound package and the
+JSON records in `data/` at the selected root.
 Launch approval is local to this browser, Gateway, account, Bucket and
 package digest. A digest binds the reviewed package bytes. It does not
 identify the publisher. The approved app runs in a sandboxed iframe with
@@ -256,12 +267,15 @@ Studio asks before opening external HTTPS links in a separate tab.
 The host sends a snapshot over a private message port
 and accepts bounded edits to relative JSON record paths. It checks the
 current role, manifest permissions and snapshot before submitting edits
-through the existing signed write queue. **Update app** requires the
-same app ID and preserves the data. Check data compatibility before
-installing another release. Studio writes a new `app/revision.json` in
-each non-empty app transaction. Concurrent writes from the same base share
-this conflict path, so Gateway can preserve the competing versions on
-separate branches even when the changed records have different names.
+through the existing signed write queue. Store apps write records under
+`data/`. Only legacy embedded packages use `app/revision.json`.
+
+Studio checks the catalog on opening a store app and when returning to a
+long-lived tab. Compatible updates appear as a notification when the
+current main is writable and editing has stopped. **Later** defers that
+release for this tab. **Update** changes the shared Bucket's `app.json`
+and reopens the app with its existing data. For an explicit release
+selection or migration review, use **App versions** at the root in Files.
 
 The Vite bundle includes the package format and runtime. For local development,
 run `npm run setup` and `npm run build` in `../studio-apps` before starting
@@ -272,7 +286,7 @@ the latest published release of each app. Existing Buckets still resolve
 their pinned versions, including previously installed Counter releases.
 Set `VITE_STUDIO_APP_CATALOG` to an independently hosted catalog URL when
 running the script to skip packaging apps and publish updates separately.
-Local installation and reopening pinned apps work without a catalog.
+Reopening a store app requires a catalog check even on a package cache hit.
 
 See the [Studio app developer guide](../studio-apps/README.md) and
 [中文开发者指南](../studio-apps/docs/zh-CN.md) for minimal examples,

@@ -12,14 +12,34 @@ import Administration from './Administration.jsx'
 import Buckets from './Buckets.jsx'
 import FileTree from './FileTree.jsx'
 import WorkspaceToolbar from './WorkspaceToolbar.jsx'
-import AppUpdateNotice from './AppUpdateNotice.jsx'
+import AppNotices from './AppUpdateNotice.jsx'
 import InstallDialog from './InstallDialog.jsx'
 import DirectoryTools from './DirectoryTools.jsx'
 import FilePreview from './FilePreview.jsx'
 import Directory from './Directory.jsx'
 import UploadResult from './UploadResult.jsx'
+
+const ConnectionNotices = observer(function ConnectionNotices({ model }) {
+  return (
+    <>
+      {model.filOneDegraded ? (
+        <p role="status" className="malt-app__bucket-status">
+          Fil One storage is experiencing problems. The Gateway is retrying synchronization.
+        </p>
+      ) : null}
+      {model.headConnectionStatus ? (
+        <p role="status" className="malt-app__bucket-status">{model.headConnectionStatus}</p>
+      ) : null}
+      {model.branchSyncError ? (
+        <p role="status" className="malt-app__bucket-status">{model.branchSyncError}</p>
+      ) : null}
+    </>
+  )
+})
+
 export default observer(function MaltApp(props) {
   const model = useModel(createMaltAppModel, props)
+  const inApp = model.appMode && !model.accountPanel && !model.bucketPickerOpen
   if (model.restoringSession && !model.signedIn) {
     return (
       <main className="malt-app malt-app__startup" aria-label="MALT Studio">
@@ -42,43 +62,7 @@ export default observer(function MaltApp(props) {
         ) : (
           <Fragment>
             <Topbar model={model} />
-            {model.filOneDegraded ? (
-              <p role="status" className="malt-app__bucket-status">
-                Fil One storage is experiencing problems. The Gateway is retrying synchronization.
-              </p>
-            ) : null}
-            {model.newerHeadAvailable && !model.pendingPush ? (
-              <div role="status" className="malt-app__bucket-status">
-                {model.headSyncError ? (
-                  <span>{model.headSyncError}</span>
-                ) : model.hasLocalChanges ? (
-                  <span>A newer Bucket version is available. Your edits keep their original base.</span>
-                ) : model.mayFollowHead ? (
-                  <span>Verifying the latest version…</span>
-                ) : (
-                  <span>A newer Bucket version is available. This version stays open until you refresh.</span>
-                )}
-                {!model.mayFollowHead || model.headSyncError ? (
-                  <button
-                    type="button"
-                    disabled={model.interactionBusy || model.hasLocalChanges}
-                    onClick={model.refreshBucketHead}
-                  >
-                    Refresh to latest
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {model.headConnectionStatus ? (
-              <p role="status" className="malt-app__bucket-status">
-                {model.headConnectionStatus}
-              </p>
-            ) : null}
-            {model.branchSyncError ? (
-              <p role="status" className="malt-app__bucket-status">
-                {model.branchSyncError}
-              </p>
-            ) : null}
+            {!inApp ? <ConnectionNotices model={model} /> : null}
             {model.accountPanel === 'profile' ? (
               <AccountSettings model={model} />
             ) : model.accountPanel === 'console' && model.isAdmin ? (
@@ -101,123 +85,152 @@ export default observer(function MaltApp(props) {
                   aria-label={model.appMode ? 'Application' : 'Current directory'}
                   className="malt-app__content"
                 >
-                  {model.error ? <p className="malt-app__error">{model.error}</p> : null}
-                  {model.pendingPush && !model.writeActivityPending ? (
-                    <p role="status" className="malt-app__status-line">
-                      {model.dismissPushID === model.pendingPush.pushID ? (
-                        <Fragment>
-                          {
-                            ' Stop retrying? Check main and branches before repeating the change. This cannot undo an accepted push. '
-                          }
+                  <div className="workspace-notices">
+                    {inApp ? <ConnectionNotices model={model} /> : null}
+                    {model.newerHeadAvailable && !model.pendingPush &&
+                    (!inApp || !model.localHead || model.headSyncError || model.hasLocalChanges) ? (
+                      <div role="status" className="malt-app__bucket-status">
+                        {!model.localHead && !model.headSyncError ? (
+                          <span>Viewing a saved copy. Changes are disabled.</span>
+                        ) : model.headSyncError ? (
+                          <span>{model.headSyncError}</span>
+                        ) : model.hasLocalChanges ? (
+                          <span>A newer Bucket version is available. Your edits keep their original base.</span>
+                        ) : model.mayFollowHead ? (
+                          <span>Verifying the latest version…</span>
+                        ) : (
+                          <span>A newer Bucket version is available. This version stays open until you refresh.</span>
+                        )}
+                        {!model.mayFollowHead || model.headSyncError ? (
                           <button
                             type="button"
-                            onClick={(event) => {
-                              model.dismissPushID = ''
-                            }}
+                            disabled={model.interactionBusy || model.hasLocalChanges}
+                            onClick={model.refreshBucketHead}
                           >
-                            Keep pending
+                            {model.localHead ? 'Refresh to latest' : 'Return to main'}
                           </button>
-                          <button
-                            type="button"
-                            disabled={model.interactionBusy}
-                            onClick={model.dismissPendingPush}
-                            className="malt-app__danger-button"
-                          >
-                            Stop retrying
-                          </button>
-                        </Fragment>
-                      ) : (
-                        <Fragment>
-                          {model.bucketHead?.commit_id &&
-                          model.bucketHead.commit_id === model.pendingPush.retryState.signed?.id &&
-                          model.bucketHead.root === model.pendingPush.candidateRoot
-                            ? 'The Gateway reports this commit on main. Retry push to verify the receipt before reloading. '
-                            : 'Publication is unconfirmed. Retry push to check the original submission before reloading. '}
-                          <button
-                            type="button"
-                            disabled={model.interactionBusy || !model.canWriteBucket}
-                            onClick={model.retryPendingPush}
-                          >
-                            Retry push
-                          </button>
-                          <button
-                            type="button"
-                            disabled={model.interactionBusy}
-                            onClick={(event) => {
-                              model.dismissPushID = model.pendingPush.pushID
-                            }}
-                          >
-                            Dismiss retry
-                          </button>
-                        </Fragment>
-                      )}
-                    </p>
-                  ) : model.queuedWriteIntentCount && !model.writeActivityPending ? (
-                    <p className="malt-app__status-line">
-                      {model.queuedWriteIntentCount}
-                      {' pending changes in this tab. '}
-                      <button
-                        type="button"
-                        disabled={model.interactionBusy || !model.canWriteBucket}
-                        onClick={model.retryChanges}
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {model.error ? (
+                      <p className="malt-app__error" role="alert">
+                        {model.error}
+                        {inApp ? <button type="button" onClick={() => { model.error = '' }}>Dismiss</button> : null}
+                      </p>
+                    ) : null}
+                    {model.pendingPush && !model.writeActivityPending ? (
+                      <p role="status" className="malt-app__status-line">
+                        {model.dismissPushID === model.pendingPush.pushID ? (
+                          <Fragment>
+                            {
+                              ' Stop retrying? Check main and branches before repeating the change. This cannot undo an accepted push. '
+                            }
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                model.dismissPushID = ''
+                              }}
+                            >
+                              Keep pending
+                            </button>
+                            <button
+                              type="button"
+                              disabled={model.interactionBusy}
+                              onClick={model.dismissPendingPush}
+                              className="malt-app__danger-button"
+                            >
+                              Stop retrying
+                            </button>
+                          </Fragment>
+                        ) : (
+                          <Fragment>
+                            {model.bucketHead?.commit_id &&
+                            model.bucketHead.commit_id === model.pendingPush.retryState.signed?.id &&
+                            model.bucketHead.root === model.pendingPush.candidateRoot
+                              ? 'The Gateway reports this commit on main. Retry push to verify the receipt before reloading. '
+                              : 'Publication is unconfirmed. Retry push to check the original submission before reloading. '}
+                            <button
+                              type="button"
+                              disabled={model.interactionBusy || !model.canWriteBucket}
+                              onClick={model.retryPendingPush}
+                            >
+                              Retry push
+                            </button>
+                            <button
+                              type="button"
+                              disabled={model.interactionBusy}
+                              onClick={(event) => {
+                                model.dismissPushID = model.pendingPush.pushID
+                              }}
+                            >
+                              Dismiss retry
+                            </button>
+                          </Fragment>
+                        )}
+                      </p>
+                    ) : model.queuedWriteIntentCount && !model.writeActivityPending ? (
+                      <p className="malt-app__status-line">
+                        {model.queuedWriteIntentCount}
+                        {' pending changes in this tab. '}
+                        <button
+                          type="button"
+                          disabled={model.interactionBusy || !model.canWriteBucket}
+                          onClick={model.retryChanges}
+                        >
+                          Retry changes
+                        </button>
+                      </p>
+                    ) : null}
+                    {model.failedWriteIntents.map((intent) => (
+                      <p key={intent.id} role="alert" className="malt-app__error">
+                        {intent.atomicGroup ? (
+                          <Fragment>
+                            {'Could not save app changes. '}
+                            {intent.failure}
+                          </Fragment>
+                        ) : (
+                          <Fragment>
+                            {' Failed to '}
+                            {intent.kind === 'put-file'
+                              ? 'upload'
+                              : intent.kind === 'delete-path'
+                                ? 'delete'
+                                : 'create'}
+                            {' “'}
+                            {intent.path}
+                            {'” — '}
+                            {intent.failure}
+                            {'. '}
+                          </Fragment>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            model.cancelFailedWrite(intent.id)
+                          }}
+                        >
+                          {intent.atomicGroup ? 'Cancel app changes' : 'Cancel failed change'}
+                        </button>
+                      </p>
+                    ))}
+                    {!model.appMode && model.operationStatusMessage && !model.writeActivityPending ? (
+                      <p
+                        role="status"
+                        aria-live="polite"
+                        aria-busy={model.writeActivityPending ? 'true' : 'false'}
+                        className={clsx('malt-app__status-line', {
+                          'malt-app__operation-status': model.writeActivityPending
+                        })}
                       >
-                        Retry changes
-                      </button>
-                    </p>
-                  ) : null}
-                  {model.failedWriteIntents.map((intent) => (
-                    <p key={intent.id} role="alert" className="malt-app__error">
-                      {intent.atomicGroup ? (
-                        <Fragment>
-                          {'Could not save app changes. '}
-                          {intent.failure}
-                        </Fragment>
-                      ) : (
-                        <Fragment>
-                          {' Failed to '}
-                          {intent.kind === 'put-file'
-                            ? 'upload'
-                            : intent.kind === 'delete-path'
-                              ? 'delete'
-                              : 'create'}
-                          {' “'}
-                          {intent.path}
-                          {'” — '}
-                          {intent.failure}
-                          {'. '}
-                        </Fragment>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          model.cancelFailedWrite(intent.id)
-                        }}
-                      >
-                        {intent.atomicGroup ? 'Cancel app changes' : 'Cancel failed change'}
-                      </button>
-                    </p>
-                  ))}
-                  {model.operationStatusMessage && !model.writeActivityPending ? (
-                    <p
-                      role="status"
-                      aria-live="polite"
-                      aria-busy={model.writeActivityPending ? 'true' : 'false'}
-                      className={clsx('malt-app__status-line', {
-                        'malt-app__operation-status': model.writeActivityPending
-                      })}
-                    >
-                      {model.operationStatusMessage}
-                    </p>
-                  ) : null}
+                        {model.operationStatusMessage}
+                      </p>
+                    ) : null}
+                    {model.appSession?.approved ? (
+                      <AppNotices key={model.selectedBucket.id} model={model} />
+                    ) : null}
+                  </div>
                   <WorkspaceToolbar model={model} />
-                  {model.appSession?.approved && model.appSession.source === 'store' &&
-                  model.appSession.update && model.appWritable ? (
-                    <AppUpdateNotice
-                      key={model.selectedBucket.id + model.appSession.update.root}
-                      model={model}
-                    />
-                  ) : null}
-                  {model.readStatus && (model.entries.length || model.previewView) ? (
+                  {!model.appMode && model.readStatus && (model.entries.length || model.previewView) ? (
                     <p role="status" className="malt-app__status-line">{model.readStatus}</p>
                   ) : null}
                   {model.appInstaller ? <InstallDialog model={model} /> : null}
@@ -432,14 +445,14 @@ export default observer(function MaltApp(props) {
                       )}
                     </Fragment>
                   )}
-                  {model.uploadResult && !model.uploadResult.selected && !model.writeActivityPending ? <UploadResult model={model} /> : null}
+                  {!model.appMode && model.uploadResult && !model.uploadResult.selected && !model.writeActivityPending ? <UploadResult model={model} /> : null}
                 </section>
               </main>
             ) : null}
           </Fragment>
         )}
         <Fragment>
-          {model.uploadSuccessToast ? (
+          {!model.appMode && model.uploadSuccessToast ? (
             <div role="status" aria-live="polite" aria-atomic="true" className="malt-app__success-toast">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16Zm3.78-9.72-4.25 4.25a.75.75 0 0 1-1.06 0L4.22 8.28a.75.75 0 0 1 1.06-1.06L7 8.94l3.72-3.72a.75.75 0 0 1 1.06 1.06Z" />

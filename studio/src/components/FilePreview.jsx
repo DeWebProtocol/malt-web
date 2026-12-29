@@ -65,7 +65,7 @@ export default observer(function FilePreview({ model }) {
                   <path d="M7.25 1.75a.75.75 0 0 1 1.5 0v6.69l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22Z" />
                 </svg>
               </button>
-              {model.canWriteBucket ? (
+              {model.localHead && model.canWriteBucket ? (
                 <button
                   type="button"
                   disabled={model.interactionBusy}

@@ -138,6 +138,33 @@ it('loads the signed first parent without reading files, then cancels a single v
   wrapper.unmount()
 })
 
+it('lets a reader open only an explicitly selected verified copy, with no write or comparison', async () => {
+  const main = { name: 'main', kind: 'main', root: 'current', commit_id: 'new' }
+  const saved = { name: 'conflicts/me/edit', kind: 'conflict', root: 'saved', commit_id: 'old' }
+  const openVersion = vi.fn()
+  branchChanges.mockClear()
+  const wrapper = mount(BucketBranches, { props: {
+    authorize: vi.fn(), loadBranches: async () => [main, saved], access: { bucketID: 'one' },
+    root: main.root, writable: false, openVersion, selectionLocked: true
+  } })
+  const dialog = wrapper.get('dialog').element
+  dialog.showModal = vi.fn()
+  dialog.close = vi.fn()
+  await wrapper.get('.branches-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.get('select').setValue(saved.name)
+  await flushPromises()
+  await wrapper.get('.version-toggle').trigger('click')
+  expect(openVersion).not.toHaveBeenCalled()
+  expect(wrapper.get('.version-delta button').element.disabled).toBe(true)
+  await wrapper.setProps({ selectionLocked: false })
+  await wrapper.get('.version-delta button').trigger('click')
+  expect(openVersion).toHaveBeenCalledExactlyOnceWith('saved')
+  expect(branchChanges).not.toHaveBeenCalled()
+  expect(dialog.close).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})
+
 it('loads five signed versions at a time and stops at the first commit without loading deltas', async () => {
   const main = { name: 'main', kind: 'main', root: 'r11', commit_id: 'c11' }
   fetchBranchCommit.mockClear()
