@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import DeleteConfirm from './DeleteConfirm.vue'
+import TodoIcon from './TodoIcon.vue'
 import DestinationFields from './DestinationFields.vue'
 import { destination, everyday, inboxOf, taskKind } from './daily.mjs'
 import PlanFields from './PlanFields.vue'
@@ -145,65 +147,61 @@ function save() {
   <section class="editor" :class="{ inline }" @keydown.esc.stop.prevent="escape">
     <div v-if="!inline" class="editor-head">
       <strong>{{ heading }}</strong>
-      <button v-if="editing && !removing" class="danger" :disabled="blocked" @click="removing = true">删除</button>
+      <button v-if="editing" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />删除</button>
     </div>
-    <template v-if="removing">
-      <strong>删除「{{ target.title }}」{{ impact.descendants ? '及其 ' + impact.descendants + ' 个子任务' : '' }}？</strong>
-      <p v-if="impact.references.length">请先在以下任务中解除前置依赖：{{ impact.references.map(t => t.title).join('、') }}</p>
-      <p v-else-if="modified">尚未保存的修改也会丢失。</p>
-      <div class="actions">
-        <button @click="removing = false">取消</button>
-        <button class="danger" :disabled="blocked || !!impact.references.length" @click="emit('save', removeSubtree(state, target.id))">确认删除</button>
+    <DeleteConfirm v-if="removing" :kind="taskKind(target,inbox)==='inbox' ? '收集箱事项' : '任务'"
+      :title="target.title" :blocked="blocked" :references="impact.references" @cancel="removing=false"
+      @confirm="emit('save', removeSubtree(state, target.id))">
+      <p v-if="impact.descendants">同时删除 {{ impact.descendants }} 个子任务。</p>
+      <p v-if="modified">尚未保存的修改也会丢失。</p>
+      <p v-else>删除后可在底部提示中恢复。</p>
+    </DeleteConfirm>
+    <div v-if="editing" class="editor-head">
+      <textarea v-if="inline" ref="field" v-model="name" rows="1" aria-label="任务名称" maxlength="140" class="edit-title"
+        placeholder="任务名称" @keydown.enter="titleEnter" />
+      <input v-else ref="field" v-model="name" aria-label="任务名称" maxlength="140"
+        @keydown.enter="titleEnter" />
+      <button v-if="inline" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />删除</button>
+    </div>
+    <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" aria-label="每行一个任务"
+      placeholder="每行一项，可粘贴多行。例如「检查手机登录 p1」" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
+    <template v-if="editing">
+      <slot />
+      <div class="note-tools">
+        <strong>Markdown 正文</strong>
+        <small>{{ description.length }} / 2000</small>
+        <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</button>
       </div>
+      <div v-if="preview" class="markdown" v-html="renderNote(description)"></div>
+      <textarea v-else v-model="description" rows="4" aria-label="Markdown 正文" maxlength="2000"
+        placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
     </template>
-    <template v-else>
-      <div v-if="editing" class="editor-head">
-        <textarea v-if="inline" ref="field" v-model="name" rows="1" aria-label="任务名称" maxlength="140" class="edit-title"
-          placeholder="任务名称" @keydown.enter="titleEnter" />
-        <input v-else ref="field" v-model="name" aria-label="任务名称" maxlength="140"
-          @keydown.enter="titleEnter" />
-        <button v-if="inline" class="danger" :disabled="blocked" @click="removing = true">删除</button>
-      </div>
-      <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" aria-label="每行一个任务"
-        placeholder="每行一项，可粘贴多行。例如「检查手机登录 p1」" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
-      <template v-if="editing">
-        <slot />
-        <div class="note-tools">
-          <strong>Markdown 正文</strong>
-          <small>{{ description.length }} / 2000</small>
-          <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</button>
-        </div>
-        <div v-if="preview" class="markdown" v-html="renderNote(description)"></div>
-        <textarea v-else v-model="description" rows="4" aria-label="Markdown 正文" maxlength="2000"
-          placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
-      </template>
-      <div class="fields">
-        <label v-if="editor.promote">拆分后归入项目
-          <select v-model="listId" aria-label="拆分后归入项目">
-            <option value="">新建项目</option>
-            <option v-for="p in editor.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-        </label>
-        <label v-if="editor.promote && !listId">项目名称<input v-model="projectName" maxlength="40"></label>
-        <DestinationFields v-if="editing || !target" :projects-only="!editing && editor.projectView" v-model:list="listId" v-model:parent="parentId"
-          v-model:name="projectName" :state="state" :tree="tree" :task="editing ? target : null" />
-        <label>优先级
-          <select v-model="priority">
-            <option v-if="parent" value="inherit">跟随上级 · {{ priorities[parent.effective] }}</option>
-            <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ priorities[p] }}</option>
-          </select>
-        </label>
-        <label v-if="!editing || !target.children.length">执行日期<input v-model="date" type="date" min="0001-01-01" max="9999-12-31" /></label>
-        <TimeRange v-if="date && (!editing || !source.slots?.length)" optional v-model:start="startTime" v-model:end="end" />
-        <label>截止日期<input v-model="due" type="date" min="0001-01-01" max="9999-12-31" /></label>
-      </div>
-      <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
-      <PlanFields v-if="advanced" :date="date" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
-      <p v-if="error" role="alert">{{ error }}</p>
-      <div v-if="!inline || modified || blocked" class="actions">
-        <button @click="emit('cancel')">{{ inline ? '取消修改' : '取消' }}</button>
-        <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? '保存' : target ? '添加子任务' : '添加' }}</button>
-      </div>
-    </template>
+    <div class="fields">
+      <label v-if="editor.promote">拆分后归入项目
+        <select v-model="listId" aria-label="拆分后归入项目">
+          <option value="">新建项目</option>
+          <option v-for="p in editor.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </label>
+      <label v-if="editor.promote && !listId">项目名称<input v-model="projectName" maxlength="40"></label>
+      <DestinationFields v-if="editing || !target" :projects-only="!editing && editor.projectView" v-model:list="listId" v-model:parent="parentId"
+        v-model:name="projectName" :state="state" :tree="tree" :task="editing ? target : null" />
+      <label>优先级
+        <select v-model="priority">
+          <option v-if="parent" value="inherit">跟随上级 · {{ priorities[parent.effective] }}</option>
+          <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ priorities[p] }}</option>
+        </select>
+      </label>
+      <label v-if="!editing || !target.children.length">执行日期<input v-model="date" type="date" min="0001-01-01" max="9999-12-31" /></label>
+      <TimeRange v-if="date && (!editing || !source.slots?.length)" optional v-model:start="startTime" v-model:end="end" />
+      <label>截止日期<input v-model="due" type="date" min="0001-01-01" max="9999-12-31" /></label>
+    </div>
+    <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
+    <PlanFields v-if="advanced" :date="date" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
+    <p v-if="error" role="alert">{{ error }}</p>
+    <div v-if="!inline || modified || blocked" class="actions">
+      <button @click="emit('cancel')">{{ inline ? '取消修改' : '取消' }}</button>
+      <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? '保存' : target ? '添加子任务' : '添加' }}</button>
+    </div>
   </section>
 </template>

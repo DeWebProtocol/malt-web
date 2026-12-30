@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { shortcut } from './projects.mjs'
+import { commands, shortcut } from './projects.mjs'
 import { destinations, everyday, inboxOf } from './daily.mjs'
 import DestinationFields from './DestinationFields.vue'
 import TodoIcon from './TodoIcon.vue'
@@ -22,6 +22,9 @@ const end = ref('')
 const error = ref('')
 const types = { inbox:'收集箱', simple:'普通事项', project:'项目任务' }
 const input = ref()
+const commandIndex = ref(-1)
+const timeFields = ref()
+const dateField = ref()
 const picker = ref()
 const search = ref()
 const query = ref('')
@@ -63,19 +66,67 @@ function moveCursor(delta) {
   cursor.value=(cursor.value+delta+n)%n
   nextTick(()=>picker.value?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'}))
 }
+function applyCommand(action, text) {
+  commandIndex.value = -1
+  title.value = text
+  input.value.value = text
+  error.value = ''
+  if (action==='project') return openPicker()
+  if (action==='time' || action==='date') {
+    if (kind.value==='inbox') chooseType('simple')
+    goal.value = 0
+    date.value ||= props.day
+    nextTick(()=>{
+      const field = action==='time' ? timeFields.value?.first : dateField.value
+      field?.focus()
+      try { field?.showPicker?.() } catch { /* Keyboard editing remains available inside a sandbox. */ }
+    })
+    return
+  }
+  chooseType(action==='habit' ? 'simple' : action)
+  goal.value = action==='habit' ? 1 : 0
+  input.value.focus()
+}
+
 function onInput(event) {
   title.value = event.target.value
+  commandIndex.value = -1
   if (event.isComposing) return
   const command = shortcut(title.value)
-  if (!command) return
-  title.value = event.target.value = command.title
-  if (command.kind==='project') openPicker()
-  else {
-    chooseType('simple')
-    goal.value=0
+  if (command) return applyCommand(command.kind,command.title)
+  // A separate trailing token also works after the task text. Leave URLs alone.
+  const suffix = /^(.*\S)\s+\/([a-z]?)$/i.exec(title.value)
+  if (suffix?.[2]) {
+    const item = commands.find(c=>c.key===suffix[2].toLowerCase())
+    if (item) applyCommand(item.kind,suffix[1])
+  } else if (title.value==='/' || suffix) commandIndex.value = 0
+}
+function pickCommand(item) {
+  applyCommand(item.kind,title.value.slice(0,-1).trimEnd())
+}
+function keydown(event) {
+  if (event.isComposing || event.keyCode===229) return
+  const key = event.key
+  if (commandIndex.value>=0) {
+    if (!['ArrowUp','ArrowDown','Enter','Escape'].includes(key)) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (key==='Enter') pickCommand(commands[commandIndex.value])
+    else if (key==='Escape') {
+      commandIndex.value = -1
+      title.value = title.value.slice(0,-1).trimEnd()
+    }
+    else {
+      commandIndex.value=(commandIndex.value+(key==='ArrowUp' ? -1 : 1)+commands.length)%commands.length
+      nextTick(()=>document.getElementById('capture-command-'+commandIndex.value)?.scrollIntoView({block:'nearest'}))
+    }
+  } else if (key==='Enter') {
+    event.preventDefault()
+    submit()
   }
 }
 function reset() {
+  commandIndex.value = -1
   picked.value = ''
   goal.value = 0
   start.value = end.value = error.value = ''
@@ -117,9 +168,19 @@ function submit() {
   <div class="capture">
     <div class="entry-line">
       <TodoIcon name="plus" />
-      <input ref="input" :value="title" @input="onInput" :maxlength="habit?50:140" aria-label="快速添加" @keydown.enter.prevent="!$event.isComposing && submit()"
-        :placeholder="picked ? '输入二级任务，回车添加' : habit ? '想养成什么习惯？' : '记一件事  ·  /n 普通  /p 项目'">
-      <button @click="submit" :disabled="!title.trim()">{{ habit?'设置重复 ›':'添加 ↵' }}</button>
+      <input ref="input" :value="title" @input="onInput" @compositionend="onInput" @keydown="keydown" @blur="commandIndex=-1"
+        :maxlength="habit?50:140" aria-label="快速添加" role="combobox" aria-autocomplete="list"
+        :aria-expanded="commandIndex>=0" :aria-controls="commandIndex>=0 ? 'capture-commands' : undefined"
+        :aria-activedescendant="commandIndex>=0 ? 'capture-command-'+commandIndex : undefined"
+        :placeholder="picked ? '输入二级任务，回车添加' : habit ? '想养成什么习惯？' : '记一件事…'">
+      <div v-if="commandIndex>=0" class="command-menu" id="capture-commands" role="listbox" aria-label="快捷命令">
+        <button v-for="(item,i) in commands" :key="item.key" :id="'capture-command-'+i"
+          role="option" tabindex="-1" :aria-selected="commandIndex===i" @pointerdown.prevent
+          @pointermove="commandIndex=i" @click="pickCommand(item)">
+          <TodoIcon :name="item.icon" :size="16" />{{ item.label }}<kbd>/{{ item.key }}</kbd>
+        </button>
+      </div>
+      <button @click="submit" :disabled="!title.trim() || commandIndex>=0">{{ habit?'设置重复 ›':'添加 ↵' }}</button>
     </div>
     <div class="capture-options">
       <div class="capture-types" role="group" aria-label="记录类型">
@@ -135,8 +196,8 @@ function submit() {
         </button>
         <DestinationFields v-else-if="kind==='project'" compact projects-only v-model:list="list" v-model:parent="parent" v-model:name="name" :state="state" :tree="tree" />
         <button class="date-shortcut" :aria-pressed="date===day" @click="date=date===day?'':day">今日</button>
-        <input type="date" aria-label="执行日期" v-model="date">
-        <TimeRange v-if="date" optional v-model:start="start" v-model:end="end" />
+        <input ref="dateField" type="date" aria-label="执行日期" v-model="date">
+        <TimeRange v-if="date" ref="timeFields" optional v-model:start="start" v-model:end="end" />
       </template>
     </div>
     <small v-if="error" role="alert">{{ error }}</small>
@@ -162,6 +223,11 @@ function submit() {
 </template>
 
 <style>
+.capture .entry-line { position:relative }
+.command-menu { position:absolute; top:calc(100% + 4px); left:0; width:min(300px,100%); z-index:8; background:white; border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 10px 28px #143a3021; max-height:46dvh; overflow:auto; overscroll-behavior:contain }
+.command-menu button { background:transparent; width:100%; justify-content:flex-start; color:var(--ink); min-height:38px; gap:10px; font-size:13px }
+.command-menu button[aria-selected=true],.command-menu button[aria-selected=true]:hover:not(:disabled) { background:#e5f2e9; color:var(--green); font-weight:600 }
+.command-menu kbd { margin-left:auto; background:white; border:1px solid var(--border); border-radius:5px; padding:2px 6px; color:var(--muted); font:12px Consolas,monospace }
 .todo dialog.root-picker { width:min(430px,94vw) }
 .root-picker [role=listbox] { overflow:auto; max-height:42dvh }
 .root-picker [role=option] { width:100%; justify-content:space-between; text-align:left; overflow-wrap:anywhere }

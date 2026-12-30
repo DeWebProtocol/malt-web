@@ -1,4 +1,4 @@
-import { clock, parseClock } from './planner.mjs'
+import { clock, dayKey, layout, parseClock, shift } from './planner.mjs'
 
 export function endTime(slot) {
   return clock((slot.start + slot.duration) % 1440)
@@ -36,4 +36,53 @@ export function scheduleLabel(h) {
   const days = s.days.length===7 ? '每天' : s.days.join()==='1,2,3,4,5' ? '工作日' :
     '每周'+s.days.map(d=>' 一二三四五六日'[d]).join('、')
   return days+' · '+clock(s.start)+'–'+endTime(s)
+}
+
+export function calendarPeriod(day, period) {
+  const date = new Date(day+'T12:00')
+  const weekday = (date.getDay()+6)%7
+  if (period==='month') {
+    date.setDate(1)
+    const first = dayKey(date)
+    const offset = (date.getDay()+6)%7
+    date.setMonth(date.getMonth()+1,0)
+    return { first, offset, count:date.getDate() }
+  }
+  if (period==='week') return { first:shift(day,-weekday), count:7 }
+  return { first:day, count:1 }
+}
+
+// All visible days share the same scale, including hit testing and drag offsets.
+export function timeline(events, height, fullDay) {
+  let start = 0, end = 1440
+  if (!fullDay) {
+    const first = events.reduce((min,s)=>Math.min(min,s.start),1440)
+    const last = events.reduce((max,s)=>Math.max(max,s.start+s.duration),0)
+    start = events.length ? Math.max(0,Math.floor((first-15)/60)*60) : 480
+    end = events.length ? Math.min(1440,Math.ceil((last+15)/60)*60) : 1200
+    // Give a single short event some context and room for nearby edits.
+    if (end-start < 180) {
+      start = Math.max(0,Math.min(1260,Math.floor((first+last-180)/120)*60))
+      end = start+180
+    }
+  }
+  const px = height/(end-start)
+  const step = Math.ceil(24/(px*60))*60
+  const ticks = []
+  for (let m=start; m===start || (end-m)*px>=23; m+=step) ticks.push(m)
+  const y = minute => (minute-start)*px
+  const at = offset => Math.max(start,Math.min(end,Math.round((start+offset/px)/5)*5))
+  return { start,end,px,height,ticks,y,at }
+}
+
+export function calendarBlocks(events, axis) {
+  // Reserve two readable lines even for five-minute tasks. Pack collisions
+  // using the actual painted bounds without changing the saved times.
+  const boxes = events.map(slot=>{
+    const height = Math.max(42,axis.px*slot.duration)
+    return { slot, start:Math.min(axis.y(slot.start),axis.height-height), duration:height }
+  }).sort((a,b)=>a.start-b.start)
+  return layout(boxes).map(({slot,start,duration,col,width})=>({
+    ...slot, top:start, height:duration-2, col, width
+  }))
 }

@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import DeleteConfirm from './DeleteConfirm.vue'
+import TodoIcon from './TodoIcon.vue'
 import { clock } from './planner.mjs'
 import { endTime, timeRange } from './schedule.mjs'
 import TimeRange from './TimeRange.vue'
@@ -10,6 +12,7 @@ const rule = props.item?.schedule
 const title = ref(props.item?.name ?? props.draft ?? '')
 const from = ref(rule?.from ?? props.day)
 const days = ref(rule?.days.slice() ?? [1,2,3,4,5,6,7])
+const presets = { 每天:[1,2,3,4,5,6,7], 工作日:[1,2,3,4,5], 周末:[6,7] }
 const start = ref(rule ? clock(rule.start) : '08:00')
 const end = ref(rule ? endTime(rule) : '08:30')
 const removing = ref(false)
@@ -29,40 +32,54 @@ function save() {
 <template>
   <div class="editor habit-editor">
     <strong>{{ item ? '修改习惯' : '新建习惯' }}</strong>
-    <template v-if="!removing">
-      <label>习惯名称<input ref="field" v-model="title" maxlength="50" placeholder="如 散步 20 分钟" @keydown.enter.prevent="!$event.isComposing && save()"></label>
-      <div class="fields">
-        <label>起始日期<input type="date" v-model="from"></label>
-        <TimeRange v-model:start="start" v-model:end="end" />
+    <label>习惯名称<input ref="field" v-model="title" maxlength="50" placeholder="如 散步 20 分钟" @keydown.enter.prevent="!$event.isComposing && save()"></label>
+    <div class="fields">
+      <label>起始日期<input type="date" v-model="from"></label>
+      <TimeRange v-model:start="start" v-model:end="end" />
+    </div>
+    <div class="between repeat-heading">
+      <strong>每周重复 · {{ days.length }} 天</strong>
+      <div>
+        <button v-for="(pattern,label) in presets" :key="label"
+          :aria-pressed="days.length===pattern.length && pattern.every(d=>days.includes(d))"
+          @click="days=[...pattern]">{{ label }}</button>
       </div>
-      <div class="between"><strong>每周重复</strong><div>
-        <button @click="days=[1,2,3,4,5,6,7]">每天</button>
-        <button @click="days=[1,2,3,4,5]">工作日</button>
-        <button @click="days=[6,7]">周末</button>
-      </div></div>
-      <div class="repeat-days">
-        <button v-for="d in 7" :key="d" :aria-pressed="days.includes(d)"
-          @click="days=days.includes(d) ? days.filter(n=>n!==d) : [...days,d]">周{{ ' 一二三四五六日'[d] }}</button>
-      </div>
-      <small>按本地时间出现在今日和日程中，每次完成单独记录。</small>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <div class="actions">
-        <button v-if="item" class="danger" @click="removing=true">删除习惯</button>
-        <button @click="emit('cancel')">取消</button>
-        <button class="primary" :disabled="!title.trim() || !days.length" @click="save">保存习惯</button>
-      </div>
-    </template>
-    <template v-else>
-      <p>删除这个习惯和全部打卡记录？</p>
-      <div class="actions"><button @click="removing=false">取消</button>
-        <button class="danger" @click="emit('remove')">确认删除</button>
-      </div>
-    </template>
+    </div>
+    <div class="repeat-days" role="group" aria-label="重复日期">
+      <button v-for="d in 7" :key="d" :aria-pressed="days.includes(d)"
+        @click="days=days.includes(d) ? days.filter(n=>n!==d) : [...days,d]">
+        周{{ ' 一二三四五六日'[d] }}<TodoIcon name="check" :size="15" />
+      </button>
+    </div>
+    <small>按本地时间出现在今日和日程中，每次完成单独记录。</small>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <div class="actions">
+      <button v-if="item" class="danger" @click="removing=true"><TodoIcon name="trash" :size="15" />删除习惯</button>
+      <button @click="emit('cancel')">取消</button>
+      <button class="primary" :disabled="!title.trim() || !days.length" @click="save">保存习惯</button>
+    </div>
+    <DeleteConfirm v-if="removing" kind="习惯" :title="item.name" @cancel="removing=false" @confirm="emit('remove')">
+      <p>这个习惯的重复安排和全部打卡记录会一起删除。</p>
+    </DeleteConfirm>
   </div>
 </template>
 <style>
 .habit-editor>label { display:grid; gap:5px }
-.repeat-days { display:grid; grid-template-columns:repeat(7,1fr); gap:4px }
-.repeat-days button { padding:4px 0; background:white; font-size:12px }
-.repeat-days button[aria-pressed=true] { background:var(--pine); color:white }
+.habit-editor .repeat-heading { flex-wrap:wrap }
+.repeat-heading div { display:flex; gap:3px; padding:3px; background:#e9eeeb; border-radius:9px }
+.repeat-heading button { min-height:28px; padding:4px 10px; font-size:12px; color:var(--muted) }
+.repeat-heading button[aria-pressed=true] { background:white; color:var(--pine); box-shadow:0 1px 4px #163e3520; font-weight:650 }
+.repeat-heading button:hover:not(:disabled) { background:#d7e6dc }
+.repeat-heading button[aria-pressed=true]:hover:not(:disabled) { background:white; color:var(--green) }
+.repeat-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px }
+.repeat-days button { padding:8px 0; background:white; border:1px solid #d2dcd7; color:var(--muted); font-size:13px; gap:3px }
+.repeat-days button[aria-pressed=false] svg { display:none }
+.repeat-days button[aria-pressed=false]:hover:not(:disabled) { background:#e8f3ec; border-color:#69a18c; color:var(--pine) }
+.repeat-days button[aria-pressed=true] { background:var(--pine); color:white; border-color:var(--pine); font-weight:600 }
+.repeat-days button[aria-pressed=true] svg { color:var(--lime) }
+.repeat-days button[aria-pressed=true]:hover:not(:disabled) { background:var(--green); border-color:var(--green) }
+@media (max-width:540px) {
+  .repeat-days { gap:3px }
+  .repeat-days button { flex-direction:column; font-size:12px; min-height:54px }
+}
 </style>

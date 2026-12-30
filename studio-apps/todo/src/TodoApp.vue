@@ -139,7 +139,7 @@ function validRoot(id) {
 }
 const expanded = ref(new Set())
 const calendarStart = ref(today.value)
-const calendarSpan = ref(innerWidth < 720 ? 1 : 3)
+const calendarPeriod = ref('day')
 const board = ref()
 const fromList = computed(() => source.value.view === 'list' ? source.value.id : null)
 const from = computed(() => source.value.view === 'list' ? 'tree' : source.value.view)
@@ -152,7 +152,7 @@ function rememberView() {
   return {
     top:window.scrollY, left:pane?.scrollLeft, innerTop:pane?.scrollTop,
     filter:root.value, expanded:[...expanded.value], collapsed:[...collapsed.value],
-    date:calendarStart.value, span:calendarSpan.value
+    date:calendarStart.value, period:calendarPeriod.value
   }
 }
 function restoreView(position) {
@@ -164,7 +164,7 @@ function restoreView(position) {
     if (view.value === 'list' || view.value === 'tree') collapsed.value = new Set(position.collapsed)
     if (view.value === 'calendar') {
       calendarStart.value = position.date
-      calendarSpan.value = position.span
+      calendarPeriod.value = position.period
     }
   }
   nextTick(() => {
@@ -569,7 +569,7 @@ function pathLabel(t) {
               @edit="habitEdit" @toggle="tickHabit" />
             <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="pending.length" @ticket="openTicket"
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
-            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:span="calendarSpan" :tree="work.actions" :now="now" :writable="writable"
+            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:period="calendarPeriod" :tree="work.actions" :now="now" :writable="writable"
               :habits="state.habits" @habit="habitEdit" @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
             <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="scoped" :today="today"
               :writable="writable" @open="openTask" @move="moveOnBoard" />

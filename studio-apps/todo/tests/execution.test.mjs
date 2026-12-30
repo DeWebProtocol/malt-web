@@ -1,7 +1,7 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execution } from '../src/execution.mjs'
-import { habitEvents, rangeBetween, repeats, timeRange } from '../src/schedule.mjs'
+import { calendarBlocks, calendarPeriod, timeline, habitEvents, rangeBetween, repeats, timeRange } from '../src/schedule.mjs'
 import { capture, everyday, toggleHabit, workViews } from '../src/daily.mjs'
 import { boardTasks } from '../src/board.mjs'
 import { sampleTodo } from '../src/sample.mjs'
@@ -10,6 +10,39 @@ import { project } from '../src/planner.mjs'
 import { todoChanges, readTodo } from '../src/records.mjs'
 
 const day = '2026-12-30'
+
+it('uses Monday weeks across year boundaries and calendar months of varying lengths',()=>{
+  assert.deepEqual(calendarPeriod(day,'day'),{ first:day, count:1 })
+  assert.deepEqual(calendarPeriod('2027-01-03','week'),{ first:'2026-12-28', count:7 })
+  assert.deepEqual(calendarPeriod('2027-01-04','week'),{ first:'2027-01-04', count:7 })
+  assert.deepEqual(calendarPeriod('2024-02-29','month'),{ first:'2024-02-01', offset:3, count:29 })
+  assert.deepEqual(calendarPeriod('2026-12-31','month'),{ first:'2026-12-01', offset:1, count:31 })
+})
+
+it('fits the visible schedule, preserving five-minute pointer positions and day boundaries',()=>{
+  const events = [{start:505,duration:20},{start:1050,duration:40}]
+  const axis = timeline(events,356)
+  assert.deepEqual([axis.start,axis.end],[480,1140])
+  for (let m=480; m<=1140; m+=5) assert.equal(axis.at(axis.y(m)),m)
+  assert.equal(axis.at(-50),480)
+  assert.equal(axis.at(400),1140)
+  const bounds = (events,full=false)=>{
+    const {start,end}=timeline(events,220,full)
+    return [start,end]
+  }
+  assert.deepEqual(bounds(events,true),[0,1440])
+  assert.deepEqual(bounds([]),[480,1200])
+  assert.deepEqual(bounds([{start:0,duration:5}]),[0,180])
+  assert.deepEqual(bounds([{start:1435,duration:5}]),[1260,1440])
+})
+
+it('keeps short events readable and in separate lanes when their labels overlap',()=>{
+  const events = [{start:0,duration:5},{start:1430,duration:5},{start:1435,duration:5}]
+  const axis = timeline(events,210)
+  const blocks = calendarBlocks(events,axis)
+  assert.deepEqual(blocks.map(b=>[b.start,b.col,b.width]),[[0,0,1],[1430,0,2],[1435,1,2]])
+  assert.ok(blocks.every(b=>b.height>=40 && b.top>=0 && b.top+b.height<=axis.height))
+})
 const now = new Date(day+'T10:00')
 const blank = validateTodo({ lists:sampleTodo().lists,tasks:[] })
 const habit = {id:'walk',name:'Walk',goal:5,dates:[],schedule:{from:day,days:[1,2,3,4,5],start:720,duration:30}}

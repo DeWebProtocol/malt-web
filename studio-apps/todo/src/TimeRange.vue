@@ -1,6 +1,9 @@
 <script setup>
+import { ref } from 'vue'
 import { clock, parseClock } from './planner.mjs'
 
+const first = ref()
+defineExpose({ first })
 const start = defineModel('start')
 const end = defineModel('end')
 defineProps({ optional:Boolean })
@@ -14,6 +17,6 @@ function update(event) {
 }
 </script>
 <template>
-  <label>开始时间<input type="time" aria-label="开始时间" :value="start" @input="update"></label>
+  <label>开始时间<input ref="first" type="time" aria-label="开始时间" :value="start" @input="update"></label>
   <label v-if="start || !optional">结束时间<input type="time" aria-label="结束时间" v-model="end"></label>
 </template>

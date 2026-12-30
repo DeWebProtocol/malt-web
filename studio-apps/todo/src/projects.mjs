@@ -23,7 +23,17 @@ export function projectScope(work, id) {
   return { ...board, roots, leaves }
 }
 
+export const commands = [
+  { key:'n', kind:'simple', label:'普通事项', icon:'todo' },
+  { key:'p', kind:'project', label:'选择项目任务', icon:'tasks' },
+  { key:'c', kind:'inbox', label:'放入收集箱', icon:'inbox' },
+  { key:'t', kind:'time', label:'设置起止时间', icon:'now' },
+  { key:'d', kind:'date', label:'选择日期', icon:'calendar' },
+  { key:'h', kind:'habit', label:'新建习惯', icon:'habits' }
+]
+
 export function shortcut(value) {
-  const match = /^\/([np])(?:\s+|$)/i.exec(value)
-  return match && { kind:match[1].toLowerCase()==='n' ? 'simple' : 'project', title:value.slice(match[0].length) }
+  const match = /^\/([a-z])(?:\s+|$)/i.exec(value)
+  const command = match && commands.find(c=>c.key===match[1].toLowerCase())
+  return command ? { kind:command.kind, title:value.slice(match[0].length) } : null
 }
