@@ -10,195 +10,151 @@ import { createBucketCollectionModel } from './BucketCollectionModel.js'
 
 export default observer(function BucketCollection(props) {
   const model = useModel(createBucketCollectionModel, props)
-  const emit = (event, bucket) => (event === 'open' ? props.onOpen(bucket) : props.onSettings(bucket))
   return (
     <>
       <div data-bucketcollection="" className="collection-bar">
-        <label data-bucketcollection="" className="search-field">
+        <label className="search-field">
           <ConsoleIcon name="search" />
           <input
-            data-bucketcollection=""
             type="search"
             aria-label="Search Buckets"
             placeholder="Search Buckets"
             value={model.query}
-            onChange={(event) => {
-              model.query = event.currentTarget.value
-            }}
+            onChange={(event) => { model.query = event.currentTarget.value }}
           />
         </label>
-        <select
-          data-bucketcollection=""
-          aria-label="Sort Buckets"
-          value={model.order}
-          onChange={(event) => {
-            model.order = event.currentTarget.value
-          }}
-        >
-          <option data-bucketcollection="" value="default">
-            Default
-          </option>
-          <option data-bucketcollection="" value="recent">
-            Updated
-          </option>
-          <option data-bucketcollection="" value="name">
-            Name A–Z
-          </option>
-          <option data-bucketcollection="" value="usage">
-            Most used
-          </option>
-        </select>
-        <div data-bucketcollection="" role="group" aria-label="Bucket view" className="view-switch">
-          <button
-            data-bucketcollection=""
-            type="button"
-            aria-label="Grid view"
-            title="Grid view"
-            aria-pressed={!model.list}
-            onClick={(event) => {
-              model.list = false
-            }}
+        <label className="bucket-sort">
+          <ConsoleIcon name="sort" size={16} />
+          <select
+            aria-label="Sort Buckets"
+            value={model.order}
+            onChange={(event) => { model.order = event.currentTarget.value }}
           >
-            <ConsoleIcon name="grid" />
-          </button>
-          <button
-            data-bucketcollection=""
-            type="button"
-            aria-label="List view"
-            title="List view"
-            aria-pressed={model.list}
-            onClick={(event) => {
-              model.list = true
-            }}
-          >
-            <ConsoleIcon name="list" />
-          </button>
+            <option value="default">Default</option>
+            <option value="recent">Updated</option>
+            <option value="name">Name A–Z</option>
+            <option value="usage">Most used</option>
+          </select>
+          <ConsoleIcon name="down" size={14} />
+        </label>
+        <div role="group" aria-label="Bucket view" className="view-switch">
+          {['Grid', 'List'].map((view) => (
+            <button
+              key={view}
+              type="button"
+              aria-label={view + ' view'}
+              title={view + ' view'}
+              aria-pressed={model.list === (view === 'List')}
+              onClick={() => { model.list = view === 'List' }}
+            >
+              <ConsoleIcon name={view.toLowerCase()} />
+            </button>
+          ))}
         </div>
       </div>
       {model.visible.length ? (
-        <ul data-bucketcollection="" className={clsx('malt-app__bucket-table', { compact: model.list })}>
-          {model.visible.map(({ bucket, app, title, instance }) => (
-            <li
-              data-bucketcollection=""
-              key={bucket.id}
-              className={clsx('tile', { current: bucket.id === props.selected })}
-            >
-              <button
-                data-bucketcollection=""
-                type="button"
-                aria-current={bucket.id === props.selected ? 'true' : undefined}
-                title={[title, title !== bucket.name && bucket.name, bucket.id].filter(Boolean).join(' · ')}
-                disabled={props.navigationBusy || bucket.state === 'archived'}
-                className="malt-app__bucket-card"
-                onClick={(event) => {
-                  emit('open', bucket)
-                }}
-              >
-                {app ? (
-                  <AppIcon app={app} />
-                ) : (
-                  <BucketIcon encrypted={bucket.encryption === 'e2ee'} archived={bucket.state === 'archived'} />
-                )}
-                <strong data-bucketcollection="">
-                  {title}
-                  {instance ? <span className="instance-name">{instance}</span> : null}
-                </strong>
-                <span data-bucketcollection="" className={clsx('tile-info', { owner: bucket.role === 'owner' && bucket.state === 'active' && !bucket.encryption })}>
-                  <span
-                    data-bucketcollection=""
-                    className={clsx('access', { restricted: bucket.state !== 'active' })}
+        <div data-bucketcollection="" className={clsx('bucket-results', { 'list-view': model.list })}>
+          {model.list ? (
+            <div className="bucket-columns" aria-hidden="true">
+              <span>Name</span>
+              <span>Access</span>
+              <span>Updated</span>
+              <span>Storage</span>
+            </div>
+          ) : null}
+          <ul className={clsx('malt-app__bucket-table', { compact: model.list })}>
+            {model.visible.map(({ bucket, app, title, instance }) => {
+              const encrypted = bucket.encryption === 'e2ee'
+              const archived = bucket.state === 'archived'
+              const label = instance ? title + ' · ' + instance : title
+              const usage = model.bucketUsagePercent(bucket)
+              const limited = bucket.quota_bytes > 0
+              const details = [title, title !== bucket.name && bucket.name, bucket.id, !limited && 'Account quota only']
+              const restricted = bucket.state !== 'active'
+              return (
+                <li key={bucket.id} className={clsx('tile', { current: bucket.id === props.selected })}>
+                  <button
+                    type="button"
+                    aria-current={bucket.id === props.selected ? 'true' : undefined}
+                    title={details.filter(Boolean).join(' · ')}
+                    disabled={props.navigationBusy || archived}
+                    className="malt-app__bucket-card"
+                    onClick={() => props.onOpen(bucket)}
                   >
-                    {bucket.state === 'read_only'
-                      ? 'Read only'
-                      : bucket.state === 'archived'
-                        ? 'Archived'
-                        : bucket.role}
-                  </span>
-                  {app && !model.list ? null : bucket.encryption === 'e2ee' ? (
-                    <span data-bucketcollection="" className="extension-label">
-                      Open in MALT Extension ↗
+                    <span className="tile-icon">
+                      {app ? <AppIcon app={app} /> : <BucketIcon encrypted={encrypted} archived={archived} />}
                     </span>
-                  ) : (
-                    <span data-bucketcollection="" className="updated">
-                      {model.formatDate(bucket.updated_at)}
+                    <span className="tile-name">
+                      <strong>
+                        <span>{title}</span>
+                        {instance ? <span className="instance-name">{instance}</span> : null}
+                      </strong>
+                      {encrypted ? (
+                        <span className="extension-label">
+                          <span>Open in </span>MALT Extension&nbsp;↗
+                        </span>
+                      ) : null}
                     </span>
-                  )}
-                </span>
-                {app && !model.list && model.bucketUsagePercent(bucket) < 90 ? null : bucket.quota_bytes > 0 ? (
-                  <span data-bucketcollection="" className="capacity">
-                    <span data-bucketcollection="" className="meter">
-                      <i
-                        data-bucketcollection=""
-                        style={{ width: model.bucketUsagePercent(bucket) + '%' }}
-                        className={clsx({ near: model.bucketUsagePercent(bucket) >= 90 })}
-                      />
+                    <span className={clsx('access', { restricted, owner: !restricted && bucket.role === 'owner' })}>
+                      {bucket.state === 'read_only' ? 'Read only' : archived ? 'Archived' : bucket.role}
                     </span>
-                    <span data-bucketcollection="">
-                      {model.formatStorage(model.bucketUsageBytes(bucket))}{' '}
-                      <span data-bucketcollection="" className="of">
-                        of
-                      </span>{' '}
-                      {model.formatStorage(bucket.quota_bytes)}
+                    {model.list ? (
+                      <span className="updated">
+                        <span className="malt-app__sr-only">Updated </span>
+                        {model.formatDate(bucket.updated_at)}
+                      </span>
+                    ) : null}
+                    <span className={clsx('capacity', { near: usage >= 90 })}>
+                      <span>
+                        {model.formatStorage(model.bucketUsageBytes(bucket))}
+                        {limited ? ' of ' + model.formatStorage(bucket.quota_bytes) : (
+                          <> used<span className="malt-app__sr-only"> · Account quota only</span></>
+                        )}
+                      </span>
+                      {limited ? (
+                        <span className="meter" aria-hidden="true">
+                          <i style={{ width: usage + '%' }} />
+                        </span>
+                      ) : null}
                     </span>
-                  </span>
-                ) : (
-                  <span data-bucketcollection="" className="capacity">
-                    <span data-bucketcollection="">
-                      {model.formatStorage(model.bucketUsageBytes(bucket))}
-                      {' used · Account quota only'}
-                    </span>
-                  </span>
-                )}
-                <span data-bucketcollection="" className="malt-app__sr-only">
-                  {bucket.id}
-                </span>
-              </button>
-              {!bucket.encryption && bucket.state !== 'archived' ? (
-                <button
-                  data-bucketcollection=""
-                  type="button"
-                  aria-label={'Open ' + (instance ? title + ' · ' + instance : title) + ' in Files'}
-                  title="Open in Files"
-                  disabled={props.navigationBusy}
-                  className="tile-actions tile-files"
-                  onClick={() => props.onFiles(bucket)}
-                >
-                  <ConsoleIcon name="files" />
-                </button>
-              ) : null}
-              {!bucket.encryption && (model.canManageBucket(bucket) || model.canDeleteBucket(bucket)) ? (
-                <button
-                  data-bucketcollection=""
-                  type="button"
-                  aria-label={'Settings for ' + (instance ? title + ' · ' + instance : title)}
-                  title="Bucket settings"
-                  disabled={props.busy}
-                  className="tile-actions"
-                  onClick={(event) => {
-                    emit('settings', bucket)
-                  }}
-                >
-                  <ConsoleIcon name="more" />
-                  <span data-bucketcollection="" className="malt-app__sr-only">
-                    Settings
-                  </span>
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                    <span className="malt-app__sr-only">{bucket.id}</span>
+                  </button>
+                  <div className="tile-tools">
+                    {!bucket.encryption && !archived ? (
+                      <button
+                        type="button"
+                        aria-label={'Open ' + label + ' in Files'}
+                        title="Open in Files"
+                        disabled={props.navigationBusy}
+                        className="tile-actions tile-files"
+                        onClick={() => props.onFiles(bucket)}
+                      >
+                        <ConsoleIcon name="files" size={17} />
+                      </button>
+                    ) : null}
+                    {!bucket.encryption && (model.canManageBucket(bucket) || model.canDeleteBucket(bucket)) ? (
+                      <button
+                        type="button"
+                        aria-label={'Settings for ' + label}
+                        title="Bucket settings"
+                        disabled={props.busy}
+                        className="tile-actions"
+                        onClick={() => props.onSettings(bucket)}
+                      >
+                        <ConsoleIcon name="more" size={17} />
+                        <span className="malt-app__sr-only">Settings</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       ) : (
         <div data-bucketcollection="" role="status" className="no-match">
-          {' No matching Buckets. '}
-          <button
-            data-bucketcollection=""
-            type="button"
-            onClick={(event) => {
-              model.query = ''
-            }}
-          >
-            Clear search
-          </button>
+          <strong>No matching Buckets.</strong>
+          <button type="button" onClick={() => { model.query = '' }}>Clear search</button>
         </div>
       )}
     </>

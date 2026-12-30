@@ -4,6 +4,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M6 18 18 6',
   down: 'm6 9 6 6 6-6',
+  sort: 'M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   list: 'M8 5h13M8 12h13M8 19h13M3 5h.6M3 12h.6M3 19h.6',
   search: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5',
