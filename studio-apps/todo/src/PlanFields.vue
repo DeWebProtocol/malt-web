@@ -1,6 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { clock, parseClock, dayKey, shift, addMinutes } from './planner.mjs'
+import { clock, dayKey, shift, addMinutes } from './planner.mjs'
+import { endTime } from './schedule.mjs'
+import DateField from './DateField.vue'
+import TimeRange from './TimeRange.vue'
 const props = defineProps({ tree: Object, target: Object, plan: Object, branch: Boolean, date:String })
 const plan = props.plan
 const search = ref('')
@@ -13,8 +16,9 @@ function slot() {
     start: start % 1440, duration: Math.min(1440 - start % 1440, plan.minutes || 30) })
 }
 let suggested = ''
-function updateExpected() {
-  if (plan.expected && plan.followUp === suggested) plan.followUp = ''
+function updateMoment(key, date, time) {
+  plan[key] = date ? date+'T'+(time || '09:00') : ''
+  if (key==='expected' && plan.expected && plan.followUp === suggested) plan.followUp = ''
 }
 const status = computed(() => plan.completed ? 'done' : plan.doing ? 'doing' : plan.stage)
 function stageChanged(event) {
@@ -40,8 +44,12 @@ function stageChanged(event) {
     <template v-if="plan.stage !== 'ready'">
       <label>等待对象或交付内容<input v-model.trim="plan.waitingFor" maxlength="140" placeholder="如 Codex 的测试结果"></label>
       <div v-if="plan.stage === 'waiting'" class="fields">
-        <label>预计返回<input v-model="plan.expected" type="datetime-local" @change="updateExpected"></label>
-        <label>下次跟进<input v-model="plan.followUp" type="datetime-local"></label>
+        <div v-for="(label,key) in {expected:'预计返回',followUp:'下次跟进'}" :key="key" class="moment">
+          <DateField :label="label" optional :model-value="plan[key].slice(0,10)"
+            @update:model-value="updateMoment(key,$event,plan[key].slice(11))" />
+          <TimeRange v-if="plan[key]" :label="label+'时间'" single :start="plan[key].slice(11)"
+            @update:start="updateMoment(key,plan[key].slice(0,10),$event)" />
+        </div>
       </div>
       <small v-if="plan.stage === 'waiting'">{{ plan.followUp ? '到跟进时间再推荐。' : plan.expected ? '预计返回时提醒检查。' : '未设时间，可在任务详情中确认收到结果。' }}</small>
     </template>
@@ -49,9 +57,8 @@ function stageChanged(event) {
       <button type="button" @click="slot">＋ 添加时段</button>
     </div>
     <div v-for="(s,i) in plan.slots" :key="s.id" class="slot-fields">
-      <label>日期<input type="date" v-model="s.day"></label>
-      <label>开始<input type="time" :value="clock(s.start)" @change="s.start = parseClock($event.target.value)"></label>
-      <label>分钟<input type="number" min="1" max="1440" v-model.number="s.duration"></label>
+      <DateField label="日期" v-model="s.day" />
+      <TimeRange :start="clock(s.start)" :end="endTime(s)" @change="Object.assign(s,$event)" />
       <button aria-label="移除时段" @click="plan.slots.splice(i,1)">×</button>
     </div>
     <details>

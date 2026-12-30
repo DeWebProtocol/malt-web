@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { changedFields, deletionImpact, openBackground } from '../src/interactions.mjs'
+import { changedFields, commandKey, deletionImpact, openBackground } from '../src/interactions.mjs'
 import { buildTree, editTask, removeSubtree, validateTodo } from '../src/model.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 import { todoChanges } from '../src/records.mjs'
+
+it('opens quick capture for English and Chinese backquote keys without interrupting text input',()=>{
+  const key = {code:'Backquote',key:'`'}
+  assert.equal(commandKey(key),true)
+  assert.equal(commandKey({key:'·'}),true)
+  assert.equal(commandKey({code:'Backquote',key:'Process',keyCode:229}),true)
+  assert.equal(commandKey({key:'/'}),false)
+  for (const flag of ['ctrlKey','metaKey','altKey','shiftKey','repeat','defaultPrevented','isComposing']) {
+    assert.equal(commandKey({...key,[flag]:true}),false)
+  }
+  const input = {tagName:'INPUT',type:'text',value:'',closest:()=>true}
+  assert.equal(commandKey({...key,target:input}),true)
+  for (const target of [{...input,value:'draft'},{...input,closest:()=>null},{tagName:'TEXTAREA'},{isContentEditable:true}]) {
+    assert.equal(commandKey({...key,target}),false)
+  }
+})
 
 it('opens the row background but leaves action controls and cancelled clicks alone', () => {
   const opened = []

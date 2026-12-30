@@ -4,6 +4,7 @@ import DeleteConfirm from './DeleteConfirm.vue'
 import TodoIcon from './TodoIcon.vue'
 import { clock } from './planner.mjs'
 import { endTime, timeRange } from './schedule.mjs'
+import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 
 const props = defineProps({ item:Object, draft:String, day:String })
@@ -34,7 +35,7 @@ function save() {
     <strong>{{ item ? '修改习惯' : '新建习惯' }}</strong>
     <label>习惯名称<input ref="field" v-model="title" maxlength="50" placeholder="如 散步 20 分钟" @keydown.enter.prevent="!$event.isComposing && save()"></label>
     <div class="fields">
-      <label>起始日期<input type="date" v-model="from"></label>
+      <DateField label="起始日期" :today="day" v-model="from" />
       <TimeRange v-model:start="start" v-model:end="end" />
     </div>
     <div class="between repeat-heading">

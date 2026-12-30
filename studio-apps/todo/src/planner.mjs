@@ -1,7 +1,7 @@
 // All times are floating local calendar times, like dueDate. No clock or SDK
 // access in the projections so clients can replay them against a fixed snapshot.
 export function dayKey(date) {
-  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+  return [String(date.getFullYear()).padStart(4,'0'), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
 }
 const pad = n => String(n).padStart(2, '0')
 export const clock = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60)

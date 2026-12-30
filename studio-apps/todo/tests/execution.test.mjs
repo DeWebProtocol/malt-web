@@ -1,7 +1,7 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execution, todaySections } from '../src/execution.mjs'
-import { calendarBlocks, calendarPeriod, timeline, habitEvents, rangeBetween, repeats, timeRange } from '../src/schedule.mjs'
+import { calendarBlocks, calendarPeriod, shiftMonth, clockInput, timeline, habitEvents, rangeBetween, repeats, timeRange } from '../src/schedule.mjs'
 import { capture, classify, everyday, inboxItems, toggleHabit, workViews } from '../src/daily.mjs'
 import { boardTasks } from '../src/board.mjs'
 import { sampleTodo } from '../src/sample.mjs'
@@ -17,6 +17,14 @@ it('uses Monday weeks across year boundaries and calendar months of varying leng
   assert.deepEqual(calendarPeriod('2027-01-04','week'),{ first:'2027-01-04', count:7 })
   assert.deepEqual(calendarPeriod('2024-02-29','month'),{ first:'2024-02-01', offset:3, count:29 })
   assert.deepEqual(calendarPeriod('2026-12-31','month'),{ first:'2026-12-01', offset:1, count:31 })
+})
+
+it('keeps the cursor inside the chosen month, including leap years and the supported date bounds',()=>{
+  assert.equal(shiftMonth('2026-12-31',1),'2027-01-31')
+  assert.equal(shiftMonth('2024-03-31',-1),'2024-02-29')
+  assert.equal(shiftMonth('2024-02-29',12),'2025-02-28')
+  assert.equal(shiftMonth('0001-01-01',-1),'0001-01-01')
+  assert.equal(shiftMonth('9999-12-31',1),'9999-12-31')
 })
 
 it('fits the visible schedule, preserving five-minute pointer positions and day boundaries',()=>{
@@ -50,6 +58,14 @@ function groups(state) {
   const { actions, simple } = workViews(buildTree(state.tasks),'inbox')
   return execution(project(actions,now,'normal',simple),state.habits,now)
 }
+
+it('normalizes concise clock input and rejects values outside a local day',()=>{
+  for (const input of ['930','0930','9:30','09：30',' 09:30 ']) assert.equal(clockInput(input),'09:30')
+  assert.equal(clockInput('0'),'00:00')
+  assert.equal(clockInput('23'),'23:00')
+  for (const input of ['','24','24:00','23:60','9:3','10060','noon']) assert.equal(clockInput(input),'')
+  assert.deepEqual(timeRange(clockInput('2345'),clockInput('0000')),{start:1425,duration:15})
+})
 
 it('selects the same interval in either direction and clamps clicks at midnight',()=>{
   assert.deepEqual(rangeBetween(day,710,660),rangeBetween(day,660,710))

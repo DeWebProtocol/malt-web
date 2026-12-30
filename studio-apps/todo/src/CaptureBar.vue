@@ -1,9 +1,10 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { commands, shortcut } from './projects.mjs'
 import { destinations, everyday, inboxOf } from './daily.mjs'
 import DestinationFields from './DestinationFields.vue'
 import TodoIcon from './TodoIcon.vue'
+import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 import { timeRange } from './schedule.mjs'
 
@@ -22,6 +23,15 @@ const end = ref('')
 const error = ref('')
 const types = { inbox:'收集箱', simple:'普通事项', project:'项目任务' }
 const input = ref()
+const menuId = useId()
+const projectId = useId()
+function focusTitle() {
+  const field = input.value
+  if (!field || picker.value?.open) return
+  field.focus({ preventScroll:true })
+  field.setSelectionRange(field.value.length,field.value.length)
+}
+defineExpose({ focusTitle })
 const commandIndex = ref(-1)
 const timeFields = ref()
 const dateField = ref()
@@ -58,7 +68,7 @@ function selectProject(option) {
   list.value = option.listId
   name.value = ''
   picker.value.close()
-  input.value.focus()
+  nextTick(focusTitle)
 }
 function moveCursor(delta) {
   const n = matches.value.length
@@ -77,9 +87,8 @@ function applyCommand(action, text) {
     goal.value = 0
     date.value ||= props.day
     nextTick(()=>{
-      const field = action==='time' ? timeFields.value?.first : dateField.value
-      field?.focus()
-      try { field?.showPicker?.() } catch { /* Keyboard editing remains available inside a sandbox. */ }
+      const field = action==='time' ? timeFields.value : dateField.value
+      field?.show()
     })
     return
   }
@@ -118,7 +127,7 @@ function keydown(event) {
     }
     else {
       commandIndex.value=(commandIndex.value+(key==='ArrowUp' ? -1 : 1)+commands.length)%commands.length
-      nextTick(()=>document.getElementById('capture-command-'+commandIndex.value)?.scrollIntoView({block:'nearest'}))
+      nextTick(()=>document.getElementById(menuId+'-'+commandIndex.value)?.scrollIntoView({block:'nearest'}))
     }
   } else if (key==='Enter') {
     event.preventDefault()
@@ -170,11 +179,11 @@ function submit() {
       <TodoIcon name="plus" />
       <input ref="input" :value="title" @input="onInput" @compositionend="onInput" @keydown="keydown" @blur="commandIndex=-1"
         :maxlength="habit?50:140" aria-label="快速添加" role="combobox" aria-autocomplete="list"
-        :aria-expanded="commandIndex>=0" :aria-controls="commandIndex>=0 ? 'capture-commands' : undefined"
-        :aria-activedescendant="commandIndex>=0 ? 'capture-command-'+commandIndex : undefined"
+        :aria-expanded="commandIndex>=0" :aria-controls="commandIndex>=0 ? menuId : undefined"
+        :aria-activedescendant="commandIndex>=0 ? menuId+'-'+commandIndex : undefined"
         :placeholder="picked ? '输入二级任务，回车添加' : habit ? '想养成什么习惯？' : '记一件事…'">
-      <div v-if="commandIndex>=0" class="command-menu" id="capture-commands" role="listbox" aria-label="快捷命令">
-        <button v-for="(item,i) in commands" :key="item.key" :id="'capture-command-'+i"
+      <div v-if="commandIndex>=0" class="command-menu" :id="menuId" role="listbox" aria-label="快捷命令">
+        <button v-for="(item,i) in commands" :key="item.key" :id="menuId+'-'+i"
           role="option" tabindex="-1" :aria-selected="commandIndex===i" @pointerdown.prevent
           @pointermove="commandIndex=i" @click="pickCommand(item)">
           <TodoIcon :name="item.icon" :size="16" />{{ item.label }}<kbd>/{{ item.key }}</kbd>
@@ -195,23 +204,22 @@ function submit() {
           <span>{{ selected?.label || '重新选择上级' }}</span><TodoIcon name="down" :size="14" />
         </button>
         <DestinationFields v-else-if="kind==='project'" compact projects-only v-model:list="list" v-model:parent="parent" v-model:name="name" :state="state" :tree="tree" />
-        <button class="date-shortcut" :aria-pressed="date===day" @click="date=date===day?'':day">今日</button>
-        <input ref="dateField" type="date" aria-label="执行日期" v-model="date">
-        <TimeRange v-if="date" ref="timeFields" optional v-model:start="start" v-model:end="end" />
+        <DateField ref="dateField" compact optional label="执行日期" :today="day" v-model="date" />
+        <TimeRange v-if="date" ref="timeFields" compact optional v-model:start="start" v-model:end="end" />
       </template>
     </div>
     <small v-if="error" role="alert">{{ error }}</small>
-    <dialog ref="picker" class="root-picker" aria-label="选择一级任务">
+    <dialog ref="picker" class="root-picker" aria-label="选择一级任务" @close="focusTitle">
       <div class="editor">
         <div class="between"><strong>添加到一级任务下</strong><button aria-label="关闭项目选择" @click="picker.close()">×</button></div>
         <input ref="search" type="text" role="combobox" aria-label="搜索一级任务" placeholder="搜索任务或项目"
-          v-model="query" aria-controls="project-options" aria-expanded="true"
-          :aria-activedescendant="matches.length ? 'project-option-'+cursor : undefined"
+          v-model="query" :aria-controls="projectId" aria-expanded="true"
+          :aria-activedescendant="matches.length ? projectId+'-'+cursor : undefined"
           @keydown.down.prevent="moveCursor(1)" @keydown.up.prevent="moveCursor(-1)"
           @keydown.enter.prevent="!$event.isComposing && selectProject(matches[cursor])">
-        <div id="project-options" role="listbox" aria-label="一级任务">
-          <button v-for="(o,i) in matches" :key="o.id" :id="'project-option-'+i" role="option"
-            :aria-selected="cursor===i" @click="selectProject(o)">
+        <div :id="projectId" role="listbox" aria-label="一级任务">
+          <button v-for="(o,i) in matches" :key="o.id" :id="projectId+'-'+i" role="option"
+            :aria-selected="cursor===i" @mousedown.prevent @click="selectProject(o)">
             <span>{{ o.title }}</span><small>{{ o.list }}{{ o.done?' · 已完成':'' }}</small>
           </button>
         </div>
@@ -236,8 +244,7 @@ function submit() {
 .capture-options .chosen-root { max-width:100%; color:var(--green); background:#e7f1e8 }
 .chosen-root span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .capture-types { display:flex; flex-wrap:wrap; gap:2px; margin-right:6px }
-.capture-options button,.capture-options input[type=date] { min-height:29px; border:0; color:var(--muted); font-size:12px; padding:4px 7px; border-radius:6px; background:transparent }
-.capture-options button[aria-pressed=true],.capture-options input[type=date] { color:var(--green); background:#e7f1e8 }
+.capture-options button { min-height:29px; border:0; color:var(--muted); font-size:12px; padding:4px 7px; border-radius:6px; background:transparent }
+.capture-options button[aria-pressed=true] { color:var(--green); background:#e7f1e8 }
 .capture-options label { align-items:center; gap:4px }
-.capture-options input[type=time] { font-size:12px; border:0; color:var(--green); background:#eff4ee; padding:4px; border-radius:6px }
 </style>

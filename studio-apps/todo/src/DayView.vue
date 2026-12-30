@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import TimeRange from './TimeRange.vue'
 import { checkAt, clock, addMinutes, dateLabel, stamp } from './planner.mjs'
 import { endTime } from './schedule.mjs'
 import { todaySections } from './execution.mjs'
@@ -10,6 +11,10 @@ const props = defineProps({ tree:Object, model:Object, groups:Object, now:Date, 
 const emit = defineEmits(['open','split','begin','patch','energy','finish','pause','habit','tick'])
 const headings = { scheduled:'今日安排', untimed:'未定时间', done:'今日完成' }
 const sections = computed(()=>todaySections(props.groups))
+function arrange(task,slot) {
+  const added = { id:crypto.randomUUID(), day:props.model.day, ...slot }
+  emit('patch',task,{slots:[...(task.slots ?? []),added]})
+}
 const suggested = computed(()=>props.groups.ready[0])
 const count = computed(() => Object.values(props.groups).flat().length)
 const candidates = computed(() => {
@@ -65,6 +70,7 @@ function description({task:t,slot,habit,pick}) {
       </button>
       <span v-if="r.task.effective && !r.task.done" class="action-rank" :class="{urgent:r.task.effective===1}">P{{ r.task.effective }}</span>
       <div v-if="writable && !r.habit && !r.task.done" class="row-tools">
+        <TimeRange v-if="key==='untimed'" :key="model.day" :task="r.task" @change="arrange(r.task,$event)" />
         <template v-if="r.task.stage==='waiting'">
           <button @click="emit('patch',r.task,{stage:'review'})">收到结果</button>
           <button @click="emit('patch',r.task,{followUp:addMinutes(now,1440)})">明天跟进</button>
@@ -91,15 +97,15 @@ function description({task:t,slot,habit,pick}) {
 .recommended .action-time span { color:#d7e7df }
 .action-name .suggestion { color:var(--green); font-size:12px }
 .execution h3 { margin:19px 0 7px; font-size:13px; color:var(--muted) }
-.action-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); border-radius:8px }
+.action-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); border-radius:8px }
 .action-row:hover { background:#f1f5ef }
 .action-row .check { flex:0 0 24px; cursor:pointer }
-.action-row .action-name { display:grid; flex:1; padding:4px 0; text-align:left; justify-content:start; gap:3px; font-size:15px; overflow-wrap:anywhere }
+.action-row .action-name { display:grid; flex:1 1 140px; padding:4px 0; text-align:left; justify-content:start; gap:3px; font-size:15px; overflow-wrap:anywhere }
 .action-name small { font-weight:400; text-wrap:pretty }
 .action-rank { font:600 12px Consolas,monospace; color:#607971 }
 .action-rank.urgent { color:#b34b33 }
-.row-tools { display:flex; align-items:center; gap:4px }
-.row-tools button { color:var(--green); padding:5px 8px }
+.row-tools { display:flex; margin-left:auto; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end }
+.row-tools button { color:var(--green); padding:5px 8px; gap:4px }
 .action-row.recommended { background:#173f36; color:#fff; border-radius:14px; padding:16px 12px }
 .recommended .action-name { font-size:19px; font-weight:600; gap:6px }
 .action-row.timed.recommended { padding:8px 10px; border-radius:10px }
@@ -114,11 +120,10 @@ function description({task:t,slot,habit,pick}) {
 .todo .recommended .soft:hover:not(:disabled) { background:#e6ffb6 }
 .todo .recommended button:focus-visible { outline:2px solid #d4f39a; outline-offset:2px }
 @container board (max-width:460px) {
-  .action-row,.action-row.recommended,.action-row.timed.recommended { gap:5px; padding-inline:5px; flex-wrap:wrap }
+  .action-row,.action-row.recommended,.action-row.timed.recommended { gap:5px; padding-inline:5px }
   .action-row .action-name { flex-basis:100px }
   .action-time { padding-right:6px }
   .timed .action-name { flex-basis:120px }
-  .row-tools { margin-left:auto }
   .row-tools button { padding-inline:5px }
 }
 </style>

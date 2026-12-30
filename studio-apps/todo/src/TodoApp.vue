@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import CaptureBar from './CaptureBar.vue'
+import CommandBox from './CommandBox.vue'
 import HabitView from './HabitView.vue'
 import HabitEditor from './HabitEditor.vue'
 import { execution } from './execution.mjs'
@@ -26,7 +27,7 @@ import TaskEditor from './TaskEditor.vue'
 import TodoIcon from './TodoIcon.vue'
 import { addList, buildTree, editTask, moveTask, maxDepth, priorities } from './model.mjs'
 import { useTodoEdits } from './edits.mjs'
-import { openBackground, dialogBackdrop } from './interactions.mjs'
+import { commandKey, openBackground, dialogBackdrop } from './interactions.mjs'
 import './todo.css'
 import './day.css'
 
@@ -258,7 +259,7 @@ watch([returnAfterSave, dirty, failure, conflict], ([id, pending, failed, stale]
   }
 })
 watch(editor, async value => {
-  if (value && value.action !== 'ticket' && planner.value) {
+  if (value && !['ticket','quick'].includes(value.action) && planner.value) {
     await nextTick()
     dialog.value?.showModal()
   }
@@ -296,15 +297,20 @@ async function begin(t) {
   row?.classList.add('work-started')
   if (row) setTimeout(()=>row.classList.remove('work-started'),2600)
 }
+function showCommands(event) {
+  if (!commandKey(event) || !writable.value || editor.value || dragging.value || document.querySelector('dialog[open]')) return
+  event.preventDefault()
+  start('quick')
+}
 function quick(draft, clear) {
-  if (!writable.value || editor.value) return
+  const global = editor.value?.action==='quick'
+  if (!writable.value || (editor.value && !global)) return
   try {
     if (draft.habit) return habitEdit(null,draft.title,clear)
-    else {
-      const next = capture(state.value,draft)
-      change(next,next.tasks.at(-1).id)
-    }
-    if (!error.value) clear()
+    const next = capture(state.value,draft)
+    // A global capture must not navigate out of the current project or detail.
+    change(next,global ? null : next.tasks.at(-1).id)
+    if (!error.value) clear?.()
   } catch (e) { error.value = e.message }
 }
 let timer
@@ -323,12 +329,14 @@ function refreshClock() {
 onMounted(() => {
   refreshClock()
   document.addEventListener('visibilitychange',refreshClock)
+  window.addEventListener('keydown',showCommands)
   window.addEventListener('pageshow',refreshClock)
   window.addEventListener('focus',refreshClock)
 })
 onUnmounted(() => {
   clearTimeout(timer)
   document.removeEventListener('visibilitychange',refreshClock)
+  window.removeEventListener('keydown',showCommands)
   window.removeEventListener('pageshow',refreshClock)
   window.removeEventListener('focus',refreshClock)
 })
@@ -475,6 +483,8 @@ function pathLabel(t) {
 <template>
   <div class="todo" lang="zh-CN" data-studio-skin="custom" @pointerdown.capture="backdrop"
     @click.capture="backdrop" @touchend.capture="backdrop">
+    <CommandBox v-if="editor?.action==='quick'" :tree="tree" :state="state" :options="options" :day="today"
+      :error="error" @quick="quick" @habit="saveHabit" @cancel="cancel" />
     <header v-if="preview" class="preview-bar">
       <span class="wordmark"><img src="./malt-wordmark.svg" alt="MALT" /></span>
       <span>/</span> Buckets <span>/</span> <strong>{{ name }}</strong>
@@ -551,7 +561,7 @@ function pathLabel(t) {
           <TicketPicker v-if="editor?.action==='ticket'" :sorting="editor.id==='order'" :writable="writable" :state="state" :tree="work.actions"
             :day="today" :error="error" @save="change" @cancel="cancel" />
           <template v-if="planner">
-            <dialog v-if="editor && editor.action!=='ticket'" ref="dialog" @cancel.prevent="cancel">
+            <dialog v-if="editor && !['ticket','quick'].includes(editor.action)" ref="dialog" @cancel.prevent="cancel">
               <p v-if="error" role="alert">{{ error }}</p>
               <HabitEditor v-if="editor.action==='habit'" :item="state.habits.find(h=>h.id===editor.id)" :draft="editor.draft" :day="today"
                 @save="saveHabit" @cancel="cancel" @remove="change({...state,habits:state.habits.filter(h=>h.id!==editor.id)})" />
@@ -604,7 +614,7 @@ function pathLabel(t) {
               <button class="primary" :disabled="!listName.trim()" @click="change(addList(state, listName))">创建项目</button>
             </div>
           </div>
-          <TaskEditor v-else-if="editor && !editor.id" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
+          <TaskEditor v-else-if="editor?.action==='add'" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
           <ul>
             <li v-for="t in rows" :key="t.id" :style="{ '--level': flat ? 0 : t.path.length }"
               :class="{ selected: highlight === t.id, nested: !flat && t.path.length, branch: t.children.length }">

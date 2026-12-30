@@ -20,6 +20,7 @@ const paths = {
   check:'m5 12 4 4L19 6',
   trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
   down: 'm6 9 6 6 6-6',
   list: 'M8 5h13M8 12h13M8 19h13M3 5h.6M3 12h.6M3 19h.6'
 }

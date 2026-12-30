@@ -1,3 +1,16 @@
+// The Chinese IME may report Process for the physical backquote key.
+export function commandKey(event) {
+  if (event.defaultPrevented || event.isComposing || event.repeat ||
+      event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false
+  if (event.code!=='Backquote' && event.key!=='`' && event.key!=='·') return false
+  const field = event.target
+  if (field?.isContentEditable || field?.tagName==='TEXTAREA') return false
+  if (field?.tagName==='INPUT' && ['text','search','url','email','password','tel'].includes(field.type)) {
+    return !field.value && !!field.closest('.entry-line')
+  }
+  return true
+}
+
 // Titles remain native keyboard-accessible buttons. Expand their click area
 // without intercepting checkboxes, priority menus, or secondary actions.
 export function openBackground(event, open, id) {

@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { agenda, clock, dayKey, minute, shift, estimate } from './planner.mjs'
 import { calendarBlocks, calendarPeriod, endTime, habitEvents, rangeBetween, timeline, timeRange } from './schedule.mjs'
 import TodoIcon from './TodoIcon.vue'
+import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 
 const props = defineProps({ tree: Object, now: Date, writable: Boolean, habits:Array })
@@ -188,7 +189,7 @@ function confirm(existing) {
       </div>
       <div class="period-nav">
         <button :aria-label="'前'+unit" @click="navigate(-1)"><TodoIcon name="down" :size="16" /></button>
-        <input v-if="period==='day'" aria-label="起始日期" type="date" :value="origin" @change="origin = $event.target.value || origin">
+        <DateField v-if="period==='day'" label="起始日期" compact absolute :today="dayKey(now)" v-model="origin" />
         <strong v-else-if="period==='week'" class="week-range" :aria-label="schedule[0].day+' 至 '+schedule[6].day">
           <span>{{ schedule[0].day.slice(5).replace('-','/') }}</span>
           <i aria-hidden="true"></i>
@@ -289,9 +290,9 @@ function confirm(existing) {
 .periods { gap:2px; border-radius:10px; padding:3px; background:#e9efea }
 .periods button { height:32px; min-height:32px; line-height:20px; color:var(--pine); border-radius:7px }
 .periods button:hover:not(:disabled) { background:white }
-.period-nav button { padding:0 6px; height:38px }
-.period-nav button:first-child svg { transform:rotate(90deg) }
-.period-nav button:last-child svg { transform:rotate(-90deg) }
+.period-nav>button { padding:0 6px; height:38px }
+.period-nav>button:first-child svg { transform:rotate(90deg) }
+.period-nav>button:last-child svg { transform:rotate(-90deg) }
 .period-nav strong { display:flex; align-items:center; justify-content:center; gap:5px; font-size:13px; font-weight:600; line-height:20px; height:38px; min-width:114px }
 .period-nav .week-range { gap:8px; font-size:14px; color:var(--pine) }
 .week-range i { width:12px; height:1px; background:#789088 }
@@ -319,7 +320,7 @@ function confirm(existing) {
   .calendar .toolbar { gap:6px; justify-content:space-between }
   .periods button { padding-inline:7px }
   .period-tools { margin:0 }
-  .period-nav button { padding-inline:4px }
+  .period-nav>button { padding-inline:4px }
 }
 .todo .calendar .toolbar button[aria-pressed=true],.todo .calendar .pool button[aria-pressed=true] { background:var(--green); color:white }
 .todo dialog.choose-range { width:min(420px,94vw) }

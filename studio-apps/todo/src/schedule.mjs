@@ -4,6 +4,13 @@ export function endTime(slot) {
   return clock((slot.start + slot.duration) % 1440)
 }
 
+// A compact keyboard entry such as 930 is the local clock time 09:30.
+export function clockInput(text) {
+  const match = /^(\d{1,2})(?:[:：]?(\d{2}))?$/.exec(text.trim())
+  if (!match || Number(match[1])>23 || Number(match[2])>59) return ''
+  return clock(Number(match[1])*60 + Number(match[2] ?? 0))
+}
+
 export function timeRange(start, end) {
   if (!start || !end) throw new Error('请选择开始和结束时间。')
   const first = parseClock(start)
@@ -36,6 +43,15 @@ export function scheduleLabel(h) {
   const days = s.days.length===7 ? '每天' : s.days.join()==='1,2,3,4,5' ? '工作日' :
     '每周'+s.days.map(d=>' 一二三四五六日'[d]).join('、')
   return days+' · '+clock(s.start)+'–'+endTime(s)
+}
+
+export function shiftMonth(day, delta) {
+  const date = new Date(day+'T12:00')
+  const target = date.getMonth()+delta
+  date.setMonth(target,1)
+  if (date.getFullYear()<1 || date.getFullYear()>9999) return day
+  const {first,count} = calendarPeriod(dayKey(date),'month')
+  return shift(first,Math.min(count,Number(day.slice(8)))-1)
 }
 
 export function calendarPeriod(day, period) {

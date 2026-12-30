@@ -7,6 +7,7 @@ import { destination, everyday, inboxOf, taskKind } from './daily.mjs'
 import PlanFields from './PlanFields.vue'
 import { addMinutes, clock } from './planner.mjs'
 import { endTime, timeRange } from './schedule.mjs'
+import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 import { renderNote } from './markdown.mjs'
 import { addTasks, buildTree, editTask, moveTask, priorities, removeSubtree } from './model.mjs'
@@ -192,9 +193,9 @@ function save() {
           <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ priorities[p] }}</option>
         </select>
       </label>
-      <label v-if="!editing || !target.children.length">执行日期<input v-model="date" type="date" min="0001-01-01" max="9999-12-31" /></label>
+      <DateField v-if="!editing || !target.children.length" label="执行日期" optional v-model="date" />
       <TimeRange v-if="date && (!editing || !source.slots?.length)" optional v-model:start="startTime" v-model:end="end" />
-      <label>截止日期<input v-model="due" type="date" min="0001-01-01" max="9999-12-31" /></label>
+      <DateField label="截止日期" optional v-model="due" />
     </div>
     <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
     <PlanFields v-if="advanced" :date="date" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
