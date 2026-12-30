@@ -1,13 +1,16 @@
 <script setup>
 import { computed } from 'vue'
-import { checkAt, clock, addMinutes } from './planner.mjs'
+import { checkAt, clock, addMinutes, dateLabel, stamp } from './planner.mjs'
 import { endTime } from './schedule.mjs'
+import { todaySections } from './execution.mjs'
 import { maxDepth } from './model.mjs'
 import { openBackground } from './interactions.mjs'
 
 const props = defineProps({ tree:Object, model:Object, groups:Object, now:Date, writable:Boolean, energy:String })
 const emit = defineEmits(['open','split','begin','patch','energy','finish','pause','habit','tick'])
-const headings = { ready:'现在可做', later:'稍后安排', blocked:'等待中', done:'今日完成' }
+const headings = { scheduled:'今日安排', untimed:'未定时间', done:'今日完成' }
+const sections = computed(()=>todaySections(props.groups))
+const suggested = computed(()=>props.groups.ready[0])
 const count = computed(() => Object.values(props.groups).flat().length)
 const candidates = computed(() => {
   const visible = new Set(Object.values(props.groups).flat().map(r=>r.task.id))
@@ -17,16 +20,17 @@ function open(r) { r.habit ? emit('habit',r.habit.id) : emit('open',r.task.id) }
 function mark(r) { r.habit ? emit('tick',r.habit.id,props.model.day) : emit('finish',r.task) }
 function description({task:t,slot,habit,pick}) {
   const parts = []
-  if (slot) parts.push(clock(slot.start)+'–'+endTime(slot))
+  if (slot && t.done) parts.push(clock(slot.start)+'–'+endTime(slot))
   if (habit) parts.push('重复习惯')
   else {
     if (t.parentId) parts.push(props.tree.nodes.get(t.parentId).title)
     if (!t.done) {
       if (t.blockers.length) parts.push('等待 '+props.tree.nodes.get(t.blockers[0]).title)
-      else if (t.stage==='waiting') parts.push(checkAt(t)?.replace('T',' ') || '等待结果')
+      else if (t.stage==='waiting') parts.push(checkAt(t) ? '跟进 '+checkAt(t).replace('T',' ') : '等待结果')
       else if (t.stage==='review') parts.push('待验收')
       else if (t.inProgress) parts.push('进行中')
-      else if (t.dueDate) parts.push(t.dueDate+' 截止')
+      else if (t.deferred>stamp(props.now)) parts.push('推迟至 '+t.deferred.replace('T',' '))
+      else if (t.dueDate) parts.push(dateLabel(t.dueDate,props.model.day)+'截止')
       else if (pick && !slot) parts.push('约 '+pick.duration+' 分钟')
     }
   }
@@ -34,23 +38,28 @@ function description({task:t,slot,habit,pick}) {
 }
 </script>
 <template>
-  <div class="dayline">
-    <strong>已完成 {{ groups.done.length }} / {{ count }}</strong>
+  <div v-if="count || (writable && candidates.length)" class="dayline">
+    <strong v-if="count">已完成 {{ groups.done.length }} / {{ count }}</strong>
     <select v-if="writable && candidates.length" aria-label="选入今天" value="" @change="emit('patch',tree.nodes.get($event.target.value),{today:model.day})">
       <option disabled value="">＋ 选入今天</option>
       <option v-for="t in candidates" :key="t.id" :value="t.id">{{ t.title }}</option>
     </select>
-    <div><button v-for="option in ['normal','low']" :key="option" :aria-pressed="energy===option" @click="emit('energy',option)">{{ option==='low'?'有点累':'精力正常' }}</button></div>
+    <div v-if="sections.untimed.length"><button v-for="option in ['normal','low']" :key="option" :aria-pressed="energy===option" @click="emit('energy',option)">{{ option==='low'?'有点累':'精力正常' }}</button></div>
   </div>
-  <section v-for="(heading,key) in headings" :key="key" class="execution">
-    <h3 v-if="groups[key].length">{{ heading }} · {{ groups[key].length }}</h3>
-    <div v-for="(r,i) in groups[key]" :key="r.task.id" class="action-row clickable"
-      :class="{recommended:key==='ready' && !i}" @click="openBackground($event,()=>open(r),r.task.id)">
+  <section v-for="(rows,key) in sections" v-show="rows.length" :key="key" class="execution" :aria-label="headings[key]">
+    <h3>{{ headings[key] }} · {{ rows.length }}</h3>
+    <div v-for="r in rows" :key="r.task.id" class="action-row clickable"
+      :class="{recommended:r===suggested && (!r.slot || r.active), timed:key==='scheduled'}"
+      @click="openBackground($event,()=>open(r),r.task.id)">
+      <div v-if="key==='scheduled'" class="action-time">
+        <b>{{ clock(r.slot.start) }}</b><span>{{ endTime(r.slot) }}</span>
+      </div>
       <label class="check"><input type="checkbox" :aria-label="(r.task.done?'重新打开':'完成')+r.task.title"
         :disabled="!writable || (!r.habit && !r.task.done && (r.task.blockers.length>0 || r.task.stage==='waiting'))"
         :checked="r.task.done" @change="mark(r)"></label>
       <button class="action-name" @click="open(r)">
-        <span v-if="key==='ready' && !i" class="suggestion">{{ r.active?'正在排期内':r.task.inProgress?'继续进行':'建议先做' }}</span>
+        <span v-if="r.active && !r.task.done" class="suggestion">当前时段</span>
+        <span v-else-if="r===suggested && !r.slot" class="suggestion">{{ r.task.inProgress?'继续进行':'建议先做' }}</span>
         <span :class="{done:r.task.done}">{{ r.task.title }}</span>
         <small v-if="description(r)">{{ description(r) }}</small>
       </button>
@@ -72,21 +81,29 @@ function description({task:t,slot,habit,pick}) {
       </div>
     </div>
   </section>
-  <p v-if="!groups.ready.length" class="empty">{{ count ? '现在没有其他可做的事' : '今天还没有安排，可以直接添加或从项目中选入。' }}</p>
+  <p v-if="!count" class="day-empty">今天还没有安排。</p>
 </template>
 <style>
+.day-empty { padding:16px 0; font-size:13px; color:var(--muted) }
+.action-time { flex:none; display:grid; padding-right:10px; border-right:1px solid var(--border); font:13px/1.5 Consolas,monospace; color:var(--pine) }
+.action-time span { color:var(--muted); font-size:12px }
+.recommended .action-time { border-right-color:#ffffff40; color:var(--lime) }
+.recommended .action-time span { color:#d7e7df }
+.action-name .suggestion { color:var(--green); font-size:12px }
 .execution h3 { margin:19px 0 7px; font-size:13px; color:var(--muted) }
 .action-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); border-radius:8px }
 .action-row:hover { background:#f1f5ef }
 .action-row .check { flex:0 0 24px; cursor:pointer }
 .action-row .action-name { display:grid; flex:1; padding:4px 0; text-align:left; justify-content:start; gap:3px; font-size:15px; overflow-wrap:anywhere }
-.action-name small { font-weight:400 }
+.action-name small { font-weight:400; text-wrap:pretty }
 .action-rank { font:600 12px Consolas,monospace; color:#607971 }
 .action-rank.urgent { color:#b34b33 }
 .row-tools { display:flex; align-items:center; gap:4px }
 .row-tools button { color:var(--green); padding:5px 8px }
 .action-row.recommended { background:#173f36; color:#fff; border-radius:14px; padding:16px 12px }
 .recommended .action-name { font-size:19px; font-weight:600; gap:6px }
+.action-row.timed.recommended { padding:8px 10px; border-radius:10px }
+.timed.recommended .action-name { font-size:16px; gap:2px }
 .recommended small { color:#d7e7df }
 .recommended .suggestion,.recommended .action-rank { color:#d7f49d; font-size:12px }
 .recommended button:not(.soft) { color:#fff }
@@ -97,8 +114,10 @@ function description({task:t,slot,habit,pick}) {
 .todo .recommended .soft:hover:not(:disabled) { background:#e6ffb6 }
 .todo .recommended button:focus-visible { outline:2px solid #d4f39a; outline-offset:2px }
 @container board (max-width:460px) {
-  .action-row,.action-row.recommended { gap:5px; padding-inline:5px; flex-wrap:wrap }
+  .action-row,.action-row.recommended,.action-row.timed.recommended { gap:5px; padding-inline:5px; flex-wrap:wrap }
   .action-row .action-name { flex-basis:100px }
+  .action-time { padding-right:6px }
+  .timed .action-name { flex-basis:120px }
   .row-tools { margin-left:auto }
   .row-tools button { padding-inline:5px }
 }

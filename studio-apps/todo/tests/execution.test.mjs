@@ -1,8 +1,8 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { execution } from '../src/execution.mjs'
+import { execution, todaySections } from '../src/execution.mjs'
 import { calendarBlocks, calendarPeriod, timeline, habitEvents, rangeBetween, repeats, timeRange } from '../src/schedule.mjs'
-import { capture, everyday, toggleHabit, workViews } from '../src/daily.mjs'
+import { capture, classify, everyday, inboxItems, toggleHabit, workViews } from '../src/daily.mjs'
 import { boardTasks } from '../src/board.mjs'
 import { sampleTodo } from '../src/sample.mjs'
 import { editTask, buildTree, validateTodo } from '../src/model.mjs'
@@ -88,6 +88,37 @@ it('puts active appointments before priority, defers future slots and ranks by e
   const { board,projects } = workViews(buildTree(started.tasks),'inbox')
   assert.deepEqual(boardTasks(board).doing.map(t=>t.title),['Low'])
   assert.equal(projects.roots.length,0)
+})
+
+it('shows scheduled work and habits chronologically across priority and availability groups',()=>{
+  let state = capture({...blank,habits:[habit]},{title:'High p1',today:day})
+  state = capture(state,{title:'Later',slot:{day,id:'later',start:950,duration:60}})
+  state = capture(state,{title:'Blocked',slot:{day,id:'blocked',start:550,duration:30}})
+  state = editTask(state,state.tasks.at(-1).id,{dependsOn:[state.tasks[0].id]})
+  state = capture(state,{title:'Current',slot:{day,id:'now',start:590,duration:20}})
+  state = capture(state,{title:'Low p3',today:day})
+  const list = todaySections(groups(state))
+  assert.deepEqual(list.scheduled.map(r=>r.task.title),['Blocked','Current','Walk','Later'])
+  assert.deepEqual(list.untimed.map(r=>r.task.title),['High','Low'])
+  assert.equal(list.scheduled[1].active,true)
+  const finished = todaySections(groups(toggleHabit(state,habit.id,day,day)))
+  assert.deepEqual(finished.done.map(r=>r.task.title),['Walk'])
+  assert.equal(finished.scheduled.length,3)
+})
+
+it('keeps inbox items outside the today count until assigned and shows a multi-slot task once',()=>{
+  let state = capture(blank,{title:'Plan'})
+  const [pending] = inboxItems(buildTree(state.tasks),'inbox')
+  assert.deepEqual(todaySections(groups(state)),{scheduled:[],untimed:[],done:[]})
+  state = classify(state,pending,everyday,day)
+  assert.equal(inboxItems(buildTree(state.tasks),'inbox').length,0)
+  assert.deepEqual(todaySections(groups(state)).untimed.map(r=>r.task.id),[pending.id])
+  state = editTask(state,pending.id,{slots:[
+    {day,id:'earlier',start:500,duration:25},{day,id:'next',start:640,duration:25}
+  ]})
+  const list = todaySections(groups(state))
+  assert.deepEqual(list.scheduled.map(r=>r.slot.id),['next'])
+  assert.equal(list.untimed.length,0)
 })
 
 it('finds dated descendants once and keeps unscheduled project work and inbox notes out',()=>{

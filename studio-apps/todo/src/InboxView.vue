@@ -3,11 +3,12 @@ import { openBackground } from './interactions.mjs'
 import { summary } from './markdown.mjs'
 import { everyday } from './daily.mjs'
 
-defineProps({ items:Array, projects:Array, writable:Boolean, day:String })
+defineProps({ items:Array, projects:Array, writable:Boolean, day:String, embedded:Boolean })
 const emit = defineEmits(['open','organize','file'])
 </script>
 <template>
-  <div class="dayline"><strong>待分类 · {{ items.length }}</strong><small>一次做完，或放进项目继续拆分</small></div>
+  <h3 v-if="embedded">收集箱 · {{ items.length }} 项待分配</h3>
+  <div v-else class="dayline"><strong>待分类 · {{ items.length }}</strong><small>一次做完，或放进项目继续拆分</small></div>
   <div class="paper">
     <div v-for="t in items" :key="t.id" class="day-row clickable" @click="openBackground($event,id=>emit('open',id),t.id)">
       <button class="row-name" @click="emit('open',t.id)">

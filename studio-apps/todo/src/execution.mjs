@@ -30,3 +30,15 @@ export function execution(model, habits, now) {
   groups.later.sort((a,b)=>(a.slot?.start??1440)-(b.slot?.start??1440))
   return groups
 }
+
+// Sort the agenda independently of the priority and energy ranking. Keep
+// the same actionable row when a task has multiple slots or inherits one.
+export function todaySections({ ready, later, blocked, done }) {
+  const scheduled = [], untimed = []
+  for (const row of [...ready,...later,...blocked]) {
+    if (row.slot) scheduled.push(row)
+    else untimed.push(row)
+  }
+  scheduled.sort((a,b)=>a.slot.start-b.slot.start || b.slot.duration-a.slot.duration)
+  return { scheduled, untimed, done }
+}

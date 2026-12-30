@@ -18,13 +18,13 @@ import TaskBoard from './TaskBoard.vue'
 import ProjectSwitch from './ProjectSwitch.vue'
 import { ordinary, projectOptions, projectScope } from './projects.mjs'
 import { applyBoardMove, boardTasks, columns, planBoardMove } from './board.mjs'
-import { project, clock, checkAt, dayKey } from './planner.mjs'
+import { project, clock, checkAt, dayKey, dateLabel } from './planner.mjs'
 import TaskPage from './TaskPage.vue'
 import { usePages } from './routes.mjs'
 import { summary } from './markdown.mjs'
 import TaskEditor from './TaskEditor.vue'
 import TodoIcon from './TodoIcon.vue'
-import { addList, buildTree, calendarDay, editTask, moveTask, maxDepth, priorities } from './model.mjs'
+import { addList, buildTree, editTask, moveTask, maxDepth, priorities } from './model.mjs'
 import { useTodoEdits } from './edits.mjs'
 import { openBackground, dialogBackdrop } from './interactions.mjs'
 import './todo.css'
@@ -93,6 +93,11 @@ function saveHabit(item) {
 }
 function tickHabit(id,date) {
   if (writable.value && !editor.value) change(toggleHabit(state.value,id,date,today.value))
+}
+const inboxActions = {
+  open:openTask,
+  organize:(id,p)=>start('edit',id,null,{organize:p==='new'?'':p}),
+  file:fileTask
 }
 function fileTask(t, project, date) {
   try { change(classify(state.value,t,project,date),t.id) }
@@ -461,12 +466,6 @@ function setPriority(t, event) {
   change(editTask(state.value, t.id, { priority: value === 'inherit' ? value : Number(value) }))
 }
 
-function dateLabel(date) {
-  if (date === today.value) return '今天'
-  if (date === calendarDay(1)) return '明天'
-  return date.slice(0,4) === today.value.slice(0,4) ? date.slice(5).replace('-', '/') : date
-}
-
 function pathLabel(t) {
   const list = state.value.lists.find(l => l.id === t.listId)
   return [list.name, ...t.path.map(id => tree.value.nodes.get(id).title)].join(' › ')
@@ -564,7 +563,7 @@ function pathLabel(t) {
             </dialog>
             <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :options="options" :view="view" :day="today" @quick="quick" />
             <InboxView v-if="view==='inbox'" :items="pending" :projects="projects" :day="today" :writable="writable"
-              @open="openTask" @organize="(id,p)=>start('edit',id,null,{organize:p==='new'?'':p})" @file="fileTask" />
+              v-on="inboxActions" />
             <HabitView v-else-if="view==='habits'" :habits="state.habits" :day="today" :writable="writable"
               @edit="habitEdit" @toggle="tickHabit" />
             <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="pending.length" @ticket="openTicket"
@@ -581,6 +580,9 @@ function pathLabel(t) {
                 <DayView :tree="work.actions" :groups="groups" :model="day" :now="now" :writable="writable" :energy="energy"
                   @energy="energy=$event" @pause="ticketActions.focus" @open="openTask" @split="splitToday" @begin="begin" @patch="patch"
                   @habit="habitEdit" @tick="tickHabit" @finish="finish" />
+                <section v-if="overview && pending.length" class="execution" aria-label="待分配">
+                  <InboxView embedded :items="pending" :projects="projects" :day="today" :writable="writable" v-on="inboxActions" />
+                </section>
               </div>
               <aside v-if="overview" class="daily-slip">
                 <TodayTicket v-if="!ticketOpen" v-bind="ticketProps" v-on="ticketActions" />
@@ -636,7 +638,7 @@ function pathLabel(t) {
                   <button v-if="flat" class="path" :disabled="!!editor" @click="locate(t)">{{ pathLabel(t) }} ↗</button>
                 </div>
                 <time v-if="t.dueDate" :datetime="t.dueDate" :class="{ urgent: !t.done && t.dueDate <= today }">
-                  {{ !t.done && t.dueDate < today ? '逾期 ' : '' }}{{ dateLabel(t.dueDate) }}
+                  {{ !t.done && t.dueDate < today ? '逾期 ' : '' }}{{ dateLabel(t.dueDate,today) }}
                 </time>
                 <label class="priority" :class="'p' + t.effective">
                   <span>{{ (t.priority === 'inherit' ? '↳ ' : '') + (t.effective ? 'P' + t.effective : '未设') }}</span>
