@@ -28,10 +28,15 @@ model:
       after: 'name: summit.jpg'
 ---
 
-## One app, separate lists
+## One person, three apps
 
-Maya and Leo install the same app. Each installation has its own records.
-Check off a task for Maya, then switch to Leo. His list stays the same.
+Imagine planning a hike. You write a route in Notes, make a packing
+list in Tasks and save a picture in Photos. Traditionally, each app
+provider keeps its own part of your trip on its servers.
+
+With MALT, you can keep all three in your own data pool. Choosing the
+same storage for all three apps keeps their permissions separate.
+Your task app can update the packing list without access to your photos.
 
 ## What the app calls
 

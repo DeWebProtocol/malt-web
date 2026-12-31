@@ -71,7 +71,20 @@ try {
     await header.locator('a').allTextContents(),
     navigation.map(([name]) => name)
   )
-  assert.match(await page.locator('h1').innerText(), /MALT.*platform/)
+  assert.equal(await page.locator('h1').innerText(), 'Developers build the apps.\nYou own the data.')
+  const appNames = ['Notes', 'Tasks', 'Photos']
+  assert.deepEqual(await page.locator('.ownership .examples span').allTextContents(), appNames)
+  const views = page.locator('.user-comparison figure')
+  assert.equal(await views.count(), 2)
+  for (const view of await views.all()) {
+    assert.equal(await view.locator('.user-node').innerText(), 'You')
+    assert.deepEqual(await view.locator('.user-apps span').allTextContents(), appNames)
+  }
+  assert.deepEqual(
+    await views.first().locator('.app-servers span').allTextContents(),
+    appNames.map((name) => name + ' server')
+  )
+  assert.equal(await views.last().locator('.user-pool').innerText(), 'Your data pool')
   assert.equal(await page.locator('#model').count(), 0)
   assert.doesNotMatch(await page.locator('#main').innerText(), /Bucket|ProofList/i)
   assert.equal(await page.locator('.destinations span').first().innerText(), 'Your own storage')
@@ -141,6 +154,17 @@ try {
     await page.getByRole('button', { name: 'After save' }).click()
     assert.deepEqual(await record.allTextContents(), ['B', path, after])
   }
+  const compareUser = async () => {
+    const view = page.locator('.user-view')
+    assert.equal(await view.locator('.app-servers span').count(), 3)
+    await view.getByRole('button', { name: 'With MALT' }).click()
+    assert.equal(await view.locator('.app-servers').count(), 0)
+    assert.equal(await view.locator('.user-pool').innerText(), 'Your data pool')
+    assert.deepEqual(await view.locator('.user-apps span').allTextContents(), appNames)
+    await view.getByRole('button', { name: 'Traditional apps' }).click()
+    assert.equal(await view.locator('.app-servers span').count(), 3)
+  }
+  await compareUser()
   await page.locator('header .brand').click()
   await page.getByText('Explore Studio', { exact: true }).click()
   await page.waitForURL(origin + base + 'studio')
@@ -194,6 +218,7 @@ try {
     'notes/first.json',
     'text: Pack a tent'
   ])
+  await compareUser()
   await menu.click()
   await page.getByRole('link', { name: 'Verify Result' }).click()
   await page.getByRole('heading', { name: 'Verify', exact: true }).waitFor()

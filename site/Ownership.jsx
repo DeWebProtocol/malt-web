@@ -1,6 +1,23 @@
 import React, { useState } from 'react'
 import Icon from './Icon.jsx'
 
+const apps = [
+  { name: 'Notes', icon: 'note' },
+  { name: 'Tasks', icon: 'tasks' },
+  { name: 'Photos', icon: 'photo' }
+]
+
+function AppIcons() {
+  return apps.map(({ name, icon }) => (
+    <span key={name}>
+      <i>
+        <Icon name={icon} />
+      </i>
+      {name}
+    </span>
+  ))
+}
+
 // A conceptual example. Each app has its own records, even on the same server.
 export function Ownership() {
   return (
@@ -21,25 +38,8 @@ export function Ownership() {
           <circle key={cx} cx={cx} cy={cy} r="4.5" />
         ))}
       </svg>
-      <div className="examples">
-        <span>
-          <i>
-            <Icon name="note" />
-          </i>
-          Notes
-        </span>
-        <span>
-          <i>
-            <Icon name="tasks" />
-          </i>
-          Tasks
-        </span>
-        <span>
-          <i>
-            <Icon name="photo" />
-          </i>
-          Photos
-        </span>
+      <div className="examples app-icons">
+        <AppIcons />
       </div>
       <div className="owner">
         <Icon name="person" size={42} />
@@ -55,6 +55,76 @@ export function Ownership() {
           <Icon name="cloud" size={25} />
           MALT storage
         </span>
+      </div>
+    </div>
+  )
+}
+
+function Branches({ separate = false }) {
+  return (
+    <svg className="branches" viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        d={
+          separate
+            ? 'M100 0V50 M300 0V50 M500 0V50'
+            : 'M300 0V50 M300 0C300 40 100 10 100 50 M300 0C300 40 500 10 500 50'
+        }
+      />
+    </svg>
+  )
+}
+
+function UserRoute({ malt }) {
+  return (
+    <figure className={malt ? 'user-route pooled' : 'user-route'}>
+      <figcaption>{malt ? 'With MALT' : 'Traditional apps'}</figcaption>
+      <div className="user-node">
+        <Icon name="person" size={20} />
+        You
+      </div>
+      <Branches />
+      <div className="user-apps app-icons">
+        <AppIcons />
+      </div>
+      <Branches separate={!malt} />
+      {malt ? (
+        <div className="user-pool">
+          <Icon name="storage" size={24} />
+          Your data pool
+        </div>
+      ) : (
+        <div className="app-servers">
+          {apps.map(({ name }) => (
+            <span key={name}>
+              <Icon name="server" size={22} />
+              {name} server
+            </span>
+          ))}
+        </div>
+      )}
+      <p>
+        {malt
+          ? 'You choose where all three apps store your data. Each app can access only its own records.'
+          : 'Your notes, tasks and photos are split across three servers. Each app provider controls its own database.'}
+      </p>
+    </figure>
+  )
+}
+
+export function UserView() {
+  const [pooled, setPooled] = useState(false)
+  return (
+    <div className="user-view">
+      <div className="switcher" role="group" aria-label="Compare storage for the same user">
+        <button aria-pressed={!pooled} onClick={() => setPooled(false)}>
+          Traditional apps
+        </button>
+        <button aria-pressed={pooled} onClick={() => setPooled(true)}>
+          With MALT
+        </button>
+      </div>
+      <div aria-live="polite">
+        <UserRoute malt={pooled} />
       </div>
     </div>
   )
@@ -77,7 +147,13 @@ function DataLink({ read, write }) {
 export function Comparison({ copy, link }) {
   return (
     <section className="comparison wrap" aria-labelledby="comparison-title">
+      <p className="eyebrow">How it works</p>
       <h2 id="comparison-title">{copy.title}</h2>
+      <p className="user-question">{copy.question}</p>
+      <div className="user-comparison">
+        <UserRoute />
+        <UserRoute malt />
+      </div>
       <div className="comparison-row">
         <div>
           <h3>Traditional C/S</h3>

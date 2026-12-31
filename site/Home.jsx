@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import Icon from './Icon.jsx'
-import { Ownership, Architecture, Comparison, Example } from './Ownership.jsx'
+import { Ownership, Architecture, Comparison, Example, UserView } from './Ownership.jsx'
 import { href } from './config.js'
 
 export function StudioTour({ base, tour }) {
@@ -190,7 +190,7 @@ export function Topic({ page: { front, base, before, code } }) {
         <Architecture model={front.model} />
         <section className="wrap split">
           {copy}
-          <Example />
+          <UserView />
         </section>
       </main>
     )
