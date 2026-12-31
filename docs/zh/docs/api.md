@@ -1,8 +1,8 @@
-# 网关 API 边界 {#gateway-api-boundaries}
+# 网关 HTTP API {#gateway-api-boundaries}
 
 Studio 内的应用请使用 [Studio SDK 接口](/docs/studio-sdk)，独立浏览器客户端可参考 [MALT JavaScript SDK](/docs/sdk)。
 
-网关负责 HTTP、授权、持久化、内容存储与发布。Core 定义类型化认证请求、证明、候选状态和精确回执。客户端选定预期的根与查询，并在本地验证结果。
+网关处理 HTTP 请求，检查权限，负责数据的持久化、内容存储和发布。Core 定义类型化认证请求、证明、候选状态和精确回执。客户端选定根、发起查询，收到结果后在本地验证。
 
 | 路由 | 用途 |
 | --- | --- |
@@ -25,8 +25,8 @@ Studio 内的应用请使用 [Studio SDK 接口](/docs/studio-sdk)，独立浏�
 }
 ```
 
-`steps` 最多包含 256 个非空、以 Base64 编码的标签。空数组 `[]` 解析初始根。位置索引使用 8 字节大端无符号整数编码。绑定请求还要提供非空 `label`。区间请求需要 `start`，可选的 `end` 是不包含在内的上界。格式与验证规则以 [Core 认证约定](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-contracts.md)为准。
+`steps` 最多包含 256 个非空、以 Base64 编码的标签。空数组 `[]` 解析初始根。位置索引使用 8 字节大端无符号整数编码。绑定请求还要提供非空 `label`。查询区间时必须传入 `start`，可以省略 `end`。如果指定了 `end`，结果不包含这个位置。格式与验证规则以 [Core 认证约定](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-contracts.md)为准。
 
-[Core 批处理规范](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-batches.md)定义完整候选状态 `malt.authentication/6`、批次 `malt.authentication-batch/3` 和回执 `malt.authentication-receipt/3`。回执必须绑定提交的事务、基础根、目标根、批次摘要及持久化边界。回执记录物化结果，不能独立证明状态转换或授权提升信任根。
+[Core 批处理规范](https://github.com/DeWebProtocol/malt-core/blob/v0.0.13/docs/spec/authentication-batches.md)定义完整候选状态 `malt.authentication/6`、批次 `malt.authentication-batch/3` 和回执 `malt.authentication-receipt/3`。回执必须绑定提交的事务、基础根、目标根、批次摘要及持久化边界。回执记录了物化结果。仅凭回执无法证明状态转换正确，客户端也不能据此将候选根设为可信根。
 
 旧版 Map/List、Resolve/Read、客户端根与远程验证器入口已移除。浏览器包的发布仍独立绑定已发布的 Core 版本，仅锁定源码不能代表正式发布。

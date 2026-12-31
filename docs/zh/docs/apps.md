@@ -1,6 +1,6 @@
 # 开发 Studio 应用 {#build-a-studio-app}
 
-开发者发布应用代码。每位用户安装独立的实例，把记录保存在自己的工作区。你可以设计界面、定义数据，无需为用户维护任务数据库。
+这篇教程带你做一个清单应用。你来设计界面，决定一项任务要记录哪些信息。用户安装应用后，每个人的清单都保存在自己的工作区，你不用再搭建一套数据库来管理这些清单。
 
 ## 创建项目 {#create-a-project}
 
@@ -15,11 +15,11 @@ npm test
 npm run dev
 ```
 
-在 Vite 输出的本地地址打开 `/__studio/`。默认示例是阅读计数器，开发环境使用浏览器中的模拟数据，不连接真实账户。生成器也支持 `react`、`ts` 和 `vue`。
+在 Vite 显示的本地地址后加上 `/__studio/`，用浏览器打开。你会看到模板自带的阅读计数器。开发时用的是浏览器里的模拟数据，不会连接真实账户。创建项目时也可以选择 `react`、`ts` 或 `vue` 模板。
 
 ## 定义任务 {#model-a-task}
 
-给每项任务分配路径，例如 `tasks/first.json`。记录包含标题和完成状态。你可以自行决定字段，Studio SDK 会在当前实例的数据目录内解析路径。
+每项任务对应一条路径，比如 `tasks/first.json`。这个例子只记录任务标题和完成状态，你可以按需添加字段。Studio SDK 会从当前实例的数据目录开始查找这条路径。
 
 ```js
 import { studio } from '@dewebprotocol/studio-sdk'
@@ -38,7 +38,7 @@ if (session.writable && !session.busy && task === undefined) {
 
 ## 显示和更新任务 {#show-and-update-the-task}
 
-用上面的代码替换模板的 `main.js`，再追加下面的代码。在 `index.html` 中将标题和大标题从 Reading 改为 Tasks，保留原来的 `#app` 和提示元素。
+先用上一节的代码替换模板中 `main.js` 的内容，再把下面的代码加到文件末尾。打开 `index.html`，将浏览器标签页和页面上的标题都从 Reading 改为 Tasks，保留原有的 `#app` 和提示元素。
 
 ```js
 const box = document.createElement('input')
@@ -70,9 +70,9 @@ box.onchange = async () => {
 }
 ```
 
-开启编辑，勾选 **Plan a weekend hike**，刷新后勾选状态应保留。在同一个源下打开 `/__studio/?mode=preview` 可以查看只读版本。
+进入编辑模式，勾选 **Plan a weekend hike**。刷新页面，这项任务应该仍然处于勾选状态。把本地地址中的路径改为 `/__studio/?mode=preview`，就能查看只读版本。
 
-写入请求成功表示宿主接受了请求。复选框显示的是 Studio 最新快照中的值。批量更新、错误码和限制详见 [Studio SDK 接口](/docs/studio-sdk)。
+写入请求成功，说明 Studio 已接受请求。要判断任务是否真的完成，还要看最新快照里的值，复选框也按这个值显示。批量更新、错误码和限制详见 [Studio SDK 接口](/docs/studio-sdk)。
 
 ## 谁能读取数据？ {#understand-who-can-read-the-data}
 
@@ -82,7 +82,7 @@ box.onchange = async () => {
 
 ## 测试并打包 {#test-and-package-the-app}
 
-将模板中的 `initial.json` 改为 `{}`，移除阅读计数器。可写会话首次启动时，应用会创建第一项任务。将 `reading.test.mjs` 替换为以下测试。
+将模板中的 `initial.json` 改为 `{}`，移除阅读计数器。首次以可写模式打开时，应用会创建第一项任务。将 `reading.test.mjs` 替换为以下测试。
 
 ```js
 import { test } from 'node:test'

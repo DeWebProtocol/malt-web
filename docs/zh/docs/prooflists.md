@@ -1,6 +1,6 @@
 # 类型化认证证明 {#typed-authentication-proofs}
 
-当前查询使用 `malt.authentication/5`。应用提供明确的根、标签序列和操作，可选 `resolve`、`binding` 或 `range`。执行方返回遍历证据，以及所请求的绑定或区间证据。Core 根据调用方的精确请求核验结果，无需网关、CAS 或 ArcTable。
+发起 `malt.authentication/5` 查询时，应用要指定根、标签序列和操作类型（`resolve`、`binding` 或 `range`）。执行方会返回遍历路径的证据。如果请求的是绑定或区间，还会附上相应的证据。Core 对照原始请求就能核验结果，验证时无需访问网关、CAS 或 ArcTable。
 
 ```text
 Authenticate(request) -> result

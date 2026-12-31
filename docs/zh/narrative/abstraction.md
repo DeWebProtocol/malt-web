@@ -1,6 +1,6 @@
 # MALT 抽象模型 {#malt-abstraction}
 
-MALT 认证可表示为图节点和关系的结构化数据。不可变内容沿用原来的 CID，认证关系描述内容和其他节点的连接方式。
+在 MALT 中，结构化数据可以表示成一张图。节点之间的边描述对象如何关联，客户端可以验证这些关系。只要内容没变，就可以沿用原来的内容标识符（CID）。
 
 ## 对图结构进行认证 {#authenticated-graph-normalized-structure}
 

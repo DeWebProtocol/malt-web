@@ -1,28 +1,28 @@
 ---
 layout: home
 hero:
-  title: 开发者构建应用，
-  emphasis: 数据归你所有。
-  tagline: 开发者用 MALT 的统一数据模型构建应用，应用在你的设备上运行。你决定每个应用能访问哪些数据，以及数据存在哪里。
+  title: 应用来自不同的开发者，
+  emphasis: 数据始终属于你。
+  tagline: MALT 应用采用统一的数据模型，直接在你的设备上运行。每个应用能读写哪些数据，数据存在哪里，都由你决定。
   actions:
-    - text: 开发应用
+    - text: 开始开发
       link: /developers
       icon: arrow
-    - text: 了解 Studio
+    - text: 体验 Studio
       link: /studio
       icon: arrow
 comparison:
   title: 从 C/S 到 C/Storage
-  question: 你用了三个应用，数据分别存在哪里？
-  traditional: 当你勾选一项任务时，客户端调用应用服务器的业务接口。服务器从数据库读取任务，将它标为已完成，再写回数据库。
-  malt: 应用在你的设备上把任务标为已完成，再通过通用存储接口将更新直接写入你的数据池。你可以自己管理存储，也可以交给 MALT 托管。
-  lookup: 根标识数据的某个版本，路径定位这个版本中的具体任务。
+  question: 徒步路线、装备清单和沿途拍的照片，分别存在哪儿？
+  traditional: 勾选“带帐篷”时，应用会调用服务器的“完成任务”接口。服务器读取任务，更新状态，再写回数据库。
+  malt: 应用在你的设备上把任务标为“已完成”，再通过通用存储接口写入你的数据池。存储服务无需处理应用的业务逻辑。
+  lookup: 再打开清单时，先用根（Root）选定版本，再按路径（Path）找到这条任务。
 ---
 
-## 在自己的工作区运行应用 {#run-apps-in-your-own-workspace}
+## 数据放在一起，权限分开管理 {#run-apps-in-your-own-workspace}
 
-MALT Studio 是浏览器里的应用工作区。旅行笔记、行李清单和照片都可以放在你的数据池里，每个应用只访问自己的记录。
+打开浏览器，就能在 MALT Studio 里安装和使用应用。即使清单和照片存在同一个数据池里，清单应用也只能读写自己的记录，看不到你的照片。
 
-当你勾选行李清单中的一项时，Studio 会检查任务应用的权限并保存更改。开发者发布应用，无需为所有人的清单维护一个数据库。
+每次修改清单，MALT Runtime 都会先检查应用的写入权限，再通过 MALT SDK 保存更改。开发者只需发布应用，不用替你保管清单。
 
 [了解 Studio SDK](/docs/studio-sdk) · [选择存储方式](/storage)

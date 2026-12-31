@@ -1,6 +1,6 @@
 # 前缀认证与位置认证 {#prefix-and-positional-authentication}
 
-应用可以使用键值关系和有序序列。Core 通过不透明标签和根描述符选定的认证布局实现这些能力。旧版 Map/List 语义适配器和兼容 API 已移除。参阅 [MALT 抽象模型](/narrative/abstraction)和 [UnixFS 应用模型](/docs/unixfs-layout)。
+应用既可以按键查找值，也可以按位置读取有序序列。Core 把键或位置当作不透明的标签处理，按照根描述符指定的布局进行认证。旧版 Map/List 语义适配器和兼容 API 已移除。参阅 [MALT 抽象模型](/narrative/abstraction)和 [UnixFS 应用模型](/docs/unixfs-layout)。
 
 ## 前缀布局（Prefix） {#prefix}
 

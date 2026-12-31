@@ -298,7 +298,7 @@ try {
   }
   await zh.goto(origin + base)
   await localized.waitFor()
-  assert.match(await zh.locator('h1').innerText(), /数据归你所有/)
+  assert.match(await zh.locator('h1').innerText(), /数据始终属于你/)
   await zh.locator('.lookup a').click()
   await zh.waitForURL(origin + base + 'how-it-works#root-and-path')
   await localized.waitFor()

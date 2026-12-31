@@ -1,8 +1,8 @@
 # JavaScript 与 TypeScript SDK {#javascript-and-typescript-sdk}
 
-在 Studio 内开发应用，请使用 [Studio SDK 接口](/docs/studio-sdk)访问当前实例。下面的示例面向自行管理会话的客户端。
+如果应用在 Studio 里运行，请直接用 [Studio SDK 接口](/docs/studio-sdk)读写当前实例的数据。下面介绍独立客户端如何自己管理会话。
 
-[MALT SDK](https://github.com/DeWebProtocol/malt-ts) 提供存储桶会话、密钥管理和本地认证。以下示例与公共验证器使用同一版本，Studio 独立选择 SDK。安装以下版本即可试用。
+用 [MALT SDK](https://github.com/DeWebProtocol/malt-ts) 可以连接存储桶、管理密钥并在本地验证数据。先安装下面这个版本。它和官网验证工具使用的版本相同，Studio 使用的版本可能不同。
 
 ```sh
 npm install https://github.com/DeWebProtocol/malt-ts/archive/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf.tar.gz

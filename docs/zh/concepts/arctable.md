@@ -1,6 +1,6 @@
 # ArcTable 与承诺 {#arctable-and-commitments}
 
-ArcTable 和承诺后端为语义层提供支持。设计背景见[系统设计](/narrative/system-design)，模块分工见[运行时与仓库分工](/docs/runtime)。
+这一页介绍 ArcTable 和承诺后端如何支持关系认证。设计背景见[系统设计](/narrative/system-design)，模块分工见[运行时与仓库分工](/docs/runtime)。
 
 ## ArcTable {#arctable}
 

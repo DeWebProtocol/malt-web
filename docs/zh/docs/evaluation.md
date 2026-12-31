@@ -1,6 +1,6 @@
 # 评估与基准规程 {#evaluation-and-benchmark-protocol}
 
-[DeWebProtocol/malt-evaluation](https://github.com/DeWebProtocol/malt-evaluation) 的根模块提供当前评估器。`malt-eval-next` 按显式状态、运行和请求计划执行实验，并从核验过的原始产物重建分析。
+[DeWebProtocol/malt-evaluation](https://github.com/DeWebProtocol/malt-evaluation) 的根模块包含当前的评估工具。运行 `malt-eval-next` 前，需要指定初始状态、运行计划和请求计划。实验结束后，可以用核验过的原始数据重新生成分析结果。
 
 - **Core 适配器**在内存物化状态上调用公开认证 API，按参考数据核验结果。测量不含 HTTP、CAS 内容传输、持久化及应用信任策略。
 - **产品适配器**使用运行时或网关提供的版本化外部执行器。实验声明的能力必须通过实际握手确认。缺少能力时实验报错，不能用 Core 测量代替文件、浏览器或部署服务实验。

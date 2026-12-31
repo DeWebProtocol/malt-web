@@ -1,6 +1,6 @@
 # MALT UnixFS 应用模型 {#malt-unixfs-application-model}
 
-UnixFS 在类型化认证和不可变内容之上定义文件及目录。运行时和 Studio 解释文件与目录语义，Core 处理标签派生、坐标、树证明和根布局。保留标签与内容发现由应用决定。
+UnixFS 把不可变的内容组织成文件和目录，再用类型化认证来验证它们之间的关系。运行时和 Studio 负责解释文件和目录，Core 负责派生标签、处理坐标和树证明，并按根描述符选择布局。哪些标签要保留、如何找到文件内容，都由应用决定。
 
 `malt add --target malt` 生成 MALT 认证结构。`--target merkle-dag` 导入兼容 IPFS 的 UnixFS 块并返回 DAG CID，链接重放不提供 MALT 证明。
 
