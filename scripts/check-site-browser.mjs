@@ -50,6 +50,7 @@ try {
       () => JSON.parse(document.getElementById('page-data').textContent).path
     )
     assert.equal(current, path)
+    assert.equal(await page.locator('.closing').count(), path === '/' ? 1 : 0, path)
     for (const link of await page.locator('a[href]').evaluateAll((nodes) => nodes.map((a) => a.href))) {
       const url = new URL(link)
       if (url.origin !== origin) continue
@@ -74,6 +75,14 @@ try {
     navigation.map(([name]) => name)
   )
   assert.equal(await page.locator('h1').innerText(), 'Build apps where\nusers own their data.')
+  assert.equal(
+    await page.locator('.intro p').innerText(),
+    'MALT provides open infrastructure for apps. Users decide where their data lives, who can access it, and how it’s shared.'
+  )
+  assert.equal(
+    await page.locator('main > .closing:last-child').innerText(),
+    'A thousand sparks can light the sky.'
+  )
   for (const width of [1081, 1151, 1280, 1351, 1440, 1441]) {
     await page.setViewportSize({ width, height: 820 })
     assert.ok(
@@ -298,7 +307,12 @@ try {
   }
   await zh.goto(origin + base)
   await localized.waitFor()
-  assert.equal(await zh.locator('h1').innerText(), '专注开发应用，\n让用户掌握自己的数据。')
+  assert.equal(await zh.locator('h1').innerText(), '应用万千，\n数据归己。')
+  assert.equal(
+    await zh.locator('.intro p').innerText(),
+    'MALT 为应用提供开放的基础设施。数据存在哪里、谁能访问、如何共享，都由用户决定。'
+  )
+  assert.equal(await zh.locator('main > .closing:last-child').innerText(), '星星之火，可以燎原。')
   await zh.locator('.lookup a').click()
   await zh.waitForURL(origin + base + 'how-it-works#root-and-path')
   await localized.waitFor()

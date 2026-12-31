@@ -1,9 +1,9 @@
 ---
 layout: home
 hero:
-  title: 专注开发应用，
-  emphasis: 让用户掌握自己的数据。
-  tagline: MALT 应用采用统一的数据模型，直接在你的设备上运行。每个应用能读写哪些数据，数据存在哪里，都由你决定。
+  title: 应用万千，
+  emphasis: 数据归己。
+  tagline: MALT 为应用提供开放的基础设施。数据存在哪里、谁能访问、如何共享，都由用户决定。
   actions:
     - text: 开始开发
       link: /developers
@@ -11,6 +11,7 @@ hero:
     - text: 体验 Studio
       link: /studio
       icon: arrow
+closing: 星星之火，可以燎原。
 comparison:
   title: 从 C/S 到 C/Storage
   question: 徒步路线、装备清单和沿途拍的照片，分别存在哪儿？

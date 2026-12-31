@@ -3,7 +3,7 @@ layout: home
 hero:
   title: Build apps where
   emphasis: users own their data.
-  tagline: Developers use MALT’s common data model to build apps that run on your device. You choose what each app can access and where your data lives.
+  tagline: MALT provides open infrastructure for apps. Users decide where their data lives, who can access it, and how it’s shared.
   actions:
     - text: Build an app
       link: /developers
@@ -11,6 +11,7 @@ hero:
     - text: Explore Studio
       link: /studio
       icon: arrow
+closing: A thousand sparks can light the sky.
 comparison:
   title: From client/server to client/storage
   question: You use three apps. Where does your data go?

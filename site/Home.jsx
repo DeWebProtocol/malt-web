@@ -131,7 +131,7 @@ function StudioDiagram() {
 export default function Home({
   page: {
     base,
-    front: { hero, comparison },
+    front: { hero, comparison, closing },
     before
   }
 }) {
@@ -183,6 +183,9 @@ export default function Home({
             {t('How encryption works')} <Icon name="arrow" />
           </a>
         </div>
+      </section>
+      <section className="closing">
+        <p>{closing}</p>
       </section>
     </main>
   )

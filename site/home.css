@@ -73,7 +73,8 @@
   line-height: 1.2;
 }
 :lang(zh) .intro p {
-  max-width: 680px;
+  max-width: 27em;
+  word-break: keep-all;
 }
 :lang(zh) .home .eyebrow {
   letter-spacing: 0.04em;
@@ -140,6 +141,13 @@
 }
 .home h1 {
   font-size: clamp(55px, 5.5vw, 84px);
+}
+.hero h1:lang(zh) {
+  font-size: clamp(42px, 12vw, 86px);
+  line-height: 1.14;
+  letter-spacing: 0.035em;
+  /* Offset the empty half of the full-width punctuation at the end of both lines. */
+  padding-inline-start: 0.6em;
 }
 .home h1 em {
   font-style: normal;
@@ -1128,6 +1136,23 @@
   margin: auto 0 auto auto;
   white-space: nowrap;
 }
+.closing {
+  display: grid;
+  place-items: center;
+  min-height: clamp(300px, 45svh, 540px);
+  padding: 64px 4%;
+  text-align: center;
+}
+.closing p {
+  color: var(--ink);
+  font: italic clamp(18px, min(4.8vw, 16px + 2vw), 46px) / 1.4 Georgia, 'Times New Roman', serif;
+  text-wrap: balance;
+}
+.closing p:lang(zh) {
+  font: 500 clamp(22px, 6vw, 38px) / 1.5 var(--vp-font-family-base);
+  letter-spacing: 0.12em;
+  padding-inline-start: 0.7em;
+}
 .topic {
   background: radial-gradient(ellipse 50% 450px at 5% 0%, #865afa0e, transparent);
   min-height: calc(100vh - 178px);
@@ -1323,6 +1348,9 @@
   }
 }
 @media (max-width: 740px) {
+  .closing {
+    min-height: clamp(180px, 30svh, 270px);
+  }
   .wrap {
     width: 88%;
   }
