@@ -2,7 +2,21 @@
 
 MALT defines a common data model for apps. Developers decide how to
 represent information such as tasks, notes and photos. Each user keeps
-their own records and can use a self-hosted server or MALT’s storage service.
+their own records and can use their own storage or MALT’s storage service.
+
+## From client/server to client/storage
+
+In a typical client/server task app, the client asks an application server
+to create a task. The server applies the app’s rules and saves the result
+in a database managed by the provider.
+
+With MALT, the task app runs those rules on your device. It reads and
+updates authorized records through a common storage interface. The
+storage gateway handles storage and access control without needing to
+know what a task means. A notes app can use the same interface for its
+own records. Each installation has its own access scope.
+
+[Compare the two models](/#model) with tasks, notes and photos.
 
 ## Get started
 

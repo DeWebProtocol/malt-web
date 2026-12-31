@@ -17,7 +17,6 @@
 .search-box form,
 .actions,
 .cta,
-.link-row h3,
 .section-title,
 .switcher,
 .snippet div,
@@ -259,7 +258,7 @@
   height: 73%;
 }
 .destinations span {
-  width: 100%;
+  width: max(100%, 226px);
   height: 36%;
   gap: 12px;
 }
@@ -378,57 +377,114 @@
 .answers h3:not(:first-child) {
   margin-top: 12px;
 }
-.benefits {
-  border-block: 1px solid var(--vp-c-divider);
+.architecture {
+  border-top: 1px solid var(--vp-c-divider);
+  padding: 64px 0;
+  text-align: center;
 }
-.link-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 48px 0;
+.architecture .wrap {
+  max-width: 1050px;
 }
-.link-row a {
+.architecture .model-intro {
+  max-width: 810px;
+  margin: 20px auto 28px;
+  font-size: 18px;
+  text-wrap: pretty;
+}
+.architecture .switcher {
+  width: fit-content;
+  margin: auto;
+}
+.architecture .switcher button {
   display: flex;
-  gap: 18px;
-  padding: 0 2.6vw;
-}
-.link-row a:first-child {
-  padding-left: 0;
-}
-.link-row a:last-child {
-  padding-right: 0;
-}
-.link-row a + a {
-  border-left: 1px solid var(--vp-c-divider);
-}
-.link-row h3 {
-  font-size: 19px;
-  line-height: 1.3;
-  letter-spacing: -0.035em;
+  align-items: center;
   gap: 8px;
 }
-.link-row h3 svg {
-  opacity: 0;
-}
-.link-row a:hover svg,
-.link-row a:focus-visible svg,
-.benefits svg {
-  opacity: 1;
-}
-.link-row p {
-  font-size: 15px;
-  line-height: 1.6;
-  margin-top: 8px;
-  max-width: 300px;
-}
-.symbol {
-  display: grid;
-  place-items: center;
-  width: 49px;
-  height: 49px;
-  flex-shrink: 0;
-  background: #8159f915;
-  border-radius: 13px;
+.architecture .switcher button[aria-pressed='true'] {
   color: var(--accent);
+}
+.flows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(32px, 5vw, 80px);
+  margin: 32px 0;
+}
+.flow h3 {
+  font-size: 22px;
+  letter-spacing: -0.035em;
+  margin-bottom: 16px;
+}
+.flow .endpoint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px;
+  min-height: 62px;
+  border-radius: 10px;
+  background: var(--wash);
+  font-size: clamp(16px, 1.3vw, 19px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.flow .logic {
+  background: #24233f;
+  color: white;
+}
+.dark .flow .logic {
+  background: #45425c;
+}
+.flow.malt .logic {
+  background: #603bf4;
+}
+.flow.malt h3,
+.flow.malt strong,
+.flow.malt .operations svg {
+  color: var(--accent);
+}
+.operations {
+  display: flex;
+  gap: clamp(20px, 3vw, 42px);
+  padding: 0 0 0 9%;
+  text-align: left;
+  align-items: center;
+}
+.operations svg {
+  height: 120px;
+  color: var(--muted);
+}
+.operations div {
+  padding: 20px 0;
+}
+.operations dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 20px;
+  row-gap: 4px;
+  margin: 5px 0 0;
+}
+.operations dt {
+  color: var(--muted);
+  font-size: 15px;
+}
+.operations dd {
+  margin: 0;
+  font: 15px/1.65 var(--vp-font-family-mono);
+}
+.operations code {
+  font: inherit;
+}
+.flow p {
+  margin-top: 14px;
+}
+.architecture .takeaway {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 18px;
+  text-wrap: balance;
+}
+.architecture small {
+  color: var(--muted);
 }
 .showcase {
   margin: 32px 0;
@@ -635,14 +691,6 @@
   .header-inner {
     width: 90%;
   }
-  .link-row a {
-    padding: 0 16px;
-    gap: 12px;
-  }
-  .symbol {
-    width: 40px;
-    height: 40px;
-  }
   .split {
     gap: 4%;
   }
@@ -687,13 +735,27 @@
     width: 94%;
   }
   .destinations span {
-    width: 110%;
+    width: 120%;
   }
   .intro p {
     width: 90%;
   }
-  .link-row a {
-    flex-direction: column;
+  .operations {
+    padding-left: 5%;
+    gap: 16px;
+  }
+  .flow h3 {
+    font-size: 20px;
+  }
+  .flow .endpoint {
+    gap: 8px;
+    font-size: 15px;
+  }
+  .flow .endpoint svg {
+    flex-shrink: 0;
+  }
+  .operations dd {
+    font-size: 14px;
   }
 
   .split {
@@ -794,7 +856,8 @@
     height: 80%;
   }
   .destinations span {
-    width: 125%;
+    width: 138%;
+    text-wrap: balance;
     height: 38%;
     flex-direction: column;
     line-height: 1.1;
@@ -818,22 +881,48 @@
   .options > div {
     grid-template-columns: 26px 1fr;
   }
-  .link-row {
+  .architecture {
+    padding-block: 48px;
+  }
+  .architecture .model-intro {
+    font-size: 16px;
+    margin: 16px auto 24px;
+  }
+  .architecture .switcher button {
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .flows {
     grid-template-columns: 1fr;
-    padding-block: 12px;
+    gap: 28px;
+    margin: 26px auto;
+    max-width: 460px;
   }
-  .link-row a {
-    flex-direction: row;
-    padding: 23px 0;
-    gap: 16px;
+  .operations {
+    padding-left: 8%;
+    gap: 8%;
   }
-  .link-row a + a {
-    border: 0;
-    border-top: 1px solid var(--vp-c-divider);
+  .operations svg {
+    height: 100px;
   }
-  .link-row p {
-    max-width: none;
-    margin-top: 5px;
+  .operations div {
+    padding: 12px 0;
+  }
+  .operations dl {
+    column-gap: 14px;
+  }
+  .flow .endpoint {
+    min-height: 52px;
+  }
+  .flow h3 {
+    margin-bottom: 10px;
+  }
+  .flow p {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  .architecture .takeaway {
+    font-size: 16px;
   }
 
   .showcase > p {
@@ -874,7 +963,14 @@
   }
 }
 @media (max-width: 370px) {
+  .architecture .switcher button {
+    padding: 7px 9px;
+  }
+  .architecture .switcher svg {
+    display: none;
+  }
   .destinations span {
+    width: 144%;
     font-size: 10px;
   }
   .examples i {

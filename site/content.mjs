@@ -69,7 +69,8 @@ export function searchIndex(base) {
               front.hero.title,
               front.hero.emphasis,
               front.hero.tagline,
-              ...front.features.map((p) => p.title + ' ' + p.details)
+              front.model.title,
+              front.model.intro
             ].join(' ')
           : before + after
       )

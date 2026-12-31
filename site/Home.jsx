@@ -1,27 +1,7 @@
 import React, { useRef, useState } from 'react'
 import Icon from './Icon.jsx'
-import { Ownership, Example } from './Ownership.jsx'
+import { Ownership, Architecture, Example } from './Ownership.jsx'
 import { href } from './config.js'
-
-function Links({ items, base }) {
-  return (
-    <div className="link-row">
-      {items.map(({ title, icon, details, link }) => (
-        <a href={href(base, link)} key={title}>
-          <span className="symbol">
-            <Icon name={icon} size={25} />
-          </span>
-          <div>
-            <h3>
-              {title} <Icon name="arrow" size={16} />
-            </h3>
-            <p>{details}</p>
-          </div>
-        </a>
-      ))}
-    </div>
-  )
-}
 
 export function StudioTour({ base, tour }) {
   const [selected, select] = useState(0)
@@ -29,39 +9,49 @@ export function StudioTour({ base, tour }) {
   const step = tour[selected]
   const src = base + 'visuals/studio-' + step.image + '.png'
   return (
-    <section className="showcase">
-      <div className="switcher" role="group" aria-label="Studio preview">
-        {tour.map(({ name }, i) => (
-          <button key={name} aria-pressed={selected === i} onClick={() => select(i)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      <p aria-live="polite">{step.text}</p>
-      <button
-        className="preview"
-        onClick={() => dialog.current.showModal()}
-        aria-label="Enlarge Studio preview"
-      >
-        <img
-          src={src}
-          loading="lazy"
-          width="1755"
-          height="1050"
-          alt={'Studio ' + step.name + ' with sample data'}
-        />
-        <span>
-          <Icon name="expand" />
-        </span>
-      </button>
-      <dialog ref={dialog} className="zoom" aria-label="Studio screenshot with sample data">
-        <button onClick={() => dialog.current.close()} aria-label="Close preview">
-          <Icon name="close" />
+    <>
+      <section className="showcase">
+        <div className="switcher" role="group" aria-label="Studio preview">
+          {tour.map(({ name }, i) => (
+            <button key={name} aria-pressed={selected === i} onClick={() => select(i)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite">{step.text}</p>
+        <button
+          className="preview"
+          onClick={() => dialog.current.showModal()}
+          aria-label="Enlarge Studio preview"
+        >
+          <img
+            src={src}
+            loading="lazy"
+            width="1755"
+            height="1050"
+            alt={'Studio ' + step.name + ' with sample data'}
+          />
+          <span>
+            <Icon name="expand" />
+          </span>
         </button>
-        <img src={src} loading="lazy" alt={'Studio ' + step.name + ' with sample data'} />
-      </dialog>
-      <small>Studio preview with sample data</small>
-    </section>
+        <dialog ref={dialog} className="zoom" aria-label="Studio screenshot with sample data">
+          <button onClick={() => dialog.current.close()} aria-label="Close preview">
+            <Icon name="close" />
+          </button>
+          <img src={src} loading="lazy" alt={'Studio ' + step.name + ' with sample data'} />
+        </dialog>
+        <small>Studio preview with sample data</small>
+      </section>
+      <section>
+        <h2>One app, separate lists</h2>
+        <p>
+          Two people can use the same task app and each keep their own records. Check off a task for Maya,
+          then switch to Leo to see his list.
+        </p>
+        <Example />
+      </section>
+    </>
   )
 }
 
@@ -84,7 +74,7 @@ function Developer({ base, code }) {
           <h2>Build a task app</h2>
           <p>
             Define a task once. Your code reads and updates the current user’s records through the Studio SDK.
-            You can ship the same app to everyone without collecting their lists on your own server.
+            You can ship the same app to everyone without hosting their lists yourself.
           </p>
           <a className="cta" href={base + 'docs/apps'}>
             Try the tutorial <Icon name="arrow" />
@@ -117,7 +107,7 @@ function Developer({ base, code }) {
 }
 
 export default function Home({ page: { base, front, code } }) {
-  const { hero, features } = front
+  const { hero, model } = front
   return (
     <main id="main" className="home">
       <section className="hero">
@@ -141,40 +131,18 @@ export default function Home({ page: { base, front, code } }) {
           <Ownership />
         </div>
       </section>
-      <div className="benefits">
-        <div className="wrap">
-          <Links items={features} base={base} />
-        </div>
-      </div>
-      <section className="wrap split" id="model">
-        <div>
-          <p className="eyebrow">The data model</p>
-          <h2>One app. Two people. Separate lists.</h2>
-          <p>
-            A developer defines a task with a title and a checkbox. Maya and Leo install the same app. Each
-            gets a separate list that the app reads and updates in their browser.
-          </p>
-          <p>Check off a task for Maya, then switch to Leo. His list stays the same.</p>
-          <a className="more" href={base + 'studio'}>
-            See how Studio works <Icon name="arrow" />
-          </a>
-        </div>
-        <Example />
-      </section>
+      <Architecture model={model} />
       <section id="storage" className="storage">
         <div className="wrap split">
           <div>
             <p className="eyebrow">Storage</p>
             <h2>You choose where your data lives</h2>
-            <p>
-              Developers write their apps against the MALT data model. You decide who runs the storage behind
-              it.
-            </p>
+            <p>The same app can work with storage you manage or a service hosted by MALT.</p>
           </div>
           <div className="options">
             <div>
-              <Icon name="server" size={26} />
-              <h3>Run your own server</h3>
+              <Icon name="storage" size={26} />
+              <h3>Use your own storage</h3>
               <p>Host a MALT Gateway on infrastructure you manage. You handle storage, access and backups.</p>
               <a className="more" href={base + 'docs/runtime#gateway'}>
                 Explore self-hosting <Icon name="arrow" />
@@ -182,7 +150,7 @@ export default function Home({ page: { base, front, code } }) {
             </div>
             <div>
               <Icon name="cloud" size={26} />
-              <h3>Let MALT host it</h3>
+              <h3>Use MALT storage</h3>
               <p>Open Studio and use MALT’s storage service without setting up a server.</p>
               <a className="more" href="https://gateway.deweb.world">
                 Open Studio <Icon name="external" />

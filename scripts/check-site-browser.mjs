@@ -45,7 +45,9 @@ try {
   const visit = (path) => page.goto(origin + base + path)
   for (const path of routes) {
     await visit(path.slice(1))
-    const current = await page.evaluate(() => JSON.parse(document.getElementById('page-data').textContent).path)
+    const current = await page.evaluate(
+      () => JSON.parse(document.getElementById('page-data').textContent).path
+    )
     assert.equal(current, path)
     for (const link of await page.locator('a[href]').evaluateAll((nodes) => nodes.map((a) => a.href))) {
       const url = new URL(link)
@@ -66,6 +68,25 @@ try {
   assert.equal(await page.getByText('Build an app', { exact: true }).getAttribute('href'), base + 'docs/apps')
   assert.match(await page.locator('.snippet code').textContent(), /studio\.data\.put/)
   assert.doesNotMatch(await page.locator('#main').innerText(), /Bucket|ProofList/i)
+  assert.equal(await page.locator('.destinations span').first().innerText(), 'Your own storage')
+  const flows = page.locator('#model .flow')
+  assert.equal(await flows.count(), 2)
+  assert.match(await flows.first().locator('.logic').innerText(), /server runs/)
+  assert.match(await flows.last().locator('.logic').innerText(), /device runs/)
+  for (const [name, read, write] of [
+    ['Notes', 'GetNote(n1)', 'CreateNote(n2)'],
+    ['Photos', 'GetPhoto(p1)', 'UploadPhoto(p2)'],
+    ['Tasks', 'GetTaskResult(t1)', 'CreateTask(t2)']
+  ]) {
+    await page.getByRole('button', { name, exact: true }).click()
+    assert.deepEqual(await flows.first().locator('code').allTextContents(), [read, write])
+    assert.deepEqual(await flows.last().locator('code').allTextContents(), [
+      'Resolve(root, path)',
+      'Commit(tx)'
+    ])
+  }
+  await page.getByText('Explore Studio', { exact: true }).click()
+  await page.waitForURL(origin + base + 'studio')
   const mayaTask = page.getByRole('checkbox', { name: 'Plan a weekend hike' })
   await mayaTask.check()
   await page.getByRole('button', { name: 'Leo' }).click()
@@ -73,14 +94,19 @@ try {
   await page.getByRole('checkbox', { name: 'Set the table' }).check()
   await page.getByRole('button', { name: 'Maya' }).click()
   assert.ok(await mayaTask.isChecked())
-  await page.getByText('Explore Studio', { exact: true }).click()
-  await page.waitForURL(origin + base + 'studio')
-  for (const [label, image] of [['Buckets', 'buckets'], ['Verification', 'proof'], ['Files', 'files']]) {
+  for (const [label, image] of [
+    ['Buckets', 'buckets'],
+    ['Verification', 'proof'],
+    ['Files', 'files']
+  ]) {
     const button = page.getByRole('button', { name: label, exact: true })
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
     await page.locator('.preview img').evaluate((img) => img.decode())
-    assert.equal(await page.locator('.preview img').getAttribute('src'), base + 'visuals/studio-' + image + '.png')
+    assert.equal(
+      await page.locator('.preview img').getAttribute('src'),
+      base + 'visuals/studio-' + image + '.png'
+    )
   }
   await page.getByRole('button', { name: 'Enlarge Studio preview' }).click()
   await page.locator('dialog.zoom[open]').waitFor()
@@ -99,6 +125,8 @@ try {
   await page.getByRole('link', { name: 'How it works', exact: true }).click()
   await page.waitForURL(origin + base + '#model')
   assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await menu.click()
   await page.getByRole('link', { name: 'Verify Result' }).click()
   await page.getByRole('heading', { name: 'Verify', exact: true }).waitFor()
@@ -115,7 +143,9 @@ try {
   await page.getByRole('checkbox').check()
   await submit.click()
   await page.waitForFunction(
-    () => document.querySelector('[role=status]').textContent !== 'idle' || document.querySelector('[role=alert]'),
+    () =>
+      document.querySelector('[role=status]').textContent !== 'idle' ||
+      document.querySelector('[role=alert]'),
     null,
     { timeout: 60000 }
   )

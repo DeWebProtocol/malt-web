@@ -7,7 +7,7 @@ export function Ownership() {
     <div
       className="ownership"
       role="img"
-      aria-label="Apps work with your data. You can store it on your own server or with MALT."
+      aria-label="Apps work with your data. Choose your own storage or MALT storage."
     >
       <svg className="routes" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true">
         <path d="M165 34H240C330 34 306 130 410 130H500M165 130H500M165 226H240C330 226 306 130 410 130H500M500 130H590C694 130 670 68 760 68H825M590 130C694 130 670 192 760 192H825" />
@@ -47,8 +47,8 @@ export function Ownership() {
       </div>
       <div className="destinations">
         <span>
-          <Icon name="server" size={25} />
-          Your server
+          <Icon name="storage" size={25} />
+          Your own storage
         </span>
         <small>or</small>
         <span>
@@ -57,6 +57,71 @@ export function Ownership() {
         </span>
       </div>
     </div>
+  )
+}
+
+function Flow({ app, malt }) {
+  return (
+    <div className={malt ? 'flow malt' : 'flow'}>
+      <h3>{malt ? 'MALT client/storage' : 'Traditional client/server'}</h3>
+      <div className={malt ? 'endpoint logic' : 'endpoint'}>
+        <Icon name="device" size={23} />
+        {malt ? 'Your device runs the app logic' : 'Your device shows the interface'}
+      </div>
+      <div className="operations">
+        <svg width="16" viewBox="0 0 16 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M8 2v96M2 9l6-7 6 7M2 91l6 7 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+        <div>
+          <strong>{malt ? 'Common storage API' : 'App-specific API'}</strong>
+          <dl>
+            <dt>Read</dt>
+            <dd>
+              <code>{malt ? 'Resolve(root, path)' : app.read}</code>
+            </dd>
+            <dt>Write</dt>
+            <dd>
+              <code>{malt ? 'Commit(tx)' : app.write}</code>
+            </dd>
+          </dl>
+        </div>
+      </div>
+      <div className={malt ? 'endpoint' : 'endpoint logic'}>
+        <Icon name={malt ? 'storage' : 'server'} size={23} />
+        {malt ? 'Storage gateway' : 'The server runs the app logic'}
+      </div>
+      <p>{malt ? 'You choose who stores your data.' : 'The app provider manages the database.'}</p>
+    </div>
+  )
+}
+
+export function Architecture({ model }) {
+  const [selected, select] = useState(0)
+  const app = model.apps[selected]
+  return (
+    <section id="model" className="architecture" aria-labelledby="model-title">
+      <div className="wrap">
+        <p className="eyebrow">How it works</p>
+        <h2 id="model-title">{model.title}</h2>
+        <p className="model-intro">{model.intro}</p>
+        <div className="switcher" role="group" aria-label="Compare example apps">
+          {model.apps.map(({ name, icon }, i) => (
+            <button key={name} aria-pressed={i === selected} onClick={() => select(i)}>
+              <Icon name={icon} />
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="flows" aria-live="polite">
+          <Flow app={app} />
+          <Flow malt />
+        </div>
+        <p className="takeaway">
+          Each app uses the same interface to read and write the data you let it access.
+        </p>
+        <small>Calls shown in pseudocode.</small>
+      </div>
+    </section>
   )
 }
 

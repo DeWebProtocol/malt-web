@@ -3,7 +3,7 @@ layout: home
 hero:
   title: Developers build the apps.
   emphasis: You own the data.
-  tagline: MALT defines a common data model for apps. Store your data on your own server or with MALT. Protect private files with end-to-end encryption in MALT Extension.
+  tagline: Developers use MALT’s common data model to build apps that run on your device. You choose what each app can access and where your data lives.
   actions:
     - text: Build an app
       link: /docs/apps
@@ -11,17 +11,20 @@ hero:
     - text: Explore Studio
       link: /studio
       icon: arrow
-features:
-  - title: One data model
-    icon: grid
-    details: Developers define how a task, a note or a photo fits into their app.
-    link: /#model
-  - title: Your choice of storage
-    icon: layers
-    details: Run your own server or use storage hosted by MALT.
-    link: /#storage
-  - title: End-to-end encrypted files
-    icon: key
-    details: Use MALT Extension to encrypt files on your device. Only you hold the key.
-    link: /#privacy
+model:
+  title: From client/server to client/storage
+  intro: MALT moves the app’s business logic from the provider’s server to your device. Switch between apps to see how they use the same storage interface.
+  apps:
+    - name: Tasks
+      icon: tasks
+      read: GetTaskResult(t1)
+      write: CreateTask(t2)
+    - name: Notes
+      icon: note
+      read: GetNote(n1)
+      write: CreateNote(n2)
+    - name: Photos
+      icon: photo
+      read: GetPhoto(p1)
+      write: UploadPhoto(p2)
 ---
