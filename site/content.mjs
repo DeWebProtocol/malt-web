@@ -67,6 +67,7 @@ export function searchIndex(base) {
         front.hero?.title,
         front.hero?.emphasis,
         front.hero?.tagline,
+        ...Object.values(front.comparison ?? {}),
         front.model?.title,
         front.model?.intro,
         front.headline,

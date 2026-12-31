@@ -79,8 +79,24 @@ try {
     'Task app',
     'MALT Runtime',
     'MALT SDK',
-    'Storage'
+    'Your data pool'
   ])
+  const routesShown = page.locator('.data-route')
+  assert.deepEqual(await routesShown.first().locator('strong').allTextContents(), [
+    'Client',
+    'App server',
+    'Database'
+  ])
+  assert.deepEqual(await routesShown.last().locator('strong').allTextContents(), [
+    'App on your device',
+    'Your data pool'
+  ])
+  await page.locator('.lookup a').click()
+  await page.waitForURL(origin + base + 'how-it-works#root-and-path')
+  assert.ok(
+    await page.locator('#root-and-path').evaluate((el) => el.getBoundingClientRect().top < innerHeight)
+  )
+  await page.goBack()
   await page.getByText('How encryption works', { exact: true }).click()
   await page.waitForURL(origin + base + 'privacy')
   assert.match(
@@ -109,10 +125,10 @@ try {
   assert.equal(await flows.count(), 2)
   assert.match(await flows.first().locator('.logic').innerText(), /server runs/)
   assert.match(await flows.last().locator('.logic').innerText(), /device runs/)
-  for (const [name, read, write] of [
-    ['Notes', 'GetNote(n1)', 'CreateNote(n2)'],
-    ['Photos', 'GetPhoto(p1)', 'UploadPhoto(p2)'],
-    ['Tasks', 'GetTaskResult(t1)', 'CreateTask(t2)']
+  for (const [name, read, write, path, before, after] of [
+    ['Notes', 'GetNote(n1)', 'EditNote(n1)', 'notes/first.json', 'text: Pack a tent', 'text: Pack two tents'],
+    ['Photos', 'GetPhoto(p1)', 'RenamePhoto(p1)', 'photos/first.json', 'name: hike.jpg', 'name: summit.jpg'],
+    ['Tasks', 'GetTaskResult(t1)', 'CompleteTask(t1)', 'tasks/first.json', 'done: false', 'done: true']
   ]) {
     await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await flows.first().locator('code').allTextContents(), [read, write])
@@ -120,6 +136,10 @@ try {
       'Resolve(root, path)',
       'Commit(tx)'
     ])
+    const record = page.locator('.snapshot-read dd')
+    assert.deepEqual(await record.allTextContents(), ['A', path, before])
+    await page.getByRole('button', { name: 'After save' }).click()
+    assert.deepEqual(await record.allTextContents(), ['B', path, after])
   }
   await page.locator('header .brand').click()
   await page.getByText('Explore Studio', { exact: true }).click()
@@ -167,6 +187,13 @@ try {
   }
   await page.getByRole('button', { name: 'Notes', exact: true }).click()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.getByRole('button', { name: 'After save' }).click()
+  await page.getByRole('button', { name: 'Before save' }).click()
+  assert.deepEqual(await page.locator('.snapshot-read dd').allTextContents(), [
+    'A',
+    'notes/first.json',
+    'text: Pack a tent'
+  ])
   await menu.click()
   await page.getByRole('link', { name: 'Verify Result' }).click()
   await page.getByRole('heading', { name: 'Verify', exact: true }).waitFor()

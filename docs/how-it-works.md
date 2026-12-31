@@ -2,21 +2,30 @@
 layout: topic
 title: How it works
 model:
-  title: From client/server to client/storage
-  intro: MALT moves the app’s business logic from the provider’s server to your device. Switch between apps to see how they use the same storage interface.
+  title: How apps read and write your data
+  intro: In a client/server app, the server provides the business API and manages the database. With MALT, the app runs on your device and reads and writes your data pool through a common storage API.
   apps:
     - name: Tasks
       icon: tasks
       read: GetTaskResult(t1)
-      write: CreateTask(t2)
+      write: CompleteTask(t1)
+      path: tasks/first.json
+      before: 'done: false'
+      after: 'done: true'
     - name: Notes
       icon: note
       read: GetNote(n1)
-      write: CreateNote(n2)
+      write: EditNote(n1)
+      path: notes/first.json
+      before: 'text: Pack a tent'
+      after: 'text: Pack two tents'
     - name: Photos
       icon: photo
       read: GetPhoto(p1)
-      write: UploadPhoto(p2)
+      write: RenamePhoto(p1)
+      path: photos/first.json
+      before: 'name: hike.jpg'
+      after: 'name: summit.jpg'
 ---
 
 ## One app, separate lists
@@ -24,16 +33,18 @@ model:
 Maya and Leo install the same app. Each installation has its own records.
 Check off a task for Maya, then switch to Leo. His list stays the same.
 
-## The app makes the change
+## What the app calls
 
-The developer defines a task as a title and a completion flag. When you
-tick the box, the app updates that flag in your browser. Studio checks
-that the app can write to this workspace before accepting the change.
+In Studio, the task app reads `tasks/first.json` with `studio.data.get(path)`
+and submits changes with `studio.data.put(path, task)`. Studio supplies the
+current root and checks permissions. The app reads from the verified
+snapshot already on your device.
 
-## Storage handles the record
+## What the storage service does
 
-A task app and a photo app can use the same storage interface. The
-storage provider handles access and stores the data. It doesn’t need
-a custom operation for completing tasks or organizing photos.
+The Gateway stores data and handles access requests. It can serve a
+path under a given root without knowing what completing a task means.
+Once Studio confirms the updated snapshot, the same path under its
+new root returns the completed task.
 
-[See how to build a task app](/developers)
+[Build the task app](/docs/apps) · [Studio SDK API](/docs/studio-sdk)

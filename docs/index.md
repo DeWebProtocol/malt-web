@@ -11,6 +11,11 @@ hero:
     - text: Build an app
       link: /developers
       icon: code
+comparison:
+  title: From client/server to client/storage
+  traditional: When you check off a task, the client calls an API on the app server. The server reads the task from its database, marks it complete and saves it.
+  malt: The app marks the task complete on your device. It writes the updated record directly to your data pool through a common storage API. You choose who hosts the pool.
+  lookup: The root selects a version of your data. The path locates the task within that version.
 ---
 
 ## Run apps in your own workspace
@@ -23,4 +28,4 @@ When you check off a task, the app changes the record on your device.
 Studio checks what the app can do and saves the change to the storage
 you chose.
 
-[How it works](/how-it-works) · [Compare storage options](/storage)
+[Explore the Studio SDK](/docs/studio-sdk) · [Storage options](/storage)

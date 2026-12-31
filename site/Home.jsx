@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import Icon from './Icon.jsx'
-import { Ownership, Architecture, Example } from './Ownership.jsx'
+import { Ownership, Architecture, Comparison, Example } from './Ownership.jsx'
 import { href } from './config.js'
 
 export function StudioTour({ base, tour }) {
@@ -116,7 +116,7 @@ function StudioDiagram() {
       </div>
       <div className="layer target">
         <Icon name="storage" size={24} />
-        <strong>Storage</strong>
+        <strong>Your data pool</strong>
         <span>Your own storage or MALT storage</span>
       </div>
     </figure>
@@ -126,7 +126,7 @@ function StudioDiagram() {
 export default function Home({
   page: {
     base,
-    front: { hero },
+    front: { hero, comparison },
     before
   }
 }) {
@@ -154,6 +154,7 @@ export default function Home({
         </div>
       </section>
 
+      <Comparison copy={comparison} link={href(base, '/how-it-works#root-and-path')} />
       <section className="wrap split studio-intro">
         <div>
           <p className="eyebrow">MALT Studio</p>

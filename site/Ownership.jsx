@@ -60,10 +60,77 @@ export function Ownership() {
   )
 }
 
+function DataLink({ read, write }) {
+  return (
+    <span className="data-link">
+      {read}
+      <svg width="100%" height="12" aria-hidden="true">
+        <line x1="1" x2="100%" y1="6" y2="6" />
+        <path d="M7 1 1 6l6 5" />
+        <path className="return-arrow" d="M7 1 1 6l6 5" />
+      </svg>
+      {write}
+    </span>
+  )
+}
+
+export function Comparison({ copy, link }) {
+  return (
+    <section className="comparison wrap" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">{copy.title}</h2>
+      <div className="comparison-row">
+        <div>
+          <h3>Traditional C/S</h3>
+          <p>{copy.traditional}</p>
+        </div>
+        <div className="data-route">
+          <strong>
+            <Icon name="device" size={28} />
+            Client
+          </strong>
+          <DataLink read="Task API" />
+          <strong className="logic">
+            <Icon name="server" size={28} />
+            App server
+          </strong>
+          <DataLink read="Read / write" />
+          <strong>
+            <Icon name="storage" size={28} />
+            Database
+          </strong>
+        </div>
+      </div>
+      <div className="comparison-row malt">
+        <div>
+          <h3>MALT C/Storage</h3>
+          <p>{copy.malt}</p>
+        </div>
+        <div className="data-route">
+          <strong className="logic">
+            <Icon name="device" size={28} />
+            App on your device
+          </strong>
+          <DataLink read="Read by root + path" write="Commit changes" />
+          <strong>
+            <Icon name="storage" size={28} />
+            Your data pool
+          </strong>
+        </div>
+      </div>
+      <div className="lookup">
+        <p>{copy.lookup}</p>
+        <a className="more" href={link}>
+          See a task before and after saving <Icon name="arrow" />
+        </a>
+      </div>
+    </section>
+  )
+}
+
 function Flow({ app, malt }) {
   return (
     <div className={malt ? 'flow malt' : 'flow'}>
-      <h2>{malt ? 'MALT client/storage' : 'Traditional client/server'}</h2>
+      <h2>{malt ? 'MALT C/Storage' : 'Traditional C/S'}</h2>
       <div className={malt ? 'endpoint logic' : 'endpoint'}>
         <Icon name="device" size={23} />
         {malt ? 'Your device runs the app logic' : 'Your device shows the interface'}
@@ -88,10 +155,50 @@ function Flow({ app, malt }) {
       </div>
       <div className={malt ? 'endpoint' : 'endpoint logic'}>
         <Icon name={malt ? 'storage' : 'server'} size={23} />
-        {malt ? 'Storage gateway' : 'The server runs the app logic'}
+        {malt ? 'Your data pool' : 'The server runs the app logic'}
       </div>
-      <p>{malt ? 'You choose who stores your data.' : 'The app provider manages the database.'}</p>
+      <p>
+        {malt
+          ? 'The Gateway handles storage and access.'
+          : 'The server reads and writes the provider’s database.'}
+      </p>
     </div>
+  )
+}
+
+function SnapshotRead({ app }) {
+  const [saved, setSaved] = useState(false)
+  return (
+    <section id="root-and-path" className="snapshot-read" aria-labelledby="snapshot-title">
+      <h2 id="snapshot-title">Same path, different root</h2>
+      <p>
+        A root identifies one version of your data. A path finds a record in that version. Switch between
+        snapshots to see what the app reads.
+      </p>
+      <div className="switcher" role="group" aria-label="Example snapshot">
+        <button aria-pressed={!saved} onClick={() => setSaved(false)}>
+          Before save
+        </button>
+        <button aria-pressed={saved} onClick={() => setSaved(true)}>
+          After save
+        </button>
+      </div>
+      <dl aria-live="polite" aria-atomic="true">
+        <div>
+          <dt>Root</dt>
+          <dd>{saved ? 'B' : 'A'}</dd>
+        </div>
+        <div>
+          <dt>Path</dt>
+          <dd>{app.path}</dd>
+        </div>
+        <div>
+          <dt>Record</dt>
+          <dd>{saved ? app.after : app.before}</dd>
+        </div>
+      </dl>
+      <small>A and B stand for example roots. Studio selects the snapshot for the app.</small>
+    </section>
   )
 }
 
@@ -116,10 +223,8 @@ export function Architecture({ model }) {
           <Flow app={app} />
           <Flow malt />
         </div>
-        <p className="takeaway">
-          Each app uses the same interface to read and write the data you let it access.
-        </p>
-        <small>Calls shown in pseudocode.</small>
+        <small>Calls shown in pseudocode. Each app uses the same storage operations.</small>
+        <SnapshotRead key={app.name} app={app} />
       </div>
     </section>
   )

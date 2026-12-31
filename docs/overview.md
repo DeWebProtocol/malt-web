@@ -6,15 +6,20 @@ their own records and can use their own storage or MALT’s storage service.
 
 ## From client/server to client/storage
 
-In a typical client/server task app, the client asks an application server
-to create a task. The server applies the app’s rules and saves the result
-in a database managed by the provider.
+In a typical client/server (C/S) app, the application server exposes
+business operations such as completing a task. The server runs the app’s
+rules and reads and writes the provider’s database.
 
-With MALT, the task app runs those rules on your device. It reads and
-updates authorized records through a common storage interface. The
-storage gateway handles storage and access control without needing to
-know what a task means. A notes app can use the same interface for its
-own records. Each installation has its own access scope.
+In MALT’s client/storage model, the app runs those rules on the user’s
+device. It writes the resulting records to the user’s **data pool** through
+a common storage API. The pool holds the user’s data on their own storage
+or on MALT storage. The Gateway manages access and storage. It needs
+no task-specific endpoints.
+
+A **root** identifies a snapshot. A **path** locates a record in that
+snapshot. For example, completing a task changes the root while the path
+`tasks/first.json` stays the same. In Studio, the host selects and verifies
+the snapshot. The app uses paths relative to its own data directory.
 
 [Compare the two models](/how-it-works) with tasks, notes and photos.
 
