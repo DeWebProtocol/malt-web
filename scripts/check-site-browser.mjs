@@ -73,7 +73,7 @@ try {
     await header.locator('a').allTextContents(),
     navigation.map(([name]) => name)
   )
-  assert.equal(await page.locator('h1').innerText(), 'Developers build the apps.\nYou own the data.')
+  assert.equal(await page.locator('h1').innerText(), 'Build apps where\nusers own their data.')
   for (const width of [1081, 1151, 1280, 1351, 1440, 1441]) {
     await page.setViewportSize({ width, height: 820 })
     assert.ok(
@@ -298,7 +298,7 @@ try {
   }
   await zh.goto(origin + base)
   await localized.waitFor()
-  assert.match(await zh.locator('h1').innerText(), /数据始终属于你/)
+  assert.equal(await zh.locator('h1').innerText(), '专注开发应用，\n让用户掌握自己的数据。')
   await zh.locator('.lookup a').click()
   await zh.waitForURL(origin + base + 'how-it-works#root-and-path')
   await localized.waitFor()

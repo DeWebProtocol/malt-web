@@ -1,8 +1,8 @@
 ---
 layout: home
 hero:
-  title: Developers build the apps.
-  emphasis: You own the data.
+  title: Build apps where
+  emphasis: users own their data.
   tagline: Developers use MALT’s common data model to build apps that run on your device. You choose what each app can access and where your data lives.
   actions:
     - text: Build an app

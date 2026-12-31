@@ -1,8 +1,8 @@
 ---
 layout: home
 hero:
-  title: 应用来自不同的开发者，
-  emphasis: 数据始终属于你。
+  title: 专注开发应用，
+  emphasis: 让用户掌握自己的数据。
   tagline: MALT 应用采用统一的数据模型，直接在你的设备上运行。每个应用能读写哪些数据，数据存在哪里，都由你决定。
   actions:
     - text: 开始开发
