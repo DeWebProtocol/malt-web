@@ -1177,6 +1177,19 @@
   font-size: 20px;
   color: var(--ink);
 }
+@media (min-width: 1081px) and (max-width: 1350px) {
+  .header-inner {
+    width: 90%;
+    gap: 6px;
+    font-size: clamp(14px, 1.2vw, 15px);
+  }
+  .site-header .brand {
+    margin-right: 20px;
+  }
+  .site-header nav {
+    gap: 1.5vw;
+  }
+}
 @media (max-width: 1100px) {
   .wrap,
   .header-inner {

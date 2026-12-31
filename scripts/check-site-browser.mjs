@@ -59,6 +59,7 @@ try {
   }
   await visit('')
   const navigation = [
+    ['Home', ''],
     ['How it works', 'how-it-works'],
     ['Storage', 'storage'],
     ['Privacy', 'privacy'],
@@ -72,6 +73,13 @@ try {
     navigation.map(([name]) => name)
   )
   assert.equal(await page.locator('h1').innerText(), 'Developers build the apps.\nYou own the data.')
+  for (const width of [1081, 1351, 1280]) {
+    await page.setViewportSize({ width, height: 820 })
+    assert.ok(
+      await header.evaluate((el) => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1),
+      'Navigation wrapped at ' + width + 'px'
+    )
+  }
   const appNames = ['Notes', 'Tasks', 'Photos']
   assert.deepEqual(await page.locator('.ownership .examples span').allTextContents(), appNames)
   const views = page.locator('.user-comparison figure')
@@ -202,13 +210,17 @@ try {
   await visit('')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   const menu = page.getByRole('button', { name: 'Menu' })
+  const mobileNav = page.locator('#menu section.mobile-only')
   for (const [name, path] of navigation.toReversed()) {
     await menu.click()
-    await page.locator('#menu section.mobile-only').getByRole('link', { name, exact: true }).click()
+    await mobileNav.getByRole('link', { name, exact: true }).click()
     await page.waitForURL(origin + base + path)
     assert.equal(await menu.getAttribute('aria-expanded'), 'false')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   }
+  await menu.click()
+  assert.equal(await mobileNav.locator('[aria-current=page]').innerText(), 'Home')
+  await mobileNav.getByRole('link', { name: 'How it works' }).click()
   await page.getByRole('button', { name: 'Notes', exact: true }).click()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await page.getByRole('button', { name: 'After save' }).click()

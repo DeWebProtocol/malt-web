@@ -20,6 +20,7 @@ export default {
   themeConfig: {
     logo: '/visuals/malt-mark.svg',
     nav: [
+      { text: 'Home', link: '/' },
       { text: 'How it works', link: '/how-it-works' },
       { text: 'Storage', link: '/storage' },
       { text: 'Privacy', link: '/privacy' },
