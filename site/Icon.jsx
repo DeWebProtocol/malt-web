@@ -1,6 +1,7 @@
 import React from 'react'
 
 const shapes = {
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-5 5-5 15 0 20 5-5 5-15 0-20Z',
   external: 'M5 19 19 5M6 5h13v13',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   lock: 'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3m4 4v3',

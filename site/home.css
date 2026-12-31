@@ -40,8 +40,43 @@
   margin-right: clamp(35px, 5vw, 80px);
 }
 .site-header nav {
-  gap: clamp(18px, 2.35vw, 38px);
+  gap: clamp(16px, 2vw, 34px);
   margin-right: auto;
+}
+.language-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  padding: 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.language-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.language-picker:focus-within {
+  outline: 2px solid var(--accent);
+}
+.language-picker:hover {
+  background: var(--wash);
+}
+:lang(zh) .home h1,
+:lang(zh) .home h2 {
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+:lang(zh) .intro p {
+  max-width: 680px;
+}
+:lang(zh) .home .eyebrow {
+  letter-spacing: 0.04em;
 }
 .github,
 .search-button,
@@ -1177,17 +1212,17 @@
   font-size: 20px;
   color: var(--ink);
 }
-@media (min-width: 1081px) and (max-width: 1350px) {
+@media (min-width: 1081px) and (max-width: 1440px) {
   .header-inner {
     width: 90%;
     gap: 6px;
     font-size: clamp(14px, 1.2vw, 15px);
   }
   .site-header .brand {
-    margin-right: 20px;
+    margin-right: clamp(15px, 10vw - 100px, 52px);
   }
   .site-header nav {
-    gap: 1.5vw;
+    gap: clamp(15px, 4vw - 30px, 30px);
   }
 }
 @media (max-width: 1100px) {
@@ -1200,6 +1235,12 @@
   }
   .brand {
     margin-right: 20px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1150px), (max-width: 740px) {
+  .language-picker span,
+  .github {
+    display: none;
   }
 }
 @media (max-width: 1080px) {
@@ -1302,8 +1343,8 @@
     margin-left: 5px;
     padding: 8px 11px;
   }
-  .github {
-    display: none;
+  .language-picker {
+    padding: 6px;
   }
   .intro {
     padding: 42px 0 0;
@@ -1488,7 +1529,22 @@
     padding: 14px;
   }
 }
+@media (max-width: 420px) {
+  .launch svg {
+    display: none;
+  }
+  .launch {
+    padding: 8px;
+    margin-left: 0;
+  }
+  .header-inner {
+    gap: 0;
+  }
+}
 @media (max-width: 370px) {
+  .launch {
+    display: none;
+  }
   .architecture .switcher button {
     padding: 7px 9px;
   }
@@ -1500,9 +1556,6 @@
     font-size: 10px;
   }
   .examples i {
-    display: none;
-  }
-  .launch {
     display: none;
   }
   .cta {

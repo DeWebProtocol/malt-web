@@ -1,3 +1,4 @@
+import { useText } from './Language.jsx'
 import React, { useState } from 'react'
 import Icon from './Icon.jsx'
 
@@ -8,23 +9,25 @@ const apps = [
 ]
 
 function AppIcons() {
+  const t = useText()
   return apps.map(({ name, icon }) => (
     <span key={name}>
       <i>
         <Icon name={icon} />
       </i>
-      {name}
+      {t(name)}
     </span>
   ))
 }
 
 // A conceptual example. Each app has its own records, even on the same server.
 export function Ownership() {
+  const t = useText()
   return (
     <div
       className="ownership"
       role="img"
-      aria-label="Apps work with your data. Choose your own storage or MALT storage."
+      aria-label={t('Apps work with your data. Choose your own storage or MALT storage.')}
     >
       <svg className="routes" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true">
         <path d="M165 34H240C330 34 306 130 410 130H500M165 130H500M165 226H240C330 226 306 130 410 130H500M500 130H590C694 130 670 68 760 68H825M590 130C694 130 670 192 760 192H825" />
@@ -43,17 +46,17 @@ export function Ownership() {
       </div>
       <div className="owner">
         <Icon name="person" size={42} />
-        Your data
+        {t('Your data')}
       </div>
       <div className="destinations">
         <span>
           <Icon name="storage" size={25} />
-          Your own storage
+          {t('Your own storage')}
         </span>
-        <small>or</small>
+        <small>{t('or')}</small>
         <span>
           <Icon name="cloud" size={25} />
-          MALT storage
+          {t('MALT storage')}
         </span>
       </div>
     </div>
@@ -75,12 +78,13 @@ function Branches({ separate = false }) {
 }
 
 function UserRoute({ malt }) {
+  const t = useText()
   return (
     <figure className={malt ? 'user-route pooled' : 'user-route'}>
-      <figcaption>{malt ? 'With MALT' : 'Traditional apps'}</figcaption>
+      <figcaption>{malt ? t('With MALT') : t('Traditional apps')}</figcaption>
       <div className="user-node">
         <Icon name="person" size={20} />
-        You
+        {t('You')}
       </div>
       <Branches />
       <div className="user-apps app-icons">
@@ -90,37 +94,40 @@ function UserRoute({ malt }) {
       {malt ? (
         <div className="user-pool">
           <Icon name="storage" size={24} />
-          Your data pool
+          {t('Your data pool')}
         </div>
       ) : (
         <div className="app-servers">
           {apps.map(({ name }) => (
             <span key={name}>
               <Icon name="server" size={22} />
-              {name} server
+              {t(name + ' server')}
             </span>
           ))}
         </div>
       )}
       <p>
         {malt
-          ? 'You choose where all three apps store your data. Each app can access only its own records.'
-          : 'Your notes, tasks and photos are split across three servers. Each app provider controls its own database.'}
+          ? t('You choose where all three apps store your data. Each app can access only its own records.')
+          : t(
+              'Your notes, tasks and photos are split across three servers. Each app provider controls its own database.'
+            )}
       </p>
     </figure>
   )
 }
 
 export function UserView() {
+  const t = useText()
   const [pooled, setPooled] = useState(false)
   return (
     <div className="user-view">
-      <div className="switcher" role="group" aria-label="Compare storage for the same user">
+      <div className="switcher" role="group" aria-label={t('Compare storage for the same user')}>
         <button aria-pressed={!pooled} onClick={() => setPooled(false)}>
-          Traditional apps
+          {t('Traditional apps')}
         </button>
         <button aria-pressed={pooled} onClick={() => setPooled(true)}>
-          With MALT
+          {t('With MALT')}
         </button>
       </div>
       <div aria-live="polite">
@@ -145,9 +152,10 @@ function DataLink({ read, write }) {
 }
 
 export function Comparison({ copy, link }) {
+  const t = useText()
   return (
     <section className="comparison wrap" aria-labelledby="comparison-title">
-      <p className="eyebrow">How it works</p>
+      <p className="eyebrow">{t('How it works')}</p>
       <h2 id="comparison-title">{copy.title}</h2>
       <p className="user-question">{copy.question}</p>
       <div className="user-comparison">
@@ -156,23 +164,23 @@ export function Comparison({ copy, link }) {
       </div>
       <div className="comparison-row">
         <div>
-          <h3>Traditional C/S</h3>
+          <h3>{t('Traditional C/S')}</h3>
           <p>{copy.traditional}</p>
         </div>
         <div className="data-route">
           <strong>
             <Icon name="device" size={28} />
-            Client
+            {t('Client')}
           </strong>
-          <DataLink read="Task API" />
+          <DataLink read={t('Task API')} />
           <strong className="logic">
             <Icon name="server" size={28} />
-            App server
+            {t('App server')}
           </strong>
-          <DataLink read="Read / write" />
+          <DataLink read={t('Read / write')} />
           <strong>
             <Icon name="storage" size={28} />
-            Database
+            {t('Database')}
           </strong>
         </div>
       </div>
@@ -184,19 +192,19 @@ export function Comparison({ copy, link }) {
         <div className="data-route">
           <strong className="logic">
             <Icon name="device" size={28} />
-            App on your device
+            {t('App on your device')}
           </strong>
-          <DataLink read="Read by root + path" write="Commit changes" />
+          <DataLink read={t('Read by root + path')} write={t('Commit changes')} />
           <strong>
             <Icon name="storage" size={28} />
-            Your data pool
+            {t('Your data pool')}
           </strong>
         </div>
       </div>
       <div className="lookup">
         <p>{copy.lookup}</p>
         <a className="more" href={link}>
-          See a task before and after saving <Icon name="arrow" />
+          {t('See a task before and after saving')} <Icon name="arrow" />
         </a>
       </div>
     </section>
@@ -204,25 +212,26 @@ export function Comparison({ copy, link }) {
 }
 
 function Flow({ app, malt }) {
+  const t = useText()
   return (
     <div className={malt ? 'flow malt' : 'flow'}>
-      <h2>{malt ? 'MALT C/Storage' : 'Traditional C/S'}</h2>
+      <h2>{malt ? 'MALT C/Storage' : t('Traditional C/S')}</h2>
       <div className={malt ? 'endpoint logic' : 'endpoint'}>
         <Icon name="device" size={23} />
-        {malt ? 'Your device runs the app logic' : 'Your device shows the interface'}
+        {malt ? t('Your device runs the app logic') : t('Your device shows the interface')}
       </div>
       <div className="operations">
         <svg width="16" viewBox="0 0 16 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M8 2v96M2 9l6-7 6 7M2 91l6 7 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" />
         </svg>
         <div>
-          <strong>{malt ? 'Common storage API' : 'App-specific API'}</strong>
+          <strong>{malt ? t('Common storage API') : t('App-specific API')}</strong>
           <dl>
-            <dt>Read</dt>
+            <dt>{t('Read')}</dt>
             <dd>
               <code>{malt ? 'Resolve(root, path)' : app.read}</code>
             </dd>
-            <dt>Write</dt>
+            <dt>{t('Write')}</dt>
             <dd>
               <code>{malt ? 'Commit(tx)' : app.write}</code>
             </dd>
@@ -231,63 +240,66 @@ function Flow({ app, malt }) {
       </div>
       <div className={malt ? 'endpoint' : 'endpoint logic'}>
         <Icon name={malt ? 'storage' : 'server'} size={23} />
-        {malt ? 'Your data pool' : 'The server runs the app logic'}
+        {malt ? t('Your data pool') : t('The server runs the app logic')}
       </div>
       <p>
         {malt
-          ? 'The Gateway handles storage and access.'
-          : 'The server reads and writes the provider’s database.'}
+          ? t('The Gateway handles storage and access.')
+          : t('The server reads and writes the provider’s database.')}
       </p>
     </div>
   )
 }
 
 function SnapshotRead({ app }) {
+  const t = useText()
   const [saved, setSaved] = useState(false)
   return (
     <section id="root-and-path" className="snapshot-read" aria-labelledby="snapshot-title">
-      <h2 id="snapshot-title">Same path, different root</h2>
+      <h2 id="snapshot-title">{t('Same path, different root')}</h2>
       <p>
-        A root identifies one version of your data. A path finds a record in that version. Switch between
-        snapshots to see what the app reads.
+        {t(
+          'A root identifies one version of your data. A path finds a record in that version. Switch between snapshots to see what the app reads.'
+        )}
       </p>
-      <div className="switcher" role="group" aria-label="Example snapshot">
+      <div className="switcher" role="group" aria-label={t('Example snapshot')}>
         <button aria-pressed={!saved} onClick={() => setSaved(false)}>
-          Before save
+          {t('Before save')}
         </button>
         <button aria-pressed={saved} onClick={() => setSaved(true)}>
-          After save
+          {t('After save')}
         </button>
       </div>
       <dl aria-live="polite" aria-atomic="true">
         <div>
-          <dt>Root</dt>
+          <dt>{t('Root')}</dt>
           <dd>{saved ? 'B' : 'A'}</dd>
         </div>
         <div>
-          <dt>Path</dt>
+          <dt>{t('Path')}</dt>
           <dd>{app.path}</dd>
         </div>
         <div>
-          <dt>Record</dt>
+          <dt>{t('Record')}</dt>
           <dd>{saved ? app.after : app.before}</dd>
         </div>
       </dl>
-      <small>A and B stand for example roots. Studio selects the snapshot for the app.</small>
+      <small>{t('A and B stand for example roots. Studio selects the snapshot for the app.')}</small>
     </section>
   )
 }
 
 export function Architecture({ model }) {
+  const t = useText()
   const [selected, select] = useState(0)
   const app = model.apps[selected]
   return (
     <section id="model" className="architecture" aria-labelledby="model-title">
       <div className="wrap">
-        <p className="eyebrow">How it works</p>
+        <p className="eyebrow">{t('How it works')}</p>
         <h1 id="model-title">{model.title}</h1>
         <p className="model-intro">{model.intro}</p>
-        <div className="switcher" role="group" aria-label="Compare example apps">
+        <div className="switcher" role="group" aria-label={t('Compare example apps')}>
           {model.apps.map(({ name, icon }, i) => (
             <button key={name} aria-pressed={i === selected} onClick={() => select(i)}>
               <Icon name={icon} />
@@ -299,8 +311,8 @@ export function Architecture({ model }) {
           <Flow app={app} />
           <Flow malt />
         </div>
-        <small>Calls shown in pseudocode. Each app uses the same storage operations.</small>
-        <SnapshotRead key={app.name} app={app} />
+        <small>{t('Calls shown in pseudocode. Each app uses the same storage operations.')}</small>
+        <SnapshotRead key={app.icon} app={app} />
       </div>
     </section>
   )
@@ -312,6 +324,7 @@ const lists = {
 }
 
 export function Example() {
+  const t = useText()
   const [person, choose] = useState('Maya')
   const [done, setDone] = useState({ Maya: [1], Leo: [0, 1] })
   function toggle(i) {
@@ -323,9 +336,9 @@ export function Example() {
     <div className="demo">
       <div className="section-title">
         <strong>
-          <Icon name="tasks" size={22} /> Tasks
+          <Icon name="tasks" size={22} /> {t('Tasks')}
         </strong>
-        <div className="switcher" role="group" aria-label="Example user">
+        <div className="switcher" role="group" aria-label={t('Example user')}>
           {Object.keys(lists).map((name) => (
             <button key={name} aria-pressed={person === name} onClick={() => choose(name)}>
               {name}
@@ -334,15 +347,18 @@ export function Example() {
         </div>
       </div>
       <fieldset>
-        <legend>{person}’s list</legend>
+        <legend>
+          {person}
+          {t('’s list')}
+        </legend>
         {lists[person].map((label, i) => (
           <label key={label}>
             <input type="checkbox" checked={done[person].includes(i)} onChange={() => toggle(i)} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </label>
         ))}
       </fieldset>
-      <small>Interactive example · Changes stay on this page</small>
+      <small>{t('Interactive example · Changes stay on this page')}</small>
     </div>
   )
 }

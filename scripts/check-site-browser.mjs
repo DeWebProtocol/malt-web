@@ -19,10 +19,10 @@ const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' }
 )
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'en-US' })
   // Serve the production artifacts with Pages-style clean URLs. The browser
   // must not contact any real site or external verification service.
-  await page.route('**/*', async (route) => {
+  async function serve(route) {
     const url = new URL(route.request().url())
     if (url.origin !== origin || !url.pathname.startsWith(base)) return route.abort()
     let file = url.pathname.slice(base.length) || 'index'
@@ -34,7 +34,8 @@ try {
     } catch {
       await route.fulfill({ status: 404 })
     }
-  })
+  }
+  await page.route('**/*', serve)
   const errors = []
   const routes = pages()
   page.on('pageerror', (err) => errors.push(err.message))
@@ -73,7 +74,7 @@ try {
     navigation.map(([name]) => name)
   )
   assert.equal(await page.locator('h1').innerText(), 'Developers build the apps.\nYou own the data.')
-  for (const width of [1081, 1351, 1280]) {
+  for (const width of [1081, 1151, 1280, 1351, 1440, 1441]) {
     await page.setViewportSize({ width, height: 820 })
     assert.ok(
       await header.evaluate((el) => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1),
@@ -260,11 +261,88 @@ try {
   )
   await page.locator('textarea').first().fill('{}')
   assert.equal(await submit.isDisabled(), true)
+
+  const picker = '.language-picker select'
+  await page.locator(picker).selectOption('zh')
+  await page.locator('html[lang="zh-CN"]').waitFor()
+  assert.equal(await page.locator('textarea').first().inputValue(), '{}')
+  await page.reload()
+  await page.locator('html[lang="zh-CN"]').waitFor()
+  await page.locator(picker).selectOption('auto')
+  await page.locator('html[lang="en-US"]').waitFor()
+
+  const zh = await browser.newPage({ locale: 'zh-CN' })
+  zh.setDefaultTimeout(10000)
+  zh.on('pageerror', (err) => errors.push(err.message))
+  await zh.route('**/*', serve)
+  const language = zh.locator(picker)
+  const localized = zh.locator('html[lang="zh-CN"]')
+  for (const path of routes) {
+    await zh.goto(origin + base + path.slice(1))
+    await localized.waitFor()
+    assert.equal(await language.inputValue(), 'auto')
+    assert.equal(await zh.locator('header nav a').first().innerText(), '首页')
+    const { english, chinese, title } = await zh.evaluate(() => {
+      const data = JSON.parse(document.getElementById('page-data').textContent)
+      const structure = ({ before, after }) => {
+        const doc = new DOMParser().parseFromString(before + after, 'text/html')
+        return {
+          headings: Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6'), (el) => el.id),
+          links: Array.from(doc.links, (el) => el.getAttribute('href')).sort()
+        }
+      }
+      return { english: structure(data), chinese: structure(data.zh), title: data.zh.front.title }
+    })
+    assert.deepEqual(chinese, english, path)
+    if (title) assert.equal(await zh.title(), title + ' | MALT')
+  }
+  await zh.goto(origin + base)
+  await localized.waitFor()
+  assert.match(await zh.locator('h1').innerText(), /数据归你所有/)
+  await zh.locator('.lookup a').click()
+  await zh.waitForURL(origin + base + 'how-it-works#root-and-path')
+  await localized.waitFor()
+  assert.ok(await zh.locator('#root-and-path').evaluate((el) => el.getBoundingClientRect().top < innerHeight))
+  await language.selectOption('en')
+  await zh.locator('header nav').getByText('Developers').click()
+  await zh.waitForURL(origin + base + 'developers')
+  await zh.reload()
+  await zh.waitForFunction((selector) => document.querySelector(selector).value === 'en', picker)
+  assert.equal(await zh.locator('header nav [aria-current=page]').innerText(), 'Developers')
+  await language.selectOption('auto')
+  await localized.waitFor()
+  await zh.getByRole('button', { name: '搜索文档' }).click()
+  await zh.getByRole('searchbox').fill('端到端加密')
+  await zh.locator('.search-box a').first().click()
+  await localized.waitFor()
+  await zh.setViewportSize({ width: 390, height: 844 })
+  await zh.locator('header .brand').click()
+  await localized.waitFor()
+  assert.equal(await zh.evaluate(() => document.documentElement.scrollWidth), 390)
+  await language.selectOption('en')
+  await zh.locator('html[lang="en-US"]').waitFor()
+  await language.selectOption('auto')
+  await localized.waitFor()
+
+  const updateLanguages = (locales) =>
+    zh.evaluate((languages) => {
+      Object.defineProperty(navigator, 'languages', { value: languages, configurable: true })
+      window.dispatchEvent(new Event('languagechange'))
+    }, locales)
+  await updateLanguages(['fr-FR'])
+  await zh.locator('html[lang="en-US"]').waitFor()
+  await updateLanguages(['fr-FR', 'zh-Hans', 'en-US'])
+  await localized.waitFor()
+  await language.selectOption('zh')
+  await updateLanguages(['en-GB'])
+  assert.equal(await zh.locator('html').getAttribute('lang'), 'zh-CN')
+  await language.selectOption('auto')
+  await zh.locator('html[lang="en-US"]').waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'Chrome checked',
     routes.length,
-    'routes, local links, Studio previews, search, mobile navigation and proof verification.'
+    'routes in English and Chinese, language preferences, local links, Studio previews, search, mobile navigation and proof verification.'
   )
 } finally {
   await browser.close()

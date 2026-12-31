@@ -52,6 +52,6 @@ evidence authenticates element-index bounds, count, an optional metadata CID
 and ordered chunk CIDs. The client verifies its CID-bound application geometry,
 hashes fetched chunks and assembles the requested byte interval.
 
-The [frozen harness record](/docs/evaluation#frozen-v0-0-5-harness) remains
+The [frozen harness record](/docs/evaluation#frozen-v005-harness) remains
 historical provenance. Its schemas, commands and results must not be relabeled
 as current measurements.

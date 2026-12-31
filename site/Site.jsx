@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { LanguageProvider, LanguagePicker, useLanguage, useText } from './Language.jsx'
 import config, { href } from './config.js'
 import Home, { StudioTour, Topic } from './Home.jsx'
 import Icon from './Icon.jsx'
@@ -7,14 +8,16 @@ import { Resolve, Verify } from './tools/Tools.jsx'
 const { nav, sidebar, logo, footer, editLink } = config.themeConfig
 
 function Search({ base }) {
+  const t = useText()
   const dialog = useRef(null)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState([])
   const [error, setError] = useState(false)
   const terms = query.trim().toLowerCase().split(/\s+/)
-  const results = index.filter((page) =>
-    terms.every((term) => (page.title + ' ' + page.text).toLowerCase().includes(term))
-  )
+  const lang = useLanguage()
+  const results = index
+    .map((item) => (lang === 'zh' ? { path: item.path, ...item.zh } : item))
+    .filter((page) => terms.every((term) => (page.title + ' ' + page.text).toLowerCase().includes(term)))
   function open() {
     dialog.current.showModal()
     dialog.current.querySelector('input').focus()
@@ -42,15 +45,15 @@ function Search({ base }) {
       <button
         className="search-button"
         onClick={open}
-        aria-label="Search documentation"
-        title="Search documentation (Ctrl or ⌘ K)"
+        aria-label={t('Search documentation')}
+        title={t('Search documentation (Ctrl or ⌘ K)')}
       >
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
           <circle cx="8" cy="8" r="6" />
           <path d="m13 13 5 5" />
         </svg>
       </button>
-      <dialog ref={dialog} aria-label="Search documentation" className="search-box">
+      <dialog ref={dialog} aria-label={t('Search documentation')} className="search-box">
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -61,17 +64,17 @@ function Search({ base }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search terms"
-            placeholder="Search documentation"
+            aria-label={t('Search terms')}
+            placeholder={t('Search documentation')}
           />
           <button type="button" onClick={() => dialog.current.close()}>
-            Close
+            {t('Close')}
           </button>
         </form>
         {error ? (
-          <p>Search is unavailable. Try again.</p>
+          <p>{t('Search is unavailable. Try again.')}</p>
         ) : (
-          index.length > 0 && !results.length && <p>No results</p>
+          index.length > 0 && !results.length && <p>{t('No results')}</p>
         )}
         {results.map((page) => {
           const start = Math.max(0, page.text.toLowerCase().indexOf(terms[0]) - 40)
@@ -88,6 +91,7 @@ function Search({ base }) {
 }
 
 function Navigation({ page: { path, base, front } }) {
+  const t = useText()
   const [expanded, setExpanded] = useState(false)
   const [dark, setDark] = useState(false)
   useEffect(() => setDark(document.documentElement.classList.contains('dark')), [])
@@ -105,7 +109,7 @@ function Navigation({ page: { path, base, front } }) {
       onClick={() => setExpanded(false)}
       aria-current={link === path ? 'page' : undefined}
     >
-      {text}
+      {t(text)}
       {link.startsWith('https:') && <span aria-hidden="true"> ↗</span>}
     </a>
   )
@@ -117,9 +121,10 @@ function Navigation({ page: { path, base, front } }) {
             <img width="34" height="34" alt="" src={href(base, logo)} />
             MALT
           </a>
-          <nav aria-label="Main">{nav.map(link)}</nav>
+          <nav aria-label={t('Main')}>{nav.map(link)}</nav>
           <Search base={base} />
-          <button className="scheme" aria-label="Dark theme" aria-pressed={dark} onClick={toggle}>
+          <LanguagePicker />
+          <button className="scheme" aria-label={t('Dark theme')} aria-pressed={dark} onClick={toggle}>
             <Icon name={dark ? 'sun' : 'moon'} size={19} />
           </button>
           <a className="github" href="https://github.com/DeWebProtocol" aria-label="GitHub">
@@ -128,11 +133,11 @@ function Navigation({ page: { path, base, front } }) {
             </svg>
           </a>
           <a className="launch" href="https://gateway.deweb.world">
-            Open Studio <Icon name="external" size={15} />
+            {t('Open Studio')} <Icon name="external" size={15} />
           </a>
           <button
             className="menu-toggle"
-            aria-label={expanded ? 'Close menu' : 'Menu'}
+            aria-label={expanded ? t('Close menu') : t('Menu')}
             aria-expanded={expanded}
             aria-controls="menu"
             onClick={() => setExpanded(!expanded)}
@@ -144,12 +149,12 @@ function Navigation({ page: { path, base, front } }) {
       <nav
         id="menu"
         className={'sidebar' + (expanded ? ' expanded' : '') + (front.layout ? ' mobile-only' : '')}
-        aria-label="Documentation"
+        aria-label={t('Documentation')}
       >
         <section className="mobile-only">{nav.map(link)}</section>
         {sidebar.map(({ text, items }) => (
           <section key={text}>
-            <strong>{text}</strong>
+            <strong>{t(text)}</strong>
             {items.map(link)}
           </section>
         ))}
@@ -159,6 +164,7 @@ function Navigation({ page: { path, base, front } }) {
 }
 
 function Article({ page }) {
+  const t = useText()
   const { before, after, base, path, front, file, toc } = page
   const items = [
     ...new Map(
@@ -178,20 +184,20 @@ function Article({ page }) {
         {Tool && <Tool base={base} />}
         {after && <div dangerouslySetInnerHTML={{ __html: after }} />}
         {path === '/404' ? (
-          <a href={base}>Back to home</a>
+          <a href={base}>{t('Back to home')}</a>
         ) : (
           <a className="edit" href={editLink.pattern.replace(':path', file)}>
-            {editLink.text} ↗
+            {t(editLink.text)} ↗
           </a>
         )}
         {index >= 0 && (
-          <nav className="pager" aria-label="Previous and next pages">
+          <nav className="pager" aria-label={t('Previous and next pages')}>
             {[items[index - 1], items[index + 1]].map(
               (item, i) =>
                 item && (
                   <a key={item.link} href={href(base, item.link)}>
-                    <small>{i ? 'Next page →' : '← Previous page'}</small>
-                    {item.text}
+                    <small>{i ? t('Next page →') : t('← Previous page')}</small>
+                    {t(item.text)}
                   </a>
                 )
             )}
@@ -199,8 +205,8 @@ function Article({ page }) {
         )}
       </article>
       {!!toc.length && (
-        <nav className="toc" aria-label="On this page">
-          <strong>On this page</strong>
+        <nav className="toc" aria-label={t('On this page')}>
+          <strong>{t('On this page')}</strong>
           {toc.map((item) => (
             <a href={'#' + item.id} key={item.id}>
               {item.title}
@@ -213,11 +219,26 @@ function Article({ page }) {
 }
 
 export default function Site({ page }) {
+  return (
+    <LanguageProvider>
+      <SiteContent source={page} />
+    </LanguageProvider>
+  )
+}
+
+function SiteContent({ source }) {
+  const t = useText()
+  const lang = useLanguage()
+  const page = lang === 'zh' ? { ...source, ...source.zh } : source
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en-US'
+    document.title = page.front.title ? page.front.title + ' | MALT' : 'MALT'
+  }, [lang, page.front.title])
   const Page = { home: Home, topic: Topic }[page.front.layout] || Article
   return (
     <>
       <a className="skip" href="#main">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <Navigation page={page} />
       <Page page={page} />
@@ -227,10 +248,10 @@ export default function Site({ page }) {
             <a href={page.base} className="brand">
               <img width="28" height="24" alt="" src={href(page.base, logo)} /> MALT
             </a>
-            <nav aria-label="Footer">
+            <nav aria-label={t('Footer')}>
               {footer.map(({ link, text }) => (
                 <a key={link} href={href(page.base, link)}>
-                  {text}
+                  {t(text)}
                   {link.startsWith('https:') && ' ↗'}
                 </a>
               ))}

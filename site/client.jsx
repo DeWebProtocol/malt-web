@@ -15,7 +15,6 @@ if (data) {
   fetch(base + 'content.json?path=' + encodeURIComponent(path))
     .then((res) => res.json())
     .then((page) => {
-      document.title = page.front.title ? page.front.title + ' | MALT' : 'MALT'
       createRoot(root).render(<Site page={page} />)
     })
 }

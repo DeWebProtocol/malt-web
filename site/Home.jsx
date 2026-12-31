@@ -1,9 +1,11 @@
+import { useText } from './Language.jsx'
 import React, { useRef, useState } from 'react'
 import Icon from './Icon.jsx'
 import { Ownership, Architecture, Comparison, Example, UserView } from './Ownership.jsx'
 import { href } from './config.js'
 
 export function StudioTour({ base, tour }) {
+  const t = useText()
   const [selected, select] = useState(0)
   const dialog = useRef(null)
   const step = tour[selected]
@@ -11,7 +13,7 @@ export function StudioTour({ base, tour }) {
   return (
     <>
       <section className="showcase">
-        <div className="switcher" role="group" aria-label="Studio preview">
+        <div className="switcher" role="group" aria-label={t('Studio preview')}>
           {tour.map(({ name }, i) => (
             <button key={name} aria-pressed={selected === i} onClick={() => select(i)}>
               {name}
@@ -22,32 +24,33 @@ export function StudioTour({ base, tour }) {
         <button
           className="preview"
           onClick={() => dialog.current.showModal()}
-          aria-label="Enlarge Studio preview"
+          aria-label={t('Enlarge Studio preview')}
         >
           <img
             src={src}
             loading="lazy"
             width="1755"
             height="1050"
-            alt={'Studio ' + step.name + ' with sample data'}
+            alt={t('Studio screenshot with sample data') + ' · ' + step.name}
           />
           <span>
             <Icon name="expand" />
           </span>
         </button>
-        <dialog ref={dialog} className="zoom" aria-label="Studio screenshot with sample data">
-          <button onClick={() => dialog.current.close()} aria-label="Close preview">
+        <dialog ref={dialog} className="zoom" aria-label={t('Studio screenshot with sample data')}>
+          <button onClick={() => dialog.current.close()} aria-label={t('Close preview')}>
             <Icon name="close" />
           </button>
-          <img src={src} loading="lazy" alt={'Studio ' + step.name + ' with sample data'} />
+          <img src={src} loading="lazy" alt={t('Studio screenshot with sample data') + ' · ' + step.name} />
         </dialog>
-        <small>Studio preview with sample data</small>
+        <small>{t('Studio preview with sample data')}</small>
       </section>
       <section>
-        <h2>One app, separate lists</h2>
+        <h2>{t('One app, separate lists')}</h2>
         <p>
-          Two people can use the same task app and each keep their own records. Check off a task for Maya,
-          then switch to Leo to see his list.
+          {t(
+            'Two people can use the same task app and each keep their own records. Check off a task for Maya, then switch to Leo to see his list.'
+          )}
         </p>
         <Example />
       </section>
@@ -56,6 +59,7 @@ export function StudioTour({ base, tour }) {
 }
 
 function Snippet({ code }) {
+  const t = useText()
   const [status, setStatus] = useState('Copy')
   async function copy() {
     try {
@@ -71,7 +75,7 @@ function Snippet({ code }) {
       <div>
         <span>main.js</span>
         <button onClick={copy} aria-live="polite">
-          <Icon name={status === 'Copied' ? 'check' : 'copy'} size={15} /> {status}
+          <Icon name={status === 'Copied' ? 'check' : 'copy'} size={15} /> {t(status)}
         </button>
       </div>
       <pre>
@@ -92,32 +96,33 @@ function Snippet({ code }) {
 }
 
 function StudioDiagram() {
+  const t = useText()
   return (
-    <figure className="studio-diagram" aria-label="How MALT Studio saves a task">
+    <figure className="studio-diagram" aria-label={t('How MALT Studio saves a task')}>
       <div className="studio-frame">
         <div className="frame-title">
-          <Icon name="device" size={21} /> MALT Studio <span>In your browser</span>
+          <Icon name="device" size={21} /> MALT Studio <span>{t('In your browser')}</span>
         </div>
         <div className="layer">
           <Icon name="tasks" size={24} />
-          <strong>Task app</strong>
-          <span>Updates a task via the Studio SDK</span>
+          <strong>{t('Task app')}</strong>
+          <span>{t('Updates a task via the Studio SDK')}</span>
         </div>
         <div className="layer runtime">
           <Icon name="lock" size={24} />
           <strong>MALT Runtime</strong>
-          <span>Checks the app’s permissions</span>
+          <span>{t('Checks the app’s permissions')}</span>
         </div>
         <div className="layer sdk">
           <Icon name="code" size={24} />
           <strong>MALT SDK</strong>
-          <span>Verifies reads and prepares writes</span>
+          <span>{t('Verifies reads and prepares writes')}</span>
         </div>
       </div>
       <div className="layer target">
         <Icon name="storage" size={24} />
-        <strong>Your data pool</strong>
-        <span>Your own storage or MALT storage</span>
+        <strong>{t('Your data pool')}</strong>
+        <span>{t('Your own storage or MALT storage')}</span>
       </div>
     </figure>
   )
@@ -130,6 +135,7 @@ export default function Home({
     before
   }
 }) {
+  const t = useText()
   return (
     <main id="main" className="home">
       <section className="hero">
@@ -166,15 +172,15 @@ export default function Home({
         <div className="wrap">
           <Icon name="lock" size={32} />
           <div>
-            <h2>Only you can unlock your encrypted files</h2>
+            <h2>{t('Only you can unlock your encrypted files')}</h2>
             <p>
-              MALT Extension encrypts files on your device before upload. With your recovery key kept private,
-              neither MALT nor app developers can read them. Ordinary Studio app records are outside this
-              protection.
+              {t(
+                'MALT Extension encrypts files on your device before upload. With your recovery key kept private, neither MALT nor app developers can read them. Ordinary Studio app records are outside this protection.'
+              )}
             </p>
           </div>
           <a className="more" href={href(base, '/privacy')}>
-            How encryption works <Icon name="arrow" />
+            {t('How encryption works')} <Icon name="arrow" />
           </a>
         </div>
       </section>
