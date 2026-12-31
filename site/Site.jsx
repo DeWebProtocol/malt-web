@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import config, { href } from './config.js'
-import Home from './Home.jsx'
+import Home, { StudioTour } from './Home.jsx'
 import Icon from './Icon.jsx'
 import { Resolve, Verify } from './tools/Tools.jsx'
 
@@ -174,7 +174,8 @@ function Article({ page }) {
     <main id="main" className={'document' + (front.layout === 'page' ? ' wide' : '')}>
       <article>
         <div dangerouslySetInnerHTML={{ __html: before }} />
-        {Tool && <Tool base={base} />}
+        {front.tour && <StudioTour base={base} tour={front.tour} />}
+          {Tool && <Tool base={base} />}
         {after && <div dangerouslySetInnerHTML={{ __html: after }} />}
         {path === '/404' ? (
           <a href={base}>Back to home</a>

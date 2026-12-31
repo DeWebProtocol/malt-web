@@ -2,7 +2,7 @@ export const href = (base, path) => (path.startsWith('/') ? base + path.slice(1)
 
 export default {
   title: 'MALT',
-  description: 'Store files and build apps with MALT. Verify data on your own device, wherever it’s hosted.',
+  description: 'Developers build apps with the MALT data model. You own your data and choose where to store it.',
   lang: 'en-US',
   cleanUrls: true,
   head: [
@@ -13,16 +13,17 @@ export default {
       'meta',
       {
         property: 'og:description',
-        content: 'Store files and build apps with MALT. Verify data on your own device, wherever it’s hosted.'
+        content: 'Developers build apps with the MALT data model. You own your data and choose where to store it.'
       }
     ]
   ],
   themeConfig: {
     logo: '/visuals/malt-mark.svg',
     nav: [
-      { text: 'Products', link: '/#products' },
+      { text: 'How it works', link: '/#model' },
+      { text: 'Storage', link: '/#storage' },
+      { text: 'Privacy', link: '/#privacy' },
       { text: 'Developers', link: '/#developers' },
-      { text: 'Technology', link: '/#technology' },
       { text: 'Research', link: '/#research' },
       { text: 'Docs', link: '/overview' }
     ],
@@ -32,9 +33,10 @@ export default {
         items: [{ text: 'MALT Design Overview', link: '/overview' }]
       },
       {
-        text: 'Managed Service',
+        text: 'Using MALT',
         items: [
-          { text: 'MALT Studio', link: 'https://gateway.deweb.world' },
+          { text: 'Get started with Studio', link: '/studio' },
+          { text: 'Build a Studio app', link: '/docs/apps' },
           { text: 'MALT Extension', link: '/extension' },
           { text: 'Service Boundary', link: '/service' }
         ]

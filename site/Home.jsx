@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import Icon from './Icon.jsx'
-import Wave from './Wave.jsx'
+import { Ownership, Example } from './Ownership.jsx'
 import { href } from './config.js'
 
 function Links({ items, base }) {
@@ -23,25 +23,19 @@ function Links({ items, base }) {
   )
 }
 
-function StudioTour({ base, tour }) {
+export function StudioTour({ base, tour }) {
   const [selected, select] = useState(0)
   const dialog = useRef(null)
   const step = tour[selected]
   const src = base + 'visuals/studio-' + step.image + '.png'
   return (
-    <section className="showcase wrap" id="products">
-      <div className="section-title">
-        <div>
-          <p className="eyebrow">MALT Studio</p>
-          <h2>Explore your workspace</h2>
-        </div>
-        <div className="switcher" role="group" aria-label="Studio preview">
-          {tour.map(({ name }, i) => (
-            <button key={name} aria-pressed={selected === i} onClick={() => select(i)}>
-              {name}
-            </button>
-          ))}
-        </div>
+    <section className="showcase">
+      <div className="switcher" role="group" aria-label="Studio preview">
+        {tour.map(({ name }, i) => (
+          <button key={name} aria-pressed={selected === i} onClick={() => select(i)}>
+            {name}
+          </button>
+        ))}
       </div>
       <p aria-live="polite">{step.text}</p>
       <button
@@ -87,18 +81,18 @@ function Developer({ base, code }) {
       <div className="wrap split">
         <div>
           <p className="eyebrow">Developers</p>
-          <h2>Build with the MALT SDK</h2>
+          <h2>Build a task app</h2>
           <p>
-            Create an in-memory Bucket in your browser. Explore branches and test your app without a Gateway
-            account.
+            Define a task once. Your code reads and updates the current user’s records through the Studio SDK.
+            You can ship the same app to everyone without collecting their lists on your own server.
           </p>
-          <a className="cta" href={base + 'docs/sdk'}>
-            Read the SDK guide <Icon name="arrow" />
+          <a className="cta" href={base + 'docs/apps'}>
+            Try the tutorial <Icon name="arrow" />
           </a>
         </div>
         <div className="snippet">
           <div>
-            <span>quickstart.ts</span>
+            <span>task.js</span>
             <button onClick={copy} aria-live="polite">
               <Icon name={status === 'Copied' ? 'check' : 'copy'} size={15} /> {status}
             </button>
@@ -123,18 +117,16 @@ function Developer({ base, code }) {
 }
 
 export default function Home({ page: { base, front, code } }) {
-  const { hero, features, tour, products } = front
+  const { hero, features } = front
   return (
     <main id="main" className="home">
       <section className="hero">
         <div className="wrap">
           <div className="intro">
             <h1>
-              Your data.
+              {hero.title}
               <br />
-              Independently
-              <br />
-              <em>verifiable.</em>
+              <em>{hero.emphasis}</em>
             </h1>
             <p>{hero.tagline}</p>
             <div className="actions">
@@ -146,7 +138,7 @@ export default function Home({ page: { base, front, code } }) {
               ))}
             </div>
           </div>
-          <Wave />
+          <Ownership />
         </div>
       </section>
       <div className="benefits">
@@ -154,38 +146,82 @@ export default function Home({ page: { base, front, code } }) {
           <Links items={features} base={base} />
         </div>
       </div>
-      <StudioTour base={base} tour={tour} />
-      <div className="wrap">
-        <Links items={products} base={base} />
-      </div>
-      <Developer base={base} code={code} />
-      <section className="wrap split principle" id="technology">
+      <section className="wrap split" id="model">
         <div>
-          <p className="eyebrow">Technology</p>
-          <h2>How verification works</h2>
-          <p>Suppose you open a photo from a backup. How do you know it’s the file you saved at that path?</p>
-          <a className="more" href={base + 'tools/verify'}>
-            Verify a proof <Icon name="arrow" />
-          </a>
-          <a className="more" href={base + 'tools/resolve'}>
-            Resolve a path <Icon name="arrow" />
+          <p className="eyebrow">The data model</p>
+          <h2>One app. Two people. Separate lists.</h2>
+          <p>
+            A developer defines a task with a title and a checkbox. Maya and Leo install the same app. Each
+            gets a separate list that the app reads and updates in their browser.
+          </p>
+          <p>Check off a task for Maya, then switch to Leo. His list stays the same.</p>
+          <a className="more" href={base + 'studio'}>
+            See how Studio works <Icon name="arrow" />
           </a>
         </div>
-        <ol>
-          <li>
-            <strong>Choose a snapshot</strong>Start with a root you trust. It identifies a specific version of
-            your data.
-          </li>
-          <li>
-            <strong>Check the path</strong>Your device checks the server’s proof against that root and the
-            path you requested.
-          </li>
-          <li>
-            <strong>Check the bytes</strong>Your device checks the downloaded blocks against the content IDs
-            from the verified result.
-          </li>
-        </ol>
+        <Example />
       </section>
+      <section id="storage" className="storage">
+        <div className="wrap split">
+          <div>
+            <p className="eyebrow">Storage</p>
+            <h2>You choose where your data lives</h2>
+            <p>
+              Developers write their apps against the MALT data model. You decide who runs the storage behind
+              it.
+            </p>
+          </div>
+          <div className="options">
+            <div>
+              <Icon name="server" size={26} />
+              <h3>Run your own server</h3>
+              <p>Host a MALT Gateway on infrastructure you manage. You handle storage, access and backups.</p>
+              <a className="more" href={base + 'docs/runtime#gateway'}>
+                Explore self-hosting <Icon name="arrow" />
+              </a>
+            </div>
+            <div>
+              <Icon name="cloud" size={26} />
+              <h3>Let MALT host it</h3>
+              <p>Open Studio and use MALT’s storage service without setting up a server.</p>
+              <a className="more" href="https://gateway.deweb.world">
+                Open Studio <Icon name="external" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="wrap split" id="privacy">
+        <div>
+          <p className="eyebrow">Privacy</p>
+          <h2>Your data should be yours alone to read</h2>
+          <p>
+            MALT Extension encrypts files on your device before upload. As long as you alone hold the recovery
+            key, neither MALT nor app developers can decrypt those files.
+          </p>
+          <a className="more" href={base + 'extension#manage-encrypted-files'}>
+            Encrypt your files <Icon name="arrow" />
+          </a>
+        </div>
+        <div className="answers">
+          <h3>What can MALT see?</h3>
+          <p>
+            For encrypted files, the storage provider sees ciphertext and metadata such as sizes and activity.
+            It never receives your recovery key.
+          </p>
+          <h3>What can an app developer see?</h3>
+          <p>
+            Publishing an app gives its developer no access to your encrypted files. The extension keeps
+            decrypted contents out of Studio.
+          </p>
+          <h3>Are all app records encrypted?</h3>
+          <p>
+            Ordinary Studio records are not end-to-end encrypted. The app you run can read its records. Use
+            non-sensitive data for now.
+          </p>
+        </div>
+      </section>
+      <Developer base={base} code={code} />
       <section className="research" id="research">
         <div className="wrap">
           <p className="eyebrow">Research</p>
@@ -206,7 +242,7 @@ export default function Home({ page: { base, front, code } }) {
       </section>
       <div className="wrap closing">
         <h2>Try MALT</h2>
-        <a className="cta" href={hero.actions[0].link}>
+        <a className="cta" href="https://gateway.deweb.world">
           Open Studio <Icon name="external" />
         </a>
       </div>

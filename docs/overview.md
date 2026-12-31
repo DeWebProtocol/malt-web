@@ -1,24 +1,23 @@
 # MALT Design Overview
 
-MALT is a user-controlled local data runtime for structured data. It runs on
-the user's device, owns keys and accepted roots, and keeps application access
-separate from the storage or network system that supplies bytes and proofs.
-
-MALT Core authenticates relationships at arc granularity after an application
-adapter normalizes them into graph-shaped nodes and relations. Immutable
-payload objects remain ordinary CAS content identified by CIDs,
-vector-commitment (VC) backends commit to typed relations, and execution/access
-components locate and serve results without entering the correctness trust
-boundary.
+MALT defines a common data model for apps. Developers decide how to
+represent information such as tasks, notes and photos. Each user keeps
+their own records and can use a self-hosted server or MALT’s storage service.
 
 ## Get started
 
-- [Open MALT Studio](https://gateway.deweb.world) to browse files and inspect a proof.
-- [Try the JavaScript SDK](/docs/sdk) to create a local Bucket without an account.
-- [Verify a proof](/tools/verify) against a root and query you select.
-- [Read the research](/narrative/problem) for the design and evaluation.
+- [Use Studio](/studio) to install an app and inspect your own records.
+- [Build a Studio app](/docs/apps) to try the data model with a task list.
+- [Encrypt files with MALT Extension](/extension) to keep their contents private.
+  Ordinary Studio records are not end-to-end encrypted.
+- [Choose a storage service](/service) or explore the [local runtime](/docs/runtime).
 
 ## Implementation
+
+MALT Core represents data as a graph of named relationships. Clients can
+check that a server returned the expected records for a particular version
+using [proofs](/docs/prooflists). File contents can live separately from
+the relationships that organize them.
 
 The current source path separates typed authentication in `malt-core`, service
 persistence in `gateway`, and user-controlled trust, daemon and UnixFS behavior

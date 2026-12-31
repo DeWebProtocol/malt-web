@@ -48,12 +48,12 @@ export function pageData(path, base) {
   const [before, after] = body
     .split('<!-- tool -->')
     .map((part) => markdown.render(part).replace(/(href|src)="\/(?!\/)/g, '$1="' + base))
-  // Keep the homepage example identical to the local Bucket tutorial.
+  // Keep the homepage example identical to the Studio app tutorial.
   let code
   if (front.layout === 'home') {
-    const sdk = readFileSync(new URL('docs/sdk.md', docs), 'utf8').replaceAll('\r\n', '\n')
-    code = sdk.match(/## Try a local Bucket[\s\S]*?```ts\n([\s\S]*?)\n```/)?.[1]
-    if (!code) throw new Error('Missing local Bucket example in docs/sdk.md')
+    const sdk = readFileSync(new URL('docs/apps.md', docs), 'utf8').replaceAll('\r\n', '\n')
+    code = sdk.match(/## Model a task[\s\S]*?```js\n([\s\S]*?)\n```/)?.[1]
+    if (!code) throw new Error('Missing task example in docs/apps.md')
   }
   return { path, base, front, file, toc, code, before, after: after ?? '' }
 }
@@ -66,8 +66,10 @@ export function searchIndex(base) {
       const text = (
         front.layout === 'home'
           ? [
+              front.hero.title,
+              front.hero.emphasis,
               front.hero.tagline,
-              ...[...front.features, ...front.products].map((p) => p.title + ' ' + p.details)
+              ...front.features.map((p) => p.title + ' ' + p.details)
             ].join(' ')
           : before + after
       )

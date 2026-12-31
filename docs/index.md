@@ -1,48 +1,27 @@
 ---
 layout: home
 hero:
-  tagline: Store files and build apps with MALT. Verify your data on your own device, wherever it’s hosted.
+  title: Developers build the apps.
+  emphasis: You own the data.
+  tagline: MALT defines a common data model for apps. Store your data on your own server or with MALT. Protect private files with end-to-end encryption in MALT Extension.
   actions:
-    - text: Open Studio
-      link: https://gateway.deweb.world
-      icon: external
-    - text: Start building
-      link: /docs/sdk
+    - text: Build an app
+      link: /docs/apps
+      icon: arrow
+    - text: Explore Studio
+      link: /studio
       icon: arrow
 features:
-  - title: Local verification
-    icon: shield
-    details: Check files and proofs on your device without trusting the server.
-    link: /tools/verify
-  - title: User control
-    icon: key
-    details: Keep keys on your device and choose which snapshots to trust.
-    link: /extension
-  - title: Flexible storage
-    icon: layers
-    details: Use local storage, connect to a gateway, or combine both.
-    link: /docs/runtime
-tour:
-  - name: Files
-    image: files
-    text: Browse folders and upload files to a Bucket, a workspace with its own version history.
-  - name: Buckets
-    image: buckets
-    text: Organize projects in separate Buckets and open encrypted files in MALT Extension.
-  - name: Verification
-    image: proof
-    text: Inspect the current snapshot and request a portable proof to check in the browser.
-products:
-  - title: Extension
-    icon: puzzle
-    details: Approve signatures and manage encrypted files in Chromium.
-    link: /extension
-  - title: Studio Apps
+  - title: One data model
     icon: grid
-    details: Build an app with its own data in each user’s Bucket.
-    link: https://github.com/DeWebProtocol/malt-web/tree/react/studio-apps
-  - title: Local runtime
-    icon: terminal
-    details: Run the CLI and daemon to sync files and manage trusted snapshots.
-    link: /docs/runtime
+    details: Developers define how a task, a note or a photo fits into their app.
+    link: /#model
+  - title: Your choice of storage
+    icon: layers
+    details: Run your own server or use storage hosted by MALT.
+    link: /#storage
+  - title: End-to-end encrypted files
+    icon: key
+    details: Use MALT Extension to encrypt files on your device. Only you hold the key.
+    link: /#privacy
 ---

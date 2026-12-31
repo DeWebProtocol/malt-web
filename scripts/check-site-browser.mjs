@@ -57,14 +57,24 @@ try {
   }
   await visit('')
   // Check section targets after hydration, including the Pages base path.
-  for (const id of ['products', 'developers', 'technology', 'research']) {
+  for (const id of ['model', 'storage', 'privacy', 'developers', 'research']) {
     const link = page.locator('header nav a[href="' + base + '#' + id + '"]')
     await link.click()
     await page.waitForURL(origin + base + '#' + id)
     assert.ok(await page.locator('#' + id).evaluate((el) => el.getBoundingClientRect().top < innerHeight))
   }
-  assert.equal(await page.getByText('Start building', { exact: true }).getAttribute('href'), base + 'docs/sdk')
-  assert.match(await page.locator('.snippet code').textContent(), /provider\.memory\(\)/)
+  assert.equal(await page.getByText('Build an app', { exact: true }).getAttribute('href'), base + 'docs/apps')
+  assert.match(await page.locator('.snippet code').textContent(), /studio\.data\.put/)
+  assert.doesNotMatch(await page.locator('#main').innerText(), /Bucket|ProofList/i)
+  const mayaTask = page.getByRole('checkbox', { name: 'Plan a weekend hike' })
+  await mayaTask.check()
+  await page.getByRole('button', { name: 'Leo' }).click()
+  assert.equal(await mayaTask.count(), 0)
+  await page.getByRole('checkbox', { name: 'Set the table' }).check()
+  await page.getByRole('button', { name: 'Maya' }).click()
+  assert.ok(await mayaTask.isChecked())
+  await page.getByText('Explore Studio', { exact: true }).click()
+  await page.waitForURL(origin + base + 'studio')
   for (const [label, image] of [['Buckets', 'buckets'], ['Verification', 'proof'], ['Files', 'files']]) {
     const button = page.getByRole('button', { name: label, exact: true })
     await button.click()
@@ -86,8 +96,8 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   const menu = page.getByRole('button', { name: 'Menu' })
   await menu.click()
-  await page.getByRole('link', { name: 'Products', exact: true }).click()
-  await page.waitForURL(origin + base + '#products')
+  await page.getByRole('link', { name: 'How it works', exact: true }).click()
+  await page.waitForURL(origin + base + '#model')
   assert.equal(await menu.getAttribute('aria-expanded'), 'false')
   await menu.click()
   await page.getByRole('link', { name: 'Verify Result' }).click()
