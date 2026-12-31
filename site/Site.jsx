@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import config from './config.js'
+import config, { href } from './config.js'
+import Home from './Home.jsx'
+import Icon from './Icon.jsx'
 import { Resolve, Verify } from './tools/Tools.jsx'
 
-const { nav, sidebar, logo, footer, editLink, socialLinks } = config.themeConfig
-const href = (base, path) => (path.startsWith('/') ? base + path.slice(1) : path)
+const { nav, sidebar, logo, footer, editLink } = config.themeConfig
 
 function Search({ base }) {
   const dialog = useRef(null)
@@ -38,13 +39,16 @@ function Search({ base }) {
   })
   return (
     <>
-      <button className="search-button" onClick={open} aria-label="Search documentation">
+      <button
+        className="search-button"
+        onClick={open}
+        aria-label="Search documentation"
+        title="Search documentation (Ctrl or ⌘ K)"
+      >
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
           <circle cx="8" cy="8" r="6" />
           <path d="m13 13 5 5" />
         </svg>
-        <span>Search</span>
-        <kbd>Ctrl K</kbd>
       </button>
       <dialog ref={dialog} aria-label="Search documentation" className="search-box">
         <form
@@ -95,7 +99,12 @@ function Navigation({ page: { path, base, front } }) {
     } catch {}
   }
   const link = ({ text, link }) => (
-    <a key={link} href={href(base, link)} aria-current={link === path ? 'page' : undefined}>
+    <a
+      key={link}
+      href={href(base, link)}
+      onClick={() => setExpanded(false)}
+      aria-current={link === path ? 'page' : undefined}
+    >
       {text}
       {link.startsWith('https:') && <span aria-hidden="true"> ↗</span>}
     </a>
@@ -103,23 +112,34 @@ function Navigation({ page: { path, base, front } }) {
   return (
     <>
       <header className="site-header">
-        <a className="brand" href={base}>
-          <img width="26" height="26" alt="" src={href(base, logo)} />
-          MALT
-        </a>
-        <Search base={base} />
-        <nav aria-label="Main">{nav.map(link)}</nav>
-        <button className="scheme" aria-label="Dark theme" aria-pressed={dark} onClick={toggle}>
-          {dark ? '☾' : '☼'}
-        </button>
-        <button
-          className="menu-toggle"
-          aria-expanded={expanded}
-          aria-controls="menu"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? 'Close' : 'Menu'}
-        </button>
+        <div className="header-inner">
+          <a className="brand" href={base}>
+            <img width="34" height="34" alt="" src={href(base, logo)} />
+            MALT
+          </a>
+          <nav aria-label="Main">{nav.map(link)}</nav>
+          <Search base={base} />
+          <button className="scheme" aria-label="Dark theme" aria-pressed={dark} onClick={toggle}>
+            <Icon name={dark ? 'sun' : 'moon'} size={19} />
+          </button>
+          <a className="github" href="https://github.com/DeWebProtocol" aria-label="GitHub">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .4a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1-.7.1-.7.1-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.9 2.8 1.4 3.4 1.1.1-.8.4-1.4.8-1.7-2.7-.3-5.5-1.3-5.5-6a4.6 4.6 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2a4.6 4.6 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .4Z" />
+            </svg>
+          </a>
+          <a className="launch" href="https://gateway.deweb.world">
+            Open Studio <Icon name="external" size={15} />
+          </a>
+          <button
+            className="menu-toggle"
+            aria-label={expanded ? 'Close menu' : 'Menu'}
+            aria-expanded={expanded}
+            aria-controls="menu"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Icon name={expanded ? 'close' : 'menu'} size={22} />
+          </button>
+        </div>
       </header>
       <nav
         id="menu"
@@ -135,42 +155,6 @@ function Navigation({ page: { path, base, front } }) {
         ))}
       </nav>
     </>
-  )
-}
-
-function Home({
-  page: {
-    front: { hero, features },
-    before,
-    base
-  }
-}) {
-  return (
-    <main className="home" id="main">
-      <div className="home-inner">
-        <h1>
-          <span>{hero.name}</span>
-          {hero.text}
-        </h1>
-        <p className="tagline">{hero.tagline}</p>
-        <div className="actions">
-          {hero.actions.map((action) => (
-            <a key={action.link} className={action.theme} href={href(base, action.link)}>
-              {action.text}
-            </a>
-          ))}
-        </div>
-        <div className="features">
-          {features.map((item) => (
-            <section key={item.title}>
-              <h2>{item.title}</h2>
-              <p>{item.details}</p>
-            </section>
-          ))}
-        </div>
-      </div>
-      <div dangerouslySetInnerHTML={{ __html: before }} />
-    </main>
   )
 }
 
@@ -237,13 +221,19 @@ export default function Site({ page }) {
       {page.front.layout === 'home' ? <Home page={page} /> : <Article page={page} />}
       {page.front.layout && (
         <footer className="site-footer">
-          <p>{footer.message}</p>
-          <p>{footer.copyright}</p>
-          {socialLinks.map((item) => (
-            <a key={item.link} href={item.link}>
-              {item.link.split('/').at(-1)} ↗
+          <div className="wrap">
+            <a href={page.base} className="brand">
+              <img width="28" height="24" alt="" src={href(page.base, logo)} /> MALT
             </a>
-          ))}
+            <nav aria-label="Footer">
+              {footer.map(({ link, text }) => (
+                <a key={link} href={href(page.base, link)}>
+                  {text}
+                  {link.startsWith('https:') && ' ↗'}
+                </a>
+              ))}
+            </nav>
+          </div>
         </footer>
       )}
     </>

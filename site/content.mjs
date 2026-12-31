@@ -48,7 +48,14 @@ export function pageData(path, base) {
   const [before, after] = body
     .split('<!-- tool -->')
     .map((part) => markdown.render(part).replace(/(href|src)="\/(?!\/)/g, '$1="' + base))
-  return { path, base, front, file, toc, before, after: after ?? '' }
+  // Keep the homepage example identical to the local Bucket tutorial.
+  let code
+  if (front.layout === 'home') {
+    const sdk = readFileSync(new URL('docs/sdk.md', docs), 'utf8').replaceAll('\r\n', '\n')
+    code = sdk.match(/## Try a local Bucket[\s\S]*?```ts\n([\s\S]*?)\n```/)?.[1]
+    if (!code) throw new Error('Missing local Bucket example in docs/sdk.md')
+  }
+  return { path, base, front, file, toc, code, before, after: after ?? '' }
 }
 
 export function searchIndex(base) {
@@ -56,7 +63,14 @@ export function searchIndex(base) {
     .filter((path) => path !== '/404')
     .map((path) => {
       const { before, after, front } = pageData(path, base)
-      const text = (before + after)
+      const text = (
+        front.layout === 'home'
+          ? [
+              front.hero.tagline,
+              ...[...front.features, ...front.products].map((p) => p.title + ' ' + p.details)
+            ].join(' ')
+          : before + after
+      )
         .replace(/<[^>]*>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()

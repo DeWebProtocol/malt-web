@@ -51,7 +51,7 @@ export function Verify({ base }) {
       />
       <div className="malt-tool__grid is-single">
         <label>
-          <span>Import Console proof JSON (read locally)</span>
+          <span>Import Studio proof JSON (read locally)</span>
           <input type="file" accept=".json,application/json" disabled={busy} onChange={tool.importProof} />
         </label>
         {imported.length > 1 && (

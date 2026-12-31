@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import Site from './Site.jsx'
 import './custom.css'
 import './site.css'
+import './home.css'
 
 const root = document.getElementById('root')
 const data = document.getElementById('page-data')

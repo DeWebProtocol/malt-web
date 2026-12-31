@@ -11,16 +11,18 @@ vector-commitment (VC) backends commit to typed relations, and execution/access
 components locate and serve results without entering the correctness trust
 boundary.
 
-The website has two main lanes:
+## Get started
 
-- [Research Narrative](/narrative/problem): problem framing, abstraction,
-  system design, and evaluation story.
-- [Technical Docs](/docs/runtime): current prototype status, HTTP API,
-  ProofLists, UnixFS application model, and benchmark protocol.
+- [Open MALT Studio](https://gateway.deweb.world) to browse files and inspect a proof.
+- [Try the JavaScript SDK](/docs/sdk) to create a local Bucket without an account.
+- [Verify a proof](/tools/verify) against a root and query you select.
+- [Read the research](/narrative/problem) for the design and evaluation.
+
+## Implementation
 
 The current source path separates typed authentication in `malt-core`, service
 persistence in `gateway`, and user-controlled trust, daemon and UnixFS behavior
-in `malt`. The managed browser application remains in `gateway/console`.
+in `malt`. The browser interface lives in `malt-web/studio`.
 The exact source and release pins of each integration identify its executable
 behavior; a source migration does not imply a published package release.
 

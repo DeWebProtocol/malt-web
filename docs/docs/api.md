@@ -15,7 +15,7 @@ Clients select an expected root and query, then verify the result locally.
 | `POST /v1/cas` | Store payload bytes where the deployment permits unmanaged writes |
 
 Managed access uses `/v1/buckets/{bucket}/authentication/...` and the applicable
-Bucket ACL. The same-origin Console lives in the Gateway repository. Public
+Bucket ACL. Gateway serves MALT Studio and its API on the same origin. Public
 tools on this site send no account credentials. Token-bound evaluation routes
 remain private to an explicitly selected loopback evaluator instance.
 See the [service boundary](/service#snapshot-reads-and-payloads) for managed access and immutable CAS reads.

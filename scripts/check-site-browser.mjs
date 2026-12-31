@@ -56,6 +56,26 @@ try {
     }
   }
   await visit('')
+  // Check section targets after hydration, including the Pages base path.
+  for (const id of ['products', 'developers', 'technology', 'research']) {
+    const link = page.locator('header nav a[href="' + base + '#' + id + '"]')
+    await link.click()
+    await page.waitForURL(origin + base + '#' + id)
+    assert.ok(await page.locator('#' + id).evaluate((el) => el.getBoundingClientRect().top < innerHeight))
+  }
+  assert.equal(await page.getByText('Start building', { exact: true }).getAttribute('href'), base + 'docs/sdk')
+  assert.match(await page.locator('.snippet code').textContent(), /provider\.memory\(\)/)
+  for (const [label, image] of [['Buckets', 'buckets'], ['Verification', 'proof'], ['Files', 'files']]) {
+    const button = page.getByRole('button', { name: label, exact: true })
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    await page.locator('.preview img').evaluate((img) => img.decode())
+    assert.equal(await page.locator('.preview img').getAttribute('src'), base + 'visuals/studio-' + image + '.png')
+  }
+  await page.getByRole('button', { name: 'Enlarge Studio preview' }).click()
+  await page.locator('dialog.zoom[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog.zoom').waitFor({ state: 'hidden' })
   await page.locator('button.scheme').click()
   await page.getByRole('button', { name: 'Search documentation' }).click()
   await page.getByRole('searchbox').fill('ProofLists')
@@ -63,7 +83,13 @@ try {
   await page.getByRole('article').waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await visit('')
-  await page.getByRole('button', { name: 'Menu' }).click()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  const menu = page.getByRole('button', { name: 'Menu' })
+  await menu.click()
+  await page.getByRole('link', { name: 'Products', exact: true }).click()
+  await page.waitForURL(origin + base + '#products')
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+  await menu.click()
   await page.getByRole('link', { name: 'Verify Result' }).click()
   await page.getByRole('heading', { name: 'Verify', exact: true }).waitFor()
   const corpus = JSON.parse(await readFile('dist/verifier/authentication-v1.json', 'utf8'))
@@ -94,7 +120,7 @@ try {
   console.log(
     'Chrome checked',
     routes.length,
-    'routes, local links, search, mobile navigation and proof verification.'
+    'routes, local links, Studio previews, search, mobile navigation and proof verification.'
   )
 } finally {
   await browser.close()

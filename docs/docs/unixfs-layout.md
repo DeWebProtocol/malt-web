@@ -1,7 +1,7 @@
 # MALT UnixFS Application Model
 
 UnixFS is an application model above typed authentication and immutable payload
-objects. The local runtime and managed Console own file/directory meaning;
+objects. The local runtime and Studio own file/directory meaning;
 Core owns label-to-coordinate derivation, coordinates, tree proofs and Root
 layouts. The application owns reserved labels and payload discovery.
 

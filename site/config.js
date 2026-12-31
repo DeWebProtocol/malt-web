@@ -1,33 +1,30 @@
+export const href = (base, path) => (path.startsWith('/') ? base + path.slice(1) : path)
+
 export default {
   title: 'MALT',
-  description: 'Arc-granularity data authentication for graph-shaped relations.',
+  description: 'Store files and build apps with MALT. Verify data on your own device, wherever it’s hosted.',
   lang: 'en-US',
   cleanUrls: true,
   head: [
-    ['meta', { name: 'theme-color', content: '#0f766e' }],
+    ['meta', { name: 'theme-color', content: '#643bfa' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'MALT' }],
     [
       'meta',
       {
         property: 'og:description',
-        content: 'Arc-granularity data authentication for graph-shaped relations.'
+        content: 'Store files and build apps with MALT. Verify data on your own device, wherever it’s hosted.'
       }
     ]
   ],
   themeConfig: {
     logo: '/visuals/malt-mark.svg',
     nav: [
-      { text: 'Overview', link: '/overview' },
-      { text: 'Gateway Console', link: 'https://gateway.deweb.world' },
-      { text: 'Tools', link: '/tools/verify' },
-      { text: 'Narrative', link: '/narrative/problem' },
-      { text: 'Docs', link: '/docs/runtime' },
-      { text: 'Service', link: '/service' },
-      {
-        text: 'Core v0.0.13',
-        link: 'https://github.com/DeWebProtocol/malt-core/releases/tag/v0.0.13'
-      }
+      { text: 'Products', link: '/#products' },
+      { text: 'Developers', link: '/#developers' },
+      { text: 'Technology', link: '/#technology' },
+      { text: 'Research', link: '/#research' },
+      { text: 'Docs', link: '/overview' }
     ],
     sidebar: [
       {
@@ -37,7 +34,7 @@ export default {
       {
         text: 'Managed Service',
         items: [
-          { text: 'Gateway Console', link: 'https://gateway.deweb.world' },
+          { text: 'MALT Studio', link: 'https://gateway.deweb.world' },
           { text: 'MALT Extension', link: '/extension' },
           { text: 'Service Boundary', link: '/service' }
         ]
@@ -62,7 +59,7 @@ export default {
         text: 'Technical Docs',
         items: [
           { text: 'JavaScript SDK', link: '/docs/sdk' },
-          { text: 'Runtime and Prototype', link: '/docs/runtime' },
+          { text: 'Local Runtime', link: '/docs/runtime' },
           { text: 'HTTP API', link: '/docs/api' },
           { text: 'ProofLists', link: '/docs/prooflists' },
           { text: 'UnixFS Application', link: '/docs/unixfs-layout' },
@@ -86,17 +83,13 @@ export default {
         ]
       }
     ],
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com/dewebprotocol/malt' },
-      { icon: 'github', link: 'https://github.com/dewebprotocol/malt-web' }
+    footer: [
+      { text: 'Documentation', link: '/overview' },
+      { text: 'Verify', link: '/tools/verify' },
+      { text: 'Resolve', link: '/tools/resolve' },
+      { text: 'MALT Core', link: 'https://github.com/DeWebProtocol/malt-core' },
+      { text: 'GitHub', link: 'https://github.com/DeWebProtocol' }
     ],
-    search: {
-      provider: 'local'
-    },
-    footer: {
-      message: 'MALT separates payload storage, arc authentication, and execution.',
-      copyright: 'Released as project documentation for the MALT research prototype.'
-    },
     editLink: {
       pattern: 'https://github.com/dewebprotocol/malt-web/edit/main/docs/:path',
       text: 'Edit this page on GitHub'

@@ -1,6 +1,6 @@
 # MALT Extension
 
-Use the [Gateway Console](https://gateway.deweb.world) on its own for ordinary
+Use [MALT Studio](https://gateway.deweb.world) on its own for ordinary
 UnixFS Buckets. Install MALT Extension to keep signing keys in the extension
 or to manage **end-to-end encrypted Buckets**. Encrypted files open in a
 separate extension tab.
@@ -26,9 +26,9 @@ follow the [Gateway configuration guide](https://github.com/DeWebProtocol/malt-e
 In **Gateway settings**, enter the HTTPS origin and choose **Save Gateway**.
 Switching Gateways disconnects active sessions and locks encrypted tabs.
 
-## Sign changes in Console
+## Sign changes in Studio
 
-1. Finish pending writes. In Console, open **Profile → Key provider** and
+1. Finish pending writes. In Studio, open **Profile → Key provider** and
    choose **Use extension**.
 2. Open an ordinary Bucket. Check the Gateway, account, tenant, app, Bucket
    and requested access before approving. Read access allows browsing.
@@ -37,7 +37,7 @@ Switching Gateways disconnects active sessions and locks encrypted tabs.
    open **Bucket permissions** in the extension.
 
 The signed commit identifies the key used. The Gateway checks the account
-and Bucket permissions separately. If you decline, Console stops that
+and Bucket permissions separately. If you decline, Studio stops that
 operation. It will not switch to a different signer.
 
 ## Manage encrypted files
@@ -50,7 +50,7 @@ operation. It will not switch to a different signer.
    choosing **Initialize Bucket**.
 3. For an existing Bucket, select its name, enter that Bucket's **recovery
    key** and choose **Unlock**. You can also select an encrypted Bucket
-   in Console to open the extension with that Bucket preselected.
+   in Studio to open the extension with that Bucket preselected.
 4. Select **Lock Bucket** when finished. **Disconnect** or close the tab
    to end the API-key session. Decrypted downloads remain on your device.
 
@@ -61,4 +61,4 @@ unlocks the files. Losing it can make the files unrecoverable.
 
 File names and paths are encrypted within the directory manifest. The
 Gateway can see the Bucket name, ciphertext sizes and version activity.
-The extension keeps recovery keys and decrypted contents out of Console.
+The extension keeps recovery keys and decrypted contents out of Studio.
