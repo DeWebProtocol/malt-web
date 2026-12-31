@@ -48,9 +48,9 @@ export function pageData(path, base) {
   const [before, after] = body
     .split('<!-- tool -->')
     .map((part) => markdown.render(part).replace(/(href|src)="\/(?!\/)/g, '$1="' + base))
-  // Keep the homepage example identical to the Studio app tutorial.
+  // Keep the developer example identical to the Studio app tutorial.
   let code
-  if (front.layout === 'home') {
+  if (path === '/developers') {
     const sdk = readFileSync(new URL('docs/apps.md', docs), 'utf8').replaceAll('\r\n', '\n')
     code = sdk.match(/## Model a task[\s\S]*?```js\n([\s\S]*?)\n```/)?.[1]
     if (!code) throw new Error('Missing task example in docs/apps.md')
@@ -63,17 +63,18 @@ export function searchIndex(base) {
     .filter((path) => path !== '/404')
     .map((path) => {
       const { before, after, front } = pageData(path, base)
-      const text = (
-        front.layout === 'home'
-          ? [
-              front.hero.title,
-              front.hero.emphasis,
-              front.hero.tagline,
-              front.model.title,
-              front.model.intro
-            ].join(' ')
-          : before + after
-      )
+      const text = [
+        front.hero?.title,
+        front.hero?.emphasis,
+        front.hero?.tagline,
+        front.model?.title,
+        front.model?.intro,
+        front.headline,
+        front.intro,
+        before,
+        after
+      ]
+        .join(' ')
         .replace(/<[^>]*>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()

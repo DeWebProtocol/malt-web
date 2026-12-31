@@ -3,6 +3,8 @@ import React from 'react'
 const shapes = {
   external: 'M5 19 19 5M6 5h13v13',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
+  lock: 'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3m4 4v3',
+  code: 'm7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
   person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
   cloud: 'M6 19a5 5 0 1 1 .5-10A6.5 6.5 0 0 1 19 10a4.5 4.5 0 0 1-.5 9Z',
   device: 'M3 4h18v13H3zM8 21h8m-4-4v4',

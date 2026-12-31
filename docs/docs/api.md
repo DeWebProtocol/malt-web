@@ -1,5 +1,7 @@
 # Gateway API Boundaries
 
+For apps running inside Studio, use the [Studio SDK API](/docs/studio-sdk). For a standalone browser client, see the [MALT JavaScript SDK](/docs/sdk).
+
 Gateway owns HTTP, authorization, persistence, payload storage and publication.
 Core defines typed authentication requests, proofs, candidates and exact receipts.
 Clients select an expected root and query, then verify the result locally.

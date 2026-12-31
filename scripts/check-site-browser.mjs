@@ -58,17 +58,53 @@ try {
     }
   }
   await visit('')
-  // Check section targets after hydration, including the Pages base path.
-  for (const id of ['model', 'storage', 'privacy', 'developers', 'research']) {
-    const link = page.locator('header nav a[href="' + base + '#' + id + '"]')
-    await link.click()
-    await page.waitForURL(origin + base + '#' + id)
-    assert.ok(await page.locator('#' + id).evaluate((el) => el.getBoundingClientRect().top < innerHeight))
-  }
-  assert.equal(await page.getByText('Build an app', { exact: true }).getAttribute('href'), base + 'docs/apps')
-  assert.match(await page.locator('.snippet code').textContent(), /studio\.data\.put/)
+  const navigation = [
+    ['How it works', 'how-it-works'],
+    ['Storage', 'storage'],
+    ['Privacy', 'privacy'],
+    ['Developers', 'developers'],
+    ['Research', 'research'],
+    ['Docs', 'overview']
+  ]
+  const header = page.locator('header nav')
+  assert.deepEqual(
+    await header.locator('a').allTextContents(),
+    navigation.map(([name]) => name)
+  )
+  assert.match(await page.locator('h1').innerText(), /MALT.*platform/)
+  assert.equal(await page.locator('#model').count(), 0)
   assert.doesNotMatch(await page.locator('#main').innerText(), /Bucket|ProofList/i)
   assert.equal(await page.locator('.destinations span').first().innerText(), 'Your own storage')
+  assert.deepEqual(await page.locator('.studio-diagram strong').allTextContents(), [
+    'Task app',
+    'MALT Runtime',
+    'MALT SDK',
+    'Storage'
+  ])
+  await page.getByText('How encryption works', { exact: true }).click()
+  await page.waitForURL(origin + base + 'privacy')
+  assert.match(
+    await page.locator('#main').innerText(),
+    /Ordinary Studio files and app records are not end-to-end encrypted/
+  )
+  await page.goBack()
+  await page.getByText('Build an app', { exact: true }).click()
+  await page.waitForURL(origin + base + 'developers')
+  assert.match(await page.locator('.snippet code').textContent(), /studio\.data\.put/)
+  for (const path of ['apps', 'studio-sdk', 'sdk', 'api']) {
+    await page.locator('main a[href="' + base + 'docs/' + path + '"]').click()
+    await page.waitForURL(origin + base + 'docs/' + path)
+    await page.locator('article h1').waitFor()
+    await page.goBack()
+  }
+  for (const [name, path] of navigation) {
+    await header.getByRole('link', { name, exact: true }).click()
+    await page.waitForURL(origin + base + path)
+    await page.reload()
+    assert.equal(await header.locator('[aria-current=page]').innerText(), name)
+    assert.equal(await page.locator('main h1').count(), 1)
+  }
+  await header.getByText('How it works').click()
   const flows = page.locator('#model .flow')
   assert.equal(await flows.count(), 2)
   assert.match(await flows.first().locator('.logic').innerText(), /server runs/)
@@ -85,6 +121,7 @@ try {
       'Commit(tx)'
     ])
   }
+  await page.locator('header .brand').click()
   await page.getByText('Explore Studio', { exact: true }).click()
   await page.waitForURL(origin + base + 'studio')
   const mayaTask = page.getByRole('checkbox', { name: 'Plan a weekend hike' })
@@ -121,10 +158,13 @@ try {
   await visit('')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   const menu = page.getByRole('button', { name: 'Menu' })
-  await menu.click()
-  await page.getByRole('link', { name: 'How it works', exact: true }).click()
-  await page.waitForURL(origin + base + '#model')
-  assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+  for (const [name, path] of navigation.toReversed()) {
+    await menu.click()
+    await page.locator('#menu section.mobile-only').getByRole('link', { name, exact: true }).click()
+    await page.waitForURL(origin + base + path)
+    assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  }
   await page.getByRole('button', { name: 'Notes', exact: true }).click()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await menu.click()

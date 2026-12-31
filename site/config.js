@@ -20,11 +20,11 @@ export default {
   themeConfig: {
     logo: '/visuals/malt-mark.svg',
     nav: [
-      { text: 'How it works', link: '/#model' },
-      { text: 'Storage', link: '/#storage' },
-      { text: 'Privacy', link: '/#privacy' },
-      { text: 'Developers', link: '/#developers' },
-      { text: 'Research', link: '/#research' },
+      { text: 'How it works', link: '/how-it-works' },
+      { text: 'Storage', link: '/storage' },
+      { text: 'Privacy', link: '/privacy' },
+      { text: 'Developers', link: '/developers' },
+      { text: 'Research', link: '/research' },
       { text: 'Docs', link: '/overview' }
     ],
     sidebar: [
@@ -36,9 +36,17 @@ export default {
         text: 'Using MALT',
         items: [
           { text: 'Get started with Studio', link: '/studio' },
-          { text: 'Build a Studio app', link: '/docs/apps' },
           { text: 'MALT Extension', link: '/extension' },
           { text: 'Service Boundary', link: '/service' }
+        ]
+      },
+      {
+        text: 'Developers',
+        items: [
+          { text: 'Build a Studio app', link: '/docs/apps' },
+          { text: 'Studio SDK API', link: '/docs/studio-sdk' },
+          { text: 'MALT JavaScript SDK', link: '/docs/sdk' },
+          { text: 'Gateway HTTP API', link: '/docs/api' }
         ]
       },
       {
@@ -60,9 +68,7 @@ export default {
       {
         text: 'Technical Docs',
         items: [
-          { text: 'JavaScript SDK', link: '/docs/sdk' },
           { text: 'Local Runtime', link: '/docs/runtime' },
-          { text: 'HTTP API', link: '/docs/api' },
           { text: 'ProofLists', link: '/docs/prooflists' },
           { text: 'UnixFS Application', link: '/docs/unixfs-layout' },
           { text: 'Evaluation Protocol', link: '/docs/evaluation' }
@@ -93,7 +99,7 @@ export default {
       { text: 'GitHub', link: 'https://github.com/DeWebProtocol' }
     ],
     editLink: {
-      pattern: 'https://github.com/dewebprotocol/malt-web/edit/main/docs/:path',
+      pattern: 'https://github.com/dewebprotocol/malt-web/edit/react/docs/:path',
       text: 'Edit this page on GitHub'
     }
   }

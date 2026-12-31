@@ -1,5 +1,7 @@
 # JavaScript and TypeScript SDK
 
+Building an app inside Studio? Use the [Studio SDK API](/docs/studio-sdk) to access the current installation. The examples below are for clients managing their own sessions.
+
 The [MALT SDK](https://github.com/DeWebProtocol/malt-ts) puts Bucket
 sessions, key management and local authentication in one package.
 These examples use the same SDK revision as the public verifier.

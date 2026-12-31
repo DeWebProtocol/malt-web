@@ -63,7 +63,7 @@ export function Ownership() {
 function Flow({ app, malt }) {
   return (
     <div className={malt ? 'flow malt' : 'flow'}>
-      <h3>{malt ? 'MALT client/storage' : 'Traditional client/server'}</h3>
+      <h2>{malt ? 'MALT client/storage' : 'Traditional client/server'}</h2>
       <div className={malt ? 'endpoint logic' : 'endpoint'}>
         <Icon name="device" size={23} />
         {malt ? 'Your device runs the app logic' : 'Your device shows the interface'}
@@ -102,7 +102,7 @@ export function Architecture({ model }) {
     <section id="model" className="architecture" aria-labelledby="model-title">
       <div className="wrap">
         <p className="eyebrow">How it works</p>
-        <h2 id="model-title">{model.title}</h2>
+        <h1 id="model-title">{model.title}</h1>
         <p className="model-intro">{model.intro}</p>
         <div className="switcher" role="group" aria-label="Compare example apps">
           {model.apps.map(({ name, icon }, i) => (

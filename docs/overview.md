@@ -16,7 +16,7 @@ storage gateway handles storage and access control without needing to
 know what a task means. A notes app can use the same interface for its
 own records. Each installation has its own access scope.
 
-[Compare the two models](/#model) with tasks, notes and photos.
+[Compare the two models](/how-it-works) with tasks, notes and photos.
 
 ## Get started
 
@@ -24,7 +24,13 @@ own records. Each installation has its own access scope.
 - [Build a Studio app](/docs/apps) to try the data model with a task list.
 - [Encrypt files with MALT Extension](/extension) to keep their contents private.
   Ordinary Studio records are not end-to-end encrypted.
-- [Choose a storage service](/service) or explore the [local runtime](/docs/runtime).
+- [Choose a storage service](/storage) or explore the [local runtime](/docs/runtime).
+
+## Developer references
+
+- [Studio SDK API](/docs/studio-sdk) for apps that run inside Studio.
+- [MALT JavaScript SDK](/docs/sdk) for standalone browser clients.
+- [Gateway HTTP API](/docs/api) for clients that send requests directly.
 
 ## Implementation
 

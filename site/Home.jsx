@@ -55,7 +55,7 @@ export function StudioTour({ base, tour }) {
   )
 }
 
-function Developer({ base, code }) {
+function Snippet({ code }) {
   const [status, setStatus] = useState('Copy')
   async function copy() {
     try {
@@ -67,47 +67,69 @@ function Developer({ base, code }) {
     setTimeout(() => setStatus('Copy'), 3000)
   }
   return (
-    <section id="developers" className="developer">
-      <div className="wrap split">
-        <div>
-          <p className="eyebrow">Developers</p>
-          <h2>Build a task app</h2>
-          <p>
-            Define a task once. Your code reads and updates the current user’s records through the Studio SDK.
-            You can ship the same app to everyone without hosting their lists yourself.
-          </p>
-          <a className="cta" href={base + 'docs/apps'}>
-            Try the tutorial <Icon name="arrow" />
-          </a>
-        </div>
-        <div className="snippet">
-          <div>
-            <span>task.js</span>
-            <button onClick={copy} aria-live="polite">
-              <Icon name={status === 'Copied' ? 'check' : 'copy'} size={15} /> {status}
-            </button>
-          </div>
-          <pre>
-            <code>
-              {code.split(/(\b(?:import|from|const|await|try|finally)\b|'[^']*')/g).map((part, i) =>
-                i % 2 ? (
-                  <span key={i} className={part.startsWith("'") ? 'string' : ''}>
-                    {part}
-                  </span>
-                ) : (
-                  part
-                )
-              )}
-            </code>
-          </pre>
-        </div>
+    <div className="snippet">
+      <div>
+        <span>main.js</span>
+        <button onClick={copy} aria-live="polite">
+          <Icon name={status === 'Copied' ? 'check' : 'copy'} size={15} /> {status}
+        </button>
       </div>
-    </section>
+      <pre>
+        <code>
+          {code.split(/(\b(?:import|from|const|await|try|finally)\b|'[^']*')/g).map((part, i) =>
+            i % 2 ? (
+              <span key={i} className={part.startsWith("'") ? 'string' : ''}>
+                {part}
+              </span>
+            ) : (
+              part
+            )
+          )}
+        </code>
+      </pre>
+    </div>
   )
 }
 
-export default function Home({ page: { base, front, code } }) {
-  const { hero, model } = front
+function StudioDiagram() {
+  return (
+    <figure className="studio-diagram" aria-label="How MALT Studio saves a task">
+      <div className="studio-frame">
+        <div className="frame-title">
+          <Icon name="device" size={21} /> MALT Studio <span>In your browser</span>
+        </div>
+        <div className="layer">
+          <Icon name="tasks" size={24} />
+          <strong>Task app</strong>
+          <span>Updates a task via the Studio SDK</span>
+        </div>
+        <div className="layer runtime">
+          <Icon name="lock" size={24} />
+          <strong>MALT Runtime</strong>
+          <span>Checks the app’s permissions</span>
+        </div>
+        <div className="layer sdk">
+          <Icon name="code" size={24} />
+          <strong>MALT SDK</strong>
+          <span>Verifies reads and prepares writes</span>
+        </div>
+      </div>
+      <div className="layer target">
+        <Icon name="storage" size={24} />
+        <strong>Storage</strong>
+        <span>Your own storage or MALT storage</span>
+      </div>
+    </figure>
+  )
+}
+
+export default function Home({
+  page: {
+    base,
+    front: { hero },
+    before
+  }
+}) {
   return (
     <main id="main" className="home">
       <section className="hero">
@@ -131,89 +153,60 @@ export default function Home({ page: { base, front, code } }) {
           <Ownership />
         </div>
       </section>
-      <Architecture model={model} />
-      <section id="storage" className="storage">
-        <div className="wrap split">
-          <div>
-            <p className="eyebrow">Storage</p>
-            <h2>You choose where your data lives</h2>
-            <p>The same app can work with storage you manage or a service hosted by MALT.</p>
-          </div>
-          <div className="options">
-            <div>
-              <Icon name="storage" size={26} />
-              <h3>Use your own storage</h3>
-              <p>Host a MALT Gateway on infrastructure you manage. You handle storage, access and backups.</p>
-              <a className="more" href={base + 'docs/runtime#gateway'}>
-                Explore self-hosting <Icon name="arrow" />
-              </a>
-            </div>
-            <div>
-              <Icon name="cloud" size={26} />
-              <h3>Use MALT storage</h3>
-              <p>Open Studio and use MALT’s storage service without setting up a server.</p>
-              <a className="more" href="https://gateway.deweb.world">
-                Open Studio <Icon name="external" />
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section className="wrap split" id="privacy">
+
+      <section className="wrap split studio-intro">
         <div>
-          <p className="eyebrow">Privacy</p>
-          <h2>Your data should be yours alone to read</h2>
-          <p>
-            MALT Extension encrypts files on your device before upload. As long as you alone hold the recovery
-            key, neither MALT nor app developers can decrypt those files.
-          </p>
-          <a className="more" href={base + 'extension#manage-encrypted-files'}>
-            Encrypt your files <Icon name="arrow" />
+          <p className="eyebrow">MALT Studio</p>
+          <div dangerouslySetInnerHTML={{ __html: before }} />
+        </div>
+        <StudioDiagram />
+      </section>
+      <section className="privacy-intro">
+        <div className="wrap">
+          <Icon name="lock" size={32} />
+          <div>
+            <h2>Only you can unlock your encrypted files</h2>
+            <p>
+              MALT Extension encrypts files on your device before upload. With your recovery key kept private,
+              neither MALT nor app developers can read them. Ordinary Studio app records are outside this
+              protection.
+            </p>
+          </div>
+          <a className="more" href={href(base, '/privacy')}>
+            How encryption works <Icon name="arrow" />
           </a>
         </div>
-        <div className="answers">
-          <h3>What can MALT see?</h3>
-          <p>
-            For encrypted files, the storage provider sees ciphertext and metadata such as sizes and activity.
-            It never receives your recovery key.
-          </p>
-          <h3>What can an app developer see?</h3>
-          <p>
-            Publishing an app gives its developer no access to your encrypted files. The extension keeps
-            decrypted contents out of Studio.
-          </p>
-          <h3>Are all app records encrypted?</h3>
-          <p>
-            Ordinary Studio records are not end-to-end encrypted. The app you run can read its records. Use
-            non-sensitive data for now.
-          </p>
-        </div>
       </section>
-      <Developer base={base} code={code} />
-      <section className="research" id="research">
-        <div className="wrap">
-          <p className="eyebrow">Research</p>
-          <h2>Inside MALT</h2>
-          <p>Explore how MALT authenticates relationships in a graph while keeping file storage separate.</p>
-          <div className="actions">
-            <a className="more" href={base + 'narrative/problem'}>
-              The problem <Icon name="arrow" />
-            </a>
-            <a className="more" href={base + 'narrative/system-design'}>
-              System design <Icon name="arrow" />
-            </a>
-            <a className="more" href={base + 'narrative/evaluation-story'}>
-              Evaluation <Icon name="arrow" />
-            </a>
-          </div>
+    </main>
+  )
+}
+
+export function Topic({ page: { front, base, before, code } }) {
+  const copy = <div className="topic-copy" dangerouslySetInnerHTML={{ __html: before }} />
+  if (front.model)
+    return (
+      <main id="main" className="home topic">
+        <Architecture model={front.model} />
+        <section className="wrap split">
+          {copy}
+          <Example />
+        </section>
+      </main>
+    )
+  return (
+    <main id="main" className="home topic">
+      <div className="wrap split">
+        <div className="topic-lead">
+          <p className="eyebrow">{front.title}</p>
+          <h1>{front.headline}</h1>
+          <p>{front.intro}</p>
+          <a className="cta" href={href(base, front.link)}>
+            {front.action} <Icon name="arrow" />
+          </a>
         </div>
-      </section>
-      <div className="wrap closing">
-        <h2>Try MALT</h2>
-        <a className="cta" href="https://gateway.deweb.world">
-          Open Studio <Icon name="external" />
-        </a>
+        {code ? <Snippet code={code} /> : copy}
       </div>
+      {code && <section className="wrap references">{copy}</section>}
     </main>
   )
 }
