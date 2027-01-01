@@ -33,7 +33,7 @@ import './todo.css'
 import './day.css'
 
 const props = defineProps({
-  root: String, baseId: String,
+  root: String, baseId: String, locale: String, notify: Function,
   treeHintSeen: Boolean,
   state: { type: Object, required: true }, writable: Boolean, busy: Boolean,
   name: String, status: String, preview: Boolean, save: { type: Function, required: true }

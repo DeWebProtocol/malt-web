@@ -1,3 +1,4 @@
+import { stamp } from './planner.mjs'
 import { boardTasks } from './board.mjs'
 import { inboxOf, workViews } from './daily.mjs'
 import { buildTree } from './model.mjs'
@@ -12,7 +13,7 @@ function select(state, project) {
 function eligible(tree, id) {
   const task = tree.leaves.find(t => t.id === id)
   if (!task || task.done || task.blockers.length || task.ticketFocus?.start ||
-      task.deferred || ['waiting', 'review'].includes(task.stage)) throw new Error('该任务当前不可完成。')
+      task.deferred > stamp(new Date()) || ['waiting', 'review'].includes(task.stage)) throw new Error('该任务当前不可完成。')
   return task
 }
 
@@ -29,12 +30,18 @@ export function projectReport(state, project, complete) {
     t.children.forEach(visit)
   }
   tree.roots.forEach(visit)
+  const local = new Set(tasks.map(t => t.id))
+  for (const task of tasks) {
+    task.externalBlockers = task.blockers.filter(id => !local.has(id)).length
+    task.blockers = task.blockers.filter(id => local.has(id))
+  }
   const total = tree.leaves.length
   const completed = tree.leaves.filter(t => t.done).length
   const inProgress = tree.leaves.filter(t => t.inProgress).length
   const cards = Object.fromEntries(['todo','doing','done'].map(k => [k, groups[k].map(t => t.id)]))
   const report = { project, leaves:{ total, completed, inProgress, pending:total-completed-inProgress },
-    cards, tasks, blocked:tasks.filter(t => t.blockers.length).map(t => ({id:t.id, by:t.blockers})) }
+    cards, tasks, blocked:tasks.filter(t => t.blockers.length || t.externalBlockers).map(t => ({id:t.id, by:t.blockers,
+      ...(t.externalBlockers ? {external:t.externalBlockers} : {})})) }
   if (complete !== undefined) eligible(tree, complete)
   return report
 }
