@@ -5,7 +5,10 @@ import { useRequest } from './Access.jsx'
 
 function Members({account, bucket, reload}) {
   const tr = useText()
-  const {run, busy, message} = useRequest(account)
+  const {run, busy, message} = useRequest(account, () => {
+    setItems(null)
+    setConfirm(null)
+  })
   const [items, setItems] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const path = bucket ? ['buckets',bucket,'invitations'] : ['profile','invitations']
@@ -29,7 +32,7 @@ function Members({account, bucket, reload}) {
       setItems(null)
       if (!bucket) await reload()
       await refresh(request)
-    }, true)
+    })
   }
   return <>
     <button type="button" disabled={busy} onClick={() => run(refresh)}>
@@ -73,7 +76,7 @@ export default function Sharing({account, buckets, reload}) {
     <h3>{tr('Sharing')}</h3>
     <p>{tr('Share your account ID to receive invitations on this Gateway.')}</p>
     <code>{account}</code>
-    <label>{tr('Manage')}<select value={bucket} onChange={event => setBucket(event.target.value)}>
+    <label>{tr('Manage')}<select aria-label={tr('Manage')} value={bucket} onChange={event => setBucket(event.target.value)}>
       <option value="">{tr('Invitations to me')}</option>
       {owned.map(b => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}
     </select></label>

@@ -2765,6 +2765,10 @@ describe('managed MALT app Bucket login', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Google account linked')
     expect(wrapper.find('.google-access').exists()).toBe(false)
+    await buttonByText(wrapper, 'Unlink Google').trigger('click')
+    expect(wrapper.text()).toContain('Confirm unlink')
+    await buttonByText(wrapper, 'Cancel').trigger('click')
+    expect(wrapper.text()).toContain('Unlink Google')
   })
 
   it('registers an account, exposes its default Bucket, and never persists credentials', async () => {

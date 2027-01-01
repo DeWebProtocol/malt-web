@@ -22,7 +22,7 @@ export default function GoogleAccess({ disabled, account, link = false }) {
 
   if (!available) return null
   if (link && available.linked === true) return (
-    <div className="google-access">
+    <div className="google-binding">
       <p role="status">{tr('Google account linked')}</p>
       {unlink && <p>{tr('Keep a working password or passkey. Existing sessions will stay signed in.')}</p>}
       {unlink === 'error' && <p role="alert">Unable to confirm removal. Check your other sign-in methods and refresh.</p>}

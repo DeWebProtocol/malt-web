@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { accountRequest, canDelegate, readerFile, resource } from '../lib/account-access.mjs'
 import './Access.css'
 
-export function useRequest(account) {
+export function useRequest(account, reset) {
+  const tr = useText()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const pending = useRef(null)
@@ -11,23 +12,28 @@ export function useRequest(account) {
     pending.current?.abort()
     pending.current = null
   }, [account])
-  async function run(action, modifying = false) {
+  async function run(action) {
     if (pending.current) return
     const controller = pending.current = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
     setMessage('')
     setBusy(true)
     try {
-      if (modifying && (await accountRequest(['profile'], signal))?.user?.id !== account)
-        throw Object.assign(new Error('Session changed'), {status:401})
-      await action(async (...args) => {
-        const [path, method, body] = args
-        const data = await accountRequest(path, signal, method, body)
+      const check = async () => {
+        if (!account || (await accountRequest(['profile'], signal))?.user?.id !== account)
+          throw Object.assign(new Error('Session changed'), {status:401})
         signal.throwIfAborted()
+      }
+      await check()
+      await action(async (path, method, body) => {
+        const data = await accountRequest(path, signal, method, body)
+        // A different tab can change cookies while this request is in flight.
+        await check()
         return data
       })
     } catch (error) {
       if (controller.signal.aborted) return
+      if (error.status === 401) reset?.()
       setMessage(({
         401:'Your session changed. Sign in again.',
         403:'This account does not have permission.',
@@ -42,7 +48,7 @@ export function useRequest(account) {
       }
     }
   }
-  return {run, busy, message}
+  return {run, busy, message:message && tr(message)}
 }
 
 function download(file) {
@@ -57,10 +63,14 @@ function download(file) {
 const tokens = ['profile','access-tokens']
 export function AccessTokens({account, buckets}) {
   const tr = useText()
-  const {run, busy, message} = useRequest(account)
   const [items, setItems] = useState(null)
   const [file, setFile] = useState('')
   const [confirm, setConfirm] = useState('')
+  const {run, busy, message} = useRequest(account, () => {
+    setItems(null)
+    setFile('')
+    setConfirm('')
+  })
   const owners = buckets.filter(canDelegate)
   async function refresh(request) {
     const {tokens:list} = await request(tokens)
@@ -76,7 +86,7 @@ export function AccessTokens({account, buckets}) {
       })
       setFile(readerFile(value, bucket, new URL('/api', location.origin).href))
       await refresh(request)
-    }, true)
+    })
   }
   return <section className="malt-app__passkeys access-panel" aria-label="Read access">
     <header><h3>{tr('Read access')}</h3>
@@ -87,7 +97,7 @@ export function AccessTokens({account, buckets}) {
     {file && <div className="access-notice">
       <strong>{tr('Save this credential now')}</strong>
       <p>{tr('The file contains a secret. Keep it private and move it out of Downloads. It cannot be shown again.')}</p>
-      <button type="button" onClick={() => download(file)}>{tr('Download JSON')}</button>
+      <button type="button" disabled={busy} onClick={() => run(() => download(file))}>{tr('Download JSON')}</button>
       <button type="button" onClick={() => setFile('')}>{tr('Dismiss')}</button>
     </div>}
     {items && !file && (owners.length ? <form onSubmit={issue}>
@@ -109,7 +119,7 @@ export function AccessTokens({account, buckets}) {
           setFile('')
           setConfirm('')
           await refresh(request)
-        }, true)
+        })
       }}>{confirm === t.id ? tr('Revoke now') : tr('Revoke')}</button>
     </div>)}
   </section>

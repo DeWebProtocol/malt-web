@@ -5,7 +5,10 @@ import { useRequest } from './Access.jsx'
 
 export default function BucketPreferences({account, bucket}) {
   const tr = useText()
-  const {run, busy, message} = useRequest(account)
+  const {run, busy, message} = useRequest(account, () => {
+    setSettings(null)
+    setConfirmName(null)
+  })
   const [confirmName,setConfirmName] = useState(null)
   const [settings,setSettings] = useState(null)
   const path = ['buckets',bucket,'preferences']
@@ -17,7 +20,7 @@ export default function BucketPreferences({account, bucket}) {
         throw new Error('Invalid preferences.')
       setConfirmName(null)
       setSettings(result)
-    }, method === 'PATCH')
+    })
   }
   return <section className="access-panel">
     <header>

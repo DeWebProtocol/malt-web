@@ -8,7 +8,7 @@ export default function ResolveBucket({account, buckets, open, disabled}) {
   const [result, setResult] = useState('')
   const [missing, setMissing] = useState(false)
   const tr = useText()
-  const {run, busy, message} = useRequest(account)
+  const {run, busy, message} = useRequest(account, () => setResult(''))
   const bucket = buckets.find(b => b.id === result && !b.encryption && b.state !== 'archived')
   return <details className="access-panel">
     <summary>{tr('Find a Bucket by name')}</summary>

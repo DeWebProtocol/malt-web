@@ -15,7 +15,7 @@ let panel
 afterEach(() => { panel?.unmount(); panel = undefined; vi.restoreAllMocks(); setLanguage('') })
 function service(handler, id = account) {
   return vi.spyOn(globalThis,'fetch').mockImplementation(async (url, options) => {
-    const result = url === '/api/v1/profile' ? {user:{id}} : handler(url, options.method, options.body && JSON.parse(options.body))
+    const result = url === '/api/v1/profile' ? {user:{id:typeof id === 'function' ? id() : id}} : handler(url, options.method, options.body && JSON.parse(options.body))
     if (result === null) return new Response(null,{status:204})
     return new Response(JSON.stringify(result))
   })
@@ -51,12 +51,14 @@ it('issues one scoped credential, never renders the secret and confirms revocati
 })
 
 it('stops an old tab from accepting invitations for a new account', async () => {
+  let active = account
   const requests = service(() => ({invitations:[{
     id:'inv_1',account_id:account, bucket_id:bucket.id,role:'reader',status:'pending'
-  }]}),'another')
+  }]}),() => active)
   panel = mount(Sharing,{props:args})
   await button(panel,'Check invitations').trigger('click')
   await settle()
+  active = 'another'
   await button(panel,'Accept').trigger('click')
   await settle()
   expect(panel.get('[role=alert]').text()).toContain('session changed')
@@ -70,7 +72,7 @@ it('confirms a name change before sending a conditional update', async () => {
   await settle()
   await panel.get('input').setValue('team/demo')
   await panel.get('form').trigger('submit')
-  expect(request).toHaveBeenCalledTimes(1)
+  expect(request.mock.calls.every(([,options])=>options.method==='GET')).toBe(true)
   expect(button(panel,'Confirm change')).toBeDefined()
   await panel.get('form').trigger('submit')
   await settle()
@@ -89,4 +91,26 @@ it('presents the resolved ID for explicit selection and supports Chinese control
   expect(panel.text()).toContain('bk_a')
   await button(panel,'打开桶').trigger('click')
   expect(open).toHaveBeenCalledWith(bucket)
+})
+
+it('clears a one-time credential if the cookie changes before download', async () => {
+  let active = account
+  service((_url, method) => method === 'POST'
+    ? {credential:{id:'demo',bucket_id:'bk_a',role:'reader'},token:'maltro.demo.private'} : {tokens:[]},
+  () => active)
+  panel = mount(AccessTokens,{props:args})
+  await button(panel,'Manage tokens').trigger('click')
+  await settle()
+  await panel.get('input').setValue('Report')
+  await panel.get('form').trigger('submit')
+  await settle()
+  active = 'other'
+  await button(panel,'Download JSON').trigger('click')
+  await settle()
+  expect(panel.get('[role=alert]').text()).toContain('session changed')
+  expect(panel.text()).not.toContain('Download JSON')
+  expect(panel.find('form').exists()).toBe(false)
+  await button(panel,'Manage tokens').trigger('click')
+  await settle()
+  expect(panel.find('form').exists()).toBe(false)
 })
