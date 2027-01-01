@@ -2961,6 +2961,37 @@ describe('managed MALT app Bucket login', () => {
     ).toHaveLength(2)
   })
 
+  it('adopts profile updates only for the same account', async () => {
+    const requests = installAccountGateway({ restored: true })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.model.account?.id).toBe('user-1'))
+    await wrapper.model.openProfile()
+    await wrapper.get('.malt-app__profile-form input[autocomplete="name"]').setValue('Another name')
+    await wrapper.model.saveProfile()
+    expect(wrapper.model.account.display_name).toBe('Another name')
+    expect(requests.filter(r => r.options.method === 'PATCH')).toHaveLength(1)
+  })
+
+  it.each(['open', 'save', 'passkey'])('rejects a changed cookie account before profile %s', async action => {
+    let current = accountUser()
+    const requests = installAccountGateway({ restored: true, gatewayAccount: () => current })
+    wrapper = mount(MaltApp, { attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.model.account?.id).toBe('user-1'))
+    const app = wrapper.model
+    if (action !== 'open') await app.openProfile()
+    // A different account ID must fail even when tenant and principal match.
+    current = accountUser({ id: 'user-2', email: 'other@example.com' })
+    if (action === 'open') await app.openProfile()
+    if (action === 'save') await app.saveProfile()
+    if (action === 'passkey') await app.removePasskey({ id: 'otherkey' })
+    await flushPromises()
+    expect(app.account).toBeNull()
+    expect(app.buckets).toEqual([])
+    expect(wrapper.text()).not.toContain('other@example.com')
+    expect(requests.some(r => ['PATCH', 'DELETE'].includes(r.options.method))).toBe(false)
+    expect(requests.some(r => r.url.pathname === '/api/v1/auth/logout')).toBe(false)
+  })
+
   it('does not recover a failed account load as a different cookie identity', async () => {
     const switchedAccount = accountUser({
       id: 'user-2',
