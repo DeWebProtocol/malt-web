@@ -13,7 +13,7 @@ export default observer(function SigningDevices(props) {
         <div data-signingdevices="">
           <h3 data-signingdevices="">Signing devices</h3>
           <p data-signingdevices="">
-            Label a public key to recognize its commits. Labels are private and do not grant or revoke access.
+            Removing a label only hides its name. Revoke a login below to stop device access. Earlier signatures stay verifiable.
           </p>
         </div>
         {model.browser ? (

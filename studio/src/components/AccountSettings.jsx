@@ -130,6 +130,7 @@ export default observer(function AccountSettings({ model }) {
         <section aria-label="Passkeys" className="malt-app__passkeys">
           <div>
             <h3>Passkeys</h3>
+            <p>Keep another working sign-in method before removing a passkey. This does not remove keys used to sign commits or decrypt files.</p>
             <p>Use your device screen lock, fingerprint, or security key for phishing-resistant sign-in.</p>
           </div>
           {model.canUsePasskeys ? (
