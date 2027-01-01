@@ -1,3 +1,5 @@
+import { sameMembership } from '../lib/shared-bucket.mjs'
+import { accountRequest } from '../lib/account-access.mjs'
 import { runInAction } from 'mobx'
 import { appIdentity, discoverApps, instanceLabel, instancesFor } from '../apps/instances.js'
 import { canDeleteBucket, canManageBucket, formatStorage } from '../lib/bucket-display.mjs'
@@ -337,6 +339,11 @@ export function createBuckets(state, actions, lifetime, effects) {
     state.showFiles.value = Boolean(options.files)
     if (!bucketCanOpen(selected) || selected.encryption)
       throw new Error('Open encrypted Buckets in MALT Extension.')
+    if (selected.shared) {
+      const fresh = await accountRequest(['buckets', selected.id], AbortSignal.timeout(10000))
+      if (!sameMembership(selected, fresh) || !buckets.value.some(b => sameMembership(selected,b)))
+        throw new Error('Shared access changed. Refresh the list before opening.')
+    }
     await actions.signingClient(selected).ensure(selected.id)
     accountPanel.value = ''
     bucketID.value = selected.id

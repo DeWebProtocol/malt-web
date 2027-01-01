@@ -8,7 +8,9 @@ or app code from the Bucket runs during projection.
 
 1. In Studio select the intended Gateway and copy the Bucket ID and the
    exact Root you trust. Copy the stable ID of the project's top task, which
-   is different from a list ID. A projection filter does not restrict what
+   is different from a list ID. In **View app data**, inspect
+   `data/tasks/<id>.json`. Match the title and verify `parentId` is null.
+   The filename stem is the ID. A projection filter does not restrict what
    a reader can obtain from that Bucket.
 2. In **Profile → Read access** issue a short-lived reader. Store the downloaded
    JSON in a private directory and limit access to your user account. Never

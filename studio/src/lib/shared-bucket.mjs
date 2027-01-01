@@ -14,3 +14,18 @@ export function signingScope(personal, bucket) {
   if (!bucket.tenant_id || !principal_id) throw new Error('Missing resource identity.')
   return {...personal,tenantId:bucket.tenant_id,principalId:principal_id}
 }
+
+// Preserve existing private cache keys. A fresh membership must not inherit
+// a previous subject's write queue, pending push, graph or launch approvals.
+export function bucketProfile(personal, bucket) {
+  if (!bucket?.shared) return personal
+  const {principal_id} = sharedIdentity(bucket)
+  return JSON.stringify([personal, bucket.tenant_id, principal_id, bucket.role])
+}
+
+export function sameMembership(expected, current) {
+  return Boolean(expected?.shared && current?.shared === true && !current.encryption &&
+    expected.id === current.id && expected.tenant_id === current.tenant_id &&
+    expected.principal_id === current.principal_id && expected.role === current.role &&
+    expected.state === current.state && expected.layout === current.layout)
+}

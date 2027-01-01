@@ -1,4 +1,5 @@
-import { signingScope } from '../lib/shared-bucket.mjs'
+import { accountRequest } from '../lib/account-access.mjs'
+import { bucketProfile, sameMembership, signingScope } from '../lib/shared-bucket.mjs'
 import { verifierWasmURL, writerAssets } from '../lib/binary-assets.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
 import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
@@ -180,7 +181,32 @@ export function createMaltAppModel(props, effects) {
     kms?.disconnect()
     kms = null
   }
-  function requireSession(access = 'read', scope = currentBucketScope()) {
+  function leaveSharedBucket(scope) {
+    if (!bucketScopeIsCurrent(scope) || !selectedBucket.value?.shared) return
+    const key = bucketWriteScopeKey(scope)
+    writeQueues.delete(key)
+    pendingPushes.delete(key)
+    resetBucketWorkspace()
+    buckets.value = buckets.value.filter(b => b.id !== scope.bucketID)
+    bucketPickerOpen.value = true
+    bucketListNotice.value = 'Shared access could not be confirmed. Refresh the list before reopening.'
+  }
+  async function checkMembership(scope, signal) {
+    const expected = selectedBucket.value
+    if (!expected?.shared) return
+    try {
+      const timeout = AbortSignal.timeout(10000)
+      const current = await accountRequest(['buckets',scope.bucketID], signal ? AbortSignal.any([timeout,signal]) : timeout)
+      if (!sameMembership(expected, current)) throw new Error('Membership changed.')
+      assertBucketScope({ scope }, currentBucketScope())
+    } catch (error) {
+      if (!signal?.aborted) leaveSharedBucket(scope)
+      throw error
+    }
+  }
+  async function requireSession(access = 'read', scope = currentBucketScope()) {
+    assertBucketScope({ scope }, currentBucketScope())
+    if (selectedBucket.value?.shared) await checkMembership(scope)
     assertBucketScope({ scope }, currentBucketScope())
     if (!kms) throw new Error('Reopen the Bucket to start a signing session.')
     return kms.ensure(scope.bucketID, access)
@@ -200,7 +226,7 @@ export function createMaltAppModel(props, effects) {
       const key = providerKey(kmsAccount())
       for (const bucket of buckets.value.filter(bucketCanOpen)) {
         const scope = createBucketScope({
-          profile: activeProfile.value,
+          profile: bucketProfile(activeProfile.value, bucket),
           baseURL: baseURL.value,
           bucketID: bucket.id
         })
@@ -440,7 +466,11 @@ export function createMaltAppModel(props, effects) {
         if (!reading || reading.signal.aborted || reading.generation !== lifetime.publicationGeneration) {
           const job = { signal, notified, generation: lifetime.publicationGeneration }
           reading = job
-          job.promise = syncBucketRefs(scope, signal).finally(() => {
+          job.promise = (async () => {
+            if (selectedBucket.value?.shared) await checkMembership(scope, signal)
+            signal.throwIfAborted()
+            return syncBucketRefs(scope, signal)
+          })().finally(() => {
             if (reading === job) reading = null
           })
         }
@@ -469,6 +499,8 @@ export function createMaltAppModel(props, effects) {
           if (!controller.signal.aborted) headConnectionStatus.value = ''
         },
         onError: (failure) => {
+          if (!controller.signal.aborted && selectedBucket.value?.shared && [401,403,404,410].includes(failure?.status))
+            return leaveSharedBucket(scope)
           if (!controller.signal.aborted)
             headConnectionStatus.value = [401, 403, 410].includes(failure?.status)
               ? 'Live updates stopped. Check Bucket access and reopen it.'
@@ -929,7 +961,7 @@ export function createMaltAppModel(props, effects) {
 
   function currentBucketScope() {
     return createBucketScope({
-      profile: activeProfile.value,
+      profile: bucketProfile(activeProfile.value, selectedBucket.value),
       baseURL: baseURL.value,
       bucketID: bucketID.value
     })

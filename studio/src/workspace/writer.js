@@ -248,7 +248,7 @@ export function createWriter(state, actions, lifetime, effects) {
     }
     if (!backend) return null
     const target = {
-      profile: activeProfile.value,
+      profile: selectedScope.profile,
       baseURL: selectedScope.baseURL,
       bucketID: selectedScope.bucketID,
       layout: selectedBucket.value.layout,
