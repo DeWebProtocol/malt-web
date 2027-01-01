@@ -1,25 +1,28 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
+import AccountTime from './AccountTime.jsx'
 import KeyProviderPicker from './KeyProviderPicker.jsx'
 import SigningDevices from './SigningDevices.jsx'
 import Sharing from './Members.jsx'
 import { AccessTokens } from './Access.jsx'
 import GoogleAccess from './GoogleAccess.jsx'
 export default observer(function AccountSettings({ model }) {
+  const t = useText()
   return (
-    <section aria-label="Profile" className="malt-app__account-panel">
+    <section aria-label={t('Profile')} className="malt-app__account-panel">
       <div className="malt-app__account-panel-head">
         <div>
-          <h2>Profile</h2>
-          <p>Manage your account, signing devices and sign-in methods.</p>
+          <h2>{t('Profile')}</h2>
+          <p>{t('Manage your account, signing devices and sign-in methods.')}</p>
         </div>
         <button type="button" disabled={model.interactionBusy} onClick={model.closeAccountPanel}>
-          Close
+          {t('Close')}
         </button>
       </div>
       {model.error ? (
         <p role="alert" className="malt-app__error">
-          {model.error}
+          {t(model.error)}
         </p>
       ) : null}
       <div className="profile-sections">
@@ -30,9 +33,9 @@ export default observer(function AccountSettings({ model }) {
             model.saveProfile(event)
           }}
         >
-          <h3>Account details</h3>
+          <h3>{t('Account details')}</h3>
           <label>
-            <span>Display name</span>
+            <span>{t('Display name')}</span>
             <input
               disabled={model.interactionBusy}
               autoComplete="name"
@@ -43,7 +46,7 @@ export default observer(function AccountSettings({ model }) {
             />
           </label>
           <label>
-            <span>Email</span>
+            <span>{t('Email')}</span>
             <input
               disabled
               type="email"
@@ -54,11 +57,11 @@ export default observer(function AccountSettings({ model }) {
             />
           </label>
           <label>
-            <span>Username</span>
+            <span>{t('Username')}</span>
             <input value={model.account?.username} disabled />
           </label>
           <label>
-            <span>IPA writer performance</span>
+            <span>{t('IPA writer performance')}</span>
             <select
               disabled={model.interactionBusy}
               onChange={(event) => {
@@ -67,39 +70,37 @@ export default observer(function AccountSettings({ model }) {
               }}
               value={model.ipaWriterPreference}
             >
-              <option value="auto">Auto (recommended)</option>
-              <option value="direct">Direct · lowest memory</option>
-              <option value="compact">Compact · balanced</option>
-              <option value="fast">Fast · high-memory opt-in</option>
+              <option value="auto">{t('Auto (recommended)')}</option>
+              <option value="direct">{t('Direct · lowest memory')}</option>
+              <option value="compact">{t('Compact · balanced')}</option>
+              <option value="fast">{t('Fast · high-memory opt-in')}</option>
             </select>
             <small>
-              {
-                ' Fast is used only when the browser reports at least 8 GiB memory and 8 logical processors. IPA failures fall back to smaller IPA profiles, never to KZG. '
-              }
+              {t('Fast is used only when the browser reports at least 8 GiB memory and 8 logical processors. IPA failures fall back to smaller IPA profiles, never to KZG.')}
             </small>
           </label>
           <div className="malt-app__profile-facts">
             <span>
-              <strong>Plan</strong>
+              <strong>{t('Plan')}</strong>
               {model.formatTier(model.account?.tier, model.account?.quota_bytes)}{' '}
               {model.isAdmin ? (
                 <button type="button" disabled={model.interactionBusy} onClick={model.openConsole}>
-                  {' Change plan '}
+                  {t('Change plan')}
                 </button>
               ) : null}
             </span>
             <span>
-              <strong>Storage used</strong>
+              <strong>{t('Storage used')}</strong>
               {model.formatStorage(model.account?.used_bytes)}
             </span>
             <span>
-              <strong>Storage quota</strong>
+              <strong>{t('Storage quota')}</strong>
               {model.formatStorage(model.account?.quota_bytes)}
             </span>
           </div>
           <div className="malt-app__button-row">
             <button type="submit" disabled={model.interactionBusy}>
-              Save profile
+              {t('Save profile')}
             </button>
           </div>
         </form>
@@ -131,11 +132,11 @@ export default observer(function AccountSettings({ model }) {
             <Sharing account={model.account.id} buckets={model.buckets.slice()} reload={model.refreshBuckets} />
           </Fragment>
         )}
-        <section aria-label="Passkeys" className="malt-app__passkeys">
+        <section aria-label={t('Passkeys')} className="malt-app__passkeys">
           <div>
-            <h3>Passkeys</h3>
-            <p>Keep another working sign-in method before removing a passkey. This does not remove keys used to sign commits or decrypt files.</p>
-            <p>Use your device screen lock, fingerprint, or security key for phishing-resistant sign-in.</p>
+            <h3>{t('Passkeys')}</h3>
+            <p>{t('Keep another working sign-in method before removing a passkey. This does not remove keys used to sign commits or decrypt files.')}</p>
+            <p>{t('Use your device screen lock, fingerprint, or security key for phishing-resistant sign-in.')}</p>
           </div>
           {model.canUsePasskeys ? (
             <div className="malt-app__passkey-create">
@@ -143,20 +144,20 @@ export default observer(function AccountSettings({ model }) {
                 disabled={model.interactionBusy}
                 maxLength="64"
                 autoComplete="off"
-                placeholder="This device"
-                aria-label="Passkey name"
+                placeholder={t('This device')}
+                aria-label={t('Passkey name')}
                 value={model.passkeyName}
                 onChange={(event) => {
                   model.passkeyName = event.currentTarget.value
                 }}
               />
               <button type="button" disabled={model.interactionBusy} onClick={model.addPasskey}>
-                {' Add passkey '}
+                {t('Add passkey')}
               </button>
             </div>
           ) : (
             <p className="malt-app__status-line">
-              {' Passkeys require HTTPS and a browser with WebAuthn support. '}
+              {t('Passkeys require HTTPS and a browser with WebAuthn support.')}
             </p>
           )}
           {model.passkeys.length ? (
@@ -166,12 +167,10 @@ export default observer(function AccountSettings({ model }) {
                   <span>
                     <strong>{passkey.name}</strong>
                     <small>
-                      {' Added '}
-                      {passkey.created_at || '—'}{' '}
+                      {t('Added')} <AccountTime value={passkey.created_at} />
                       {passkey.last_used_at ? (
                         <Fragment>
-                          {' · last used '}
-                          {passkey.last_used_at}
+                          {' · '}{t('Last used')} <AccountTime value={passkey.last_used_at} />
                         </Fragment>
                       ) : null}
                     </small>
@@ -183,13 +182,13 @@ export default observer(function AccountSettings({ model }) {
                       model.removePasskey(passkey)
                     }}
                   >
-                    {' Remove '}
+                    {t('Remove')}
                   </button>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="malt-app__empty">No passkeys registered yet.</p>
+            <p className="malt-app__empty">{t('No passkeys registered yet.')}</p>
           )}
         </section>
       </div>

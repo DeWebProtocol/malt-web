@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from './render.mjs'
 import { AccessTokens } from '../src/components/Access.jsx'
+import AccountSettings from '../src/components/AccountSettings.jsx'
+import BucketCollection from '../src/components/BucketCollection.jsx'
 import Sharing from '../src/components/Members.jsx'
 import BucketPreferences from '../src/components/BucketPreferences.jsx'
 import ResolveBucket from '../src/components/ResolveBucket.jsx'
@@ -113,4 +115,57 @@ it('clears a one-time credential if the cookie changes before download', async (
   await button(panel,'Manage tokens').trigger('click')
   await settle()
   expect(panel.find('form').exists()).toBe(false)
+})
+
+it('keeps passkey names and draft values when changing sign-in language', async () => {
+  service(() => ({enabled:false}))
+  const created = '2026-10-09T12:00:00Z'
+  const model = {
+    account:{id:account, username:'example'}, profileDraft:{email:'test@example.org', display_name:'User'},
+    formatTier:() => 'Free', formatStorage:() => '1 GiB', canUsePasskeys:true,
+    passkeys:[{id:'p1',name:'Shared',created_at:created}], passkeyName:'Work laptop',
+    removePasskey:vi.fn(), addPasskey:vi.fn()
+  }
+  panel = mount(AccountSettings,{props:{model}})
+  for (const [language, title, warning] of [
+    ['zh-CN', '通行密钥', '用其他方式登录'],
+    ['ja', 'パスキー', '他の方法でログイン'],
+    ['ko', '패스키', '다른 방법으로 로그인'],
+    ['en', 'Passkeys', 'another working sign-in method']
+  ]) {
+    setLanguage(language)
+    await settle()
+    const section = panel.get('section[aria-label="' + title + '"]')
+    expect(section.text()).toContain(warning)
+    expect(section.get('strong').text()).toBe('Shared')
+    expect(section.get('input').element.value).toBe('Work laptop')
+    expect(section.get('time').text()).toBe(new Date(created).toLocaleString(language, {
+      dateStyle:'medium', timeStyle:'short'
+    }))
+  }
+  expect(model.addPasskey).not.toHaveBeenCalled()
+  expect(model.removePasskey).not.toHaveBeenCalled()
+})
+
+it('translates shared permissions without interpolating names twice or changing the active view', async () => {
+  const shared = {...bucket, name:'Shared $& {name}', role:'writer', shared:true, updated_at:'2026-10-09T12:00:00Z'}
+  const onFiles = vi.fn()
+  panel = mount(BucketCollection,{props:{buckets:[shared],onFiles}})
+  await panel.get('[aria-label="List view"]').trigger('click')
+  await panel.get('input').setValue('Shared')
+  for (const [language, role] of [
+    ['zh-CN', '共享 · 读写'], ['ja', '共有 · 編集者'], ['ko', '공유 · 읽기 및 쓰기'], ['en', 'Shared · writer']
+  ]) {
+    setLanguage(language)
+    await settle()
+    expect(panel.get('.access').text()).toBe(role)
+    expect(panel.get('.tile-files').attributes('aria-label')).toContain(shared.name)
+    expect(panel.get('input').element.value).toBe('Shared')
+    expect(panel.get('.updated').text()).toContain(new Intl.DateTimeFormat(language, {
+      year:'numeric', month:'short', day:'numeric'
+    }).format(new Date(shared.updated_at)))
+  }
+  expect(onFiles).not.toHaveBeenCalled()
+  await panel.get('.tile-files').trigger('click')
+  expect(onFiles).toHaveBeenCalledWith(shared)
 })

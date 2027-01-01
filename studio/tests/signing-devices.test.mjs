@@ -1,6 +1,7 @@
 import { mount } from './render.mjs'
 import { afterEach, expect, it, vi } from 'vitest'
 import SigningDevices from '../src/components/SigningDevices.jsx'
+import { setLanguage } from '../src/i18n.js'
 import { fetchLoginDevices, fetchSigningKeys } from '../src/lib/malt-client.mjs'
 
 const props = { baseURL: 'https://example.org/api', tenant: 'org', author: 'alice' }
@@ -61,11 +62,20 @@ it('labels a signing key separately from revoking one of two same-name logins', 
     expect(revoked).toBe(false)
     await button('Revoke login').trigger('click')
     expect(revoked).toBe(false)
+    const count = requests.length
+    setLanguage('zh-CN')
+    await wrapper.settle()
+    expect(wrapper.text()).toContain('已有签名仍可验证')
+    expect(button('确认撤销')).toBeDefined()
+    expect(requests).toHaveLength(count)
+    expect(revoked).toBe(false)
+    setLanguage('en')
+    await wrapper.settle()
     await button('Confirm revocation').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Revoked'))
     expect(wrapper.findAll('button').filter(item => item.text() === 'Revoke login')).toHaveLength(1)
     expect(requests.every(item => item.options.credentials === 'include')).toBe(true)
-  } finally { wrapper.unmount() }
+  } finally { wrapper.unmount(); setLanguage('') }
 })
 
 it('checks signing key fingerprints and the active account on both lists', async () => {

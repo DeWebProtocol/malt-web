@@ -1,16 +1,12 @@
-import { useLocale, useText } from '../i18n.js'
+import AccountTime from './AccountTime.jsx'
+import { useText } from '../i18n.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { accountRequest, canDelegate, readerFile, resource } from '../lib/account-access.mjs'
 import './Access.css'
 
 export function Expiry({value}) {
-  const locale = useLocale()
   const tr = useText()
-  const time = new Date(value)
-  if (!Number.isFinite(+time)) return null
-  return <time dateTime={time.toISOString()}>{tr('Expires')} {new Intl.DateTimeFormat(locale, {
-    dateStyle:'medium',timeStyle:'short'
-  }).format(time)}</time>
+  return <>{tr('Expires')} <AccountTime value={value} /></>
 }
 
 export function useRequest(account, reset) {
@@ -98,7 +94,7 @@ export function AccessTokens({account, buckets}) {
       await refresh(request)
     })
   }
-  return <section className="malt-app__passkeys access-panel" aria-label="Read access">
+  return <section className="malt-app__passkeys access-panel" aria-label={tr('Read access')}>
     <header><h3>{tr('Read access')}</h3>
       <button type="button" disabled={busy} onClick={() => run(refresh)}>{items ? tr('Refresh') : tr('Manage tokens')}</button>
     </header>

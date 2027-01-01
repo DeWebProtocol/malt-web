@@ -246,7 +246,6 @@
   .tile .malt-app__bucket-card { min-height: 142px; padding-bottom: 21px; font-size: 12px; line-height: 18px; }
   .tile-name { margin: 12px 0 3px; }
   .tile-name strong { font-size: 14px; }
-  .malt-app__bucket-table:not(.compact) .extension-label span,
   .malt-app__bucket-table:not(.compact) .access:not(.owner)::after { display: none; }
   .malt-app__bucket-table:not(.compact) .access { width: 100%; }
   .tile .tile-tools { top: 8px; right: 4px; }

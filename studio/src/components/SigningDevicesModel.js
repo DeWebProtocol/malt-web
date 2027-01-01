@@ -92,11 +92,8 @@ export function createSigningDevicesModel(props, effects) {
     })
   }
 
-  function displayTime(value) {
-    return new Date(value).toLocaleString()
-  }
   return bindings(
     { keys, devices, browser, editing, name, pasted, revoking, busy, failure },
-    { refresh, edit, save, clearLabel, revoke, displayTime, deviceSource }
+    { refresh, edit, save, clearLabel, revoke, deviceSource }
   )
 }

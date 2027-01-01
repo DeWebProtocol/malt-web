@@ -47,10 +47,10 @@ export function formatStorage(value) {
   return `${selected >= 10 ? selected.toFixed(0) : selected.toFixed(1)} ${units[unit]}`
 }
 
-export function formatDate(value) {
+export function formatDate(value, language) {
   const selected = new Date(String(value || ''))
   if (Number.isNaN(selected.getTime())) return '—'
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(language, {
     year: 'numeric',
     month: 'short',
     day: 'numeric'

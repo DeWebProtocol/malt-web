@@ -210,7 +210,7 @@ export default observer(function Login({ model }) {
         )}
         {model.error ? (
           <p role="alert" className="malt-app__error">
-            {model.error}
+            {t(model.error)}
           </p>
         ) : null}
       </div>
