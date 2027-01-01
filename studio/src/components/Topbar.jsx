@@ -70,6 +70,15 @@ export default observer(function Topbar({ model }) {
                 <strong>{model.identityLabel}</strong>
                 {model.account?.username ? <span>@{model.account.username}</span> : <span>Gateway session</span>}
               </div>
+              {app?.approved && app.source !== 'local' ? (
+                <button type="button" role="menuitem" disabled={model.appBusy || model.appEditing}
+                  onClick={() => {
+                    model.accountMenuOpen = false
+                    model.revokeApp()
+                  }}>
+                  Forget app approvals
+                </button>
+              ) : null}
               {model.sessionAuthenticated ? (
                 <button type="button" role="menuitem" disabled={model.interactionBusy} onClick={model.openProfile}>
                   {' Profile '}

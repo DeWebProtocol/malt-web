@@ -4937,6 +4937,32 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
   })
 
+  it('forgets approvals for one instance and closes the app without touching its data', async () => {
+    await storeWithUpdate()
+    const app = wrapper.model
+    const snapshot = app.appSession
+    const confirmation = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirmation)
+    app.appEditing = true
+    app.revokeApp()
+    expect(confirmation).not.toHaveBeenCalled()
+    app.appEditing = false
+    await wrapper.get('#app-reminders button').trigger('click')
+    expect(wrapper.get('#app-reminders button').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    await buttonByText(wrapper, 'Forget app approvals').trigger('click')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.get('.app-consent').text()).toContain('Package digest and release Root match')
+    expect(app.appSession.root).toBe(snapshot.root)
+    expect(app.appSession.records).toEqual(snapshot.records)
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    await wrapper.get('.app-data').trigger('click')
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    expect(wrapper.get('#app-reminders button').attributes('aria-pressed')).toBe('false')
+  })
+
   it('updates the advertised version in one click without opening the picker or rewriting records', async () => {
     const update = await storeWithUpdate()
     const app = wrapper.model

@@ -158,6 +158,16 @@ export function createApplications(state, actions, lifetime, effects) {
     }
   )
 
+  function revokeApp() {
+    const current = appSession.value
+    if (!current?.approved || current.source === 'local' || appBusy.value || appEditing.value) return
+    if (!window.confirm('Close this app and forget all app approvals for “' + selectedBucket.value.name +
+        '” in this browser? Files and data will stay in the Bucket. Other open tabs remain active.')) return
+    if (!approvals.revoke(actions.currentBucketScope()))
+      error.value = 'App closed. This browser could not clear saved approvals. Clear site data before reopening.'
+    appSession.value = { ...current, approved: false }
+  }
+
   function trustApp() {
     if (appBusy.value || !appSession.value) return
     approvals.grant(actions.currentBucketScope(), approvalIdentity(appSession.value))
@@ -412,6 +422,7 @@ export function createApplications(state, actions, lifetime, effects) {
   }
   return {
     trustApp,
+    revokeApp,
     stopPreview,
     startPreview,
     enablePreviewEdits,

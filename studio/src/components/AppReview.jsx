@@ -18,6 +18,9 @@ export default function AppReview({ release }) {
           {' · '}
           {release.source === 'local' ? 'Local build' : release.publisherId || 'Embedded app'}
         </small>
+        {release.source === 'store' ? (
+          <p data-appreview="">Package digest and release Root match the catalog. Data version {manifest.dataVersion}.</p>
+        ) : null}
         <p data-appreview="">{manifest.description}</p>
         <section className="app-permissions" aria-label="Application access">
           <strong data-appreview="">Application access</strong>
@@ -31,6 +34,9 @@ export default function AppReview({ release }) {
                   : 'Read only. This package cannot save edits.'}
             </li>
             <li>Ask to open an HTTPS link. You review each destination first.</li>
+            {release.source === 'store' ? (
+              <li>Foreground reminders start off. Use the bell to allow them for this session.</li>
+            ) : null}
           </ul>
           <p data-appreview="">
             The app runs in an isolated frame without direct network access or account credentials.
@@ -44,6 +50,8 @@ export default function AppReview({ release }) {
               {release.release.slice(0, 15)}…
             </summary>
             <code data-appreview="">{release.release}</code>
+            <p data-appreview="">Package SHA-256</p>
+            <code data-appreview="">{release.sha256}</code>
           </details>
         ) : (
           <details data-appreview="">

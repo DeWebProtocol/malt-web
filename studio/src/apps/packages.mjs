@@ -148,6 +148,9 @@ export function approvalIdentity(app) {
 // package digest. It grants no Gateway access and never replaces verification.
 export function createApprovals() {
   const session = new Set()
+  const blocked = new Set()
+  const bucket = ({ baseURL, profile, bucketID }) =>
+    'studio.app:' + JSON.stringify([baseURL, profile, bucketID]).slice(0, -1) + ','
   function key(scope, digest) {
     return 'studio.app:' + JSON.stringify([scope.baseURL, scope.profile, scope.bucketID, digest])
   }
@@ -155,12 +158,27 @@ export function createApprovals() {
     has(scope, digest) {
       const id = key(scope, digest)
       if (session.has(id)) return true
+      if (blocked.has(bucket(scope))) return false
       try { return localStorage.getItem(id) === 'approved' } catch { return false }
     },
     grant(scope, digest) {
       const id = key(scope, digest)
-      session.add(id)
-      try { localStorage.setItem(id, 'approved') } catch { /* Session only. */ }
+      try {
+        localStorage.setItem(id, 'approved')
+        if (blocked.has(bucket(scope))) session.add(id)
+      } catch { session.add(id) }
+    },
+    revoke(scope) {
+      const prefix = bucket(scope)
+      for (const id of session) if (id.startsWith(prefix)) session.delete(id)
+      try {
+        for (const id of Object.keys(localStorage)) if (id.startsWith(prefix)) localStorage.removeItem(id)
+        blocked.delete(prefix)
+        return true
+      } catch {
+        blocked.add(prefix)
+        return false
+      }
     }
   }
 }
