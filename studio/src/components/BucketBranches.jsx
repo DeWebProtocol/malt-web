@@ -251,7 +251,7 @@ export default observer(function BucketBranches(props) {
             ) : null}
             {model.commit ? (
               <div data-bucketbranches="" className="changes-heading">
-                <h4 data-bucketbranches="">Version history</h4>
+                <h4 data-bucketbranches="">{model.latest ? 'Latest version' : 'Version history'}</h4>
                 {model.selected?.kind !== 'main' && model.main && props.writable ? (
                   <label data-bucketbranches="">
                     <input
@@ -372,7 +372,7 @@ export default observer(function BucketBranches(props) {
             {model.hasPrevious ? (
               <button type="button" data-bucketbranches="" className="more previous-version"
                 disabled={model.busy} onClick={model.previous}>
-                {model.busy && !model.progress ? 'Loading versions…' : `Load up to ${model.versionsPerPage} older versions`}
+                {model.busy && !model.progress ? 'Loading versions…' : model.latest ? 'Show history' : `Load up to ${model.versionsPerPage} older versions`}
               </button>
             ) : null}
           </section>

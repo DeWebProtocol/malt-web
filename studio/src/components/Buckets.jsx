@@ -1,5 +1,6 @@
 import React from 'react'
 import { observer } from 'mobx-react-lite'
+import BucketPreferences from './BucketPreferences.jsx'
 import BucketCollection from './BucketCollection.jsx'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
@@ -168,6 +169,9 @@ export default observer(function Buckets({ model }) {
                 </div>
               </form>
             ) : null}
+            {model.settingsBucket?.role === 'owner' && model.account && model.bucketSettingsID && !model.bucketDeleteID &&
+              <BucketPreferences key={model.account.id + ':' + model.bucketSettingsID}
+                account={model.account.id} bucket={model.bucketSettingsID} />}
             {model.bucketSettingsID && !model.bucketDeleteID ? (
               <form
                 className="malt-app__bucket-editor"

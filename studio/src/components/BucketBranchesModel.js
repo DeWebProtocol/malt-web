@@ -1,3 +1,4 @@
+import { accountRequest } from '../lib/account-access.mjs'
 import { createBucketBranch, createBranchCommitReader } from '../lib/malt-client.mjs'
 import { deviceSource } from '../lib/commit-signing.mjs'
 import { branchChanges } from '../lib/branch-changes.mjs'
@@ -6,6 +7,7 @@ export function createBucketBranchesModel(props, effects) {
   const dialog = cell(null)
   const branches = cell([])
   const selected = cell(null)
+  const latest = cell(false)
   const versions = cell([])
   const commit = derived(() => versions.value[0])
   const expanded = cell(null)
@@ -93,7 +95,7 @@ export function createBucketBranchesModel(props, effects) {
     const signal = AbortSignal.any([access.signal, AbortSignal.timeout(30_000)])
     const read = createBranchCommitReader({ ...access, signal })
     const seen = new Set(versions.value.map(item => item.id))
-    for (let i = 0; i < versionsPerPage; i++) {
+    for (let i = 0; i < (latest.value ? 1 : versionsPerPage); i++) {
       const tail = versions.value.at(-1)
       // Merge commits sign the original branch head as their first parent.
       const next = tail ? { commit_id: tail.parents?.[0], root: tail.base_root } : branch
@@ -108,6 +110,7 @@ export function createBucketBranchesModel(props, effects) {
 
   function previous() {
     if (!hasPrevious.value || busy.value) return
+    latest.value = false
     return run(loadPage)
   }
 
@@ -178,7 +181,19 @@ export function createBucketBranchesModel(props, effects) {
   function open() {
     reset()
     dialog.value.showModal()
-    run((access) => refresh(access, props.conflict))
+    latest.value = false
+    run(async access => {
+      try {
+        const pref = await accountRequest(['buckets', access.bucketID, 'preferences'],
+          AbortSignal.any([access.signal, AbortSignal.timeout(3000)]))
+        access.signal.throwIfAborted()
+        latest.value = pref?.bucket_id === access.bucketID && pref.history === 'latest'
+      } catch {
+        // Older Gateways have no display preference. Keep full history.
+        access.signal.throwIfAborted()
+      }
+      await refresh(access, props.conflict)
+    })
   }
 
   function create() {
@@ -200,6 +215,7 @@ export function createBucketBranchesModel(props, effects) {
       selected,
       commit,
       versions,
+      latest,
       expanded,
       hasPrevious,
       changes,
