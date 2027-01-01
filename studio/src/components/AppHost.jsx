@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import { attachRuntime } from '../../../studio-apps/dev/runtime.js'
 import { bindSandbox, externalDestination, sandboxDocument } from '../apps/sandbox.js'
-import { appSnapshot, canLaunch } from '../apps/access.js'
+import { appSnapshot, canLaunch, frameState } from '../apps/access.js'
 import './AppHost.css'
 
 function ExternalLink({ name, link, finish }) {
@@ -49,7 +49,7 @@ function ApplicationFrame({ host, onBlocked }) {
   const language = useRef(locale)
   const frame = useRef(null)
   const binding = useRef(null)
-  const current = useRef(host)
+  const current = useRef(frameState(host))
   const [source] = useState(() => sandboxDocument(host.session))
   const [link, setLink] = useState(null)
   const [toolbar, setToolbar] = useState(null)
@@ -77,7 +77,7 @@ function ApplicationFrame({ host, onBlocked }) {
   }, [reminder])
 
   useLayoutEffect(() => {
-    current.current = host
+    current.current = frameState(host, current.current)
     language.current = locale
     allowed.current = enabled && host.session.source === 'store'
     if (!allowed.current) setReminder('')

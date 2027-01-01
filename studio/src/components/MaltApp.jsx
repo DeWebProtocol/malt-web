@@ -245,6 +245,8 @@ export default observer(function MaltApp(props) {
                     <AppHost
                       key={JSON.stringify([model.baseURL, model.account?.id, model.selectedBucket.id,
                         model.approvalIdentity(model.appSession)])}
+                      selectedRoot={model.root}
+                      headRoot={model.localHead?.root}
                       revision={JSON.stringify([model.localHead?.commit_id, model.localHead?.revision])}
                       session={model.appSession}
                       name={model.selectedBucket.name}

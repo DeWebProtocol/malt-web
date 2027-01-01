@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { attachRuntime, capabilities } from '../../studio-apps/dev/runtime.js'
-import { appSnapshot, canEdit, canLaunch } from '../src/apps/access.js'
+import { appSnapshot, canEdit, canLaunch, frameState } from '../src/apps/access.js'
 import { sandboxDocument } from '../src/apps/sandbox.js'
 
 const request = { type: 'commit', id: 'a', root: 'A', changes: [{ path: 'a.json', value: 1 }] }
@@ -60,6 +60,31 @@ describe('Studio capabilities', () => {
     state.root = 'B'
     sync()
     expect(messages[2].records).toEqual(state.records)
+  })
+
+  it('keeps a pending publication on its verified revision while the next records load', async () => {
+    const session = { root: 'A', source: 'store', approved: true, records: { 'a.json': 0 } }
+    let current = frameState({ session, selectedRoot: 'A', headRoot: 'A', revision: 'one', writable: true })
+    const { sync, state, messages, send, adapter } = launch(appSnapshot(current))
+    const first = messages[0].baseId
+    await send({ ...request, baseId: first })
+    expect(adapter.commit).toHaveBeenCalledOnce()
+    const update = patch => {
+      current = frameState({ ...current, ...patch }, current)
+      Object.assign(state, appSnapshot(current))
+      sync()
+      return messages.at(-1)
+    }
+    // localHead changes before selectedRoot and before readApplication finishes.
+    expect(update({ headRoot: 'B', revision: 'two' })).toMatchObject({ root: 'A', busy: true, baseId: first })
+    expect(update({ selectedRoot: 'B', revision: 'two' })).toMatchObject({ root: 'A', busy: true, baseId: first })
+    const records = { 'a.json': 1 }
+    const verified = update({ session: { ...session, root: 'B', records }, revision: 'two', busy: false })
+    expect(verified).toMatchObject({ root: 'B', records, busy: false })
+    expect(verified.baseId).not.toBe(first)
+    const reused = update({ revision: 'three', busy: true })
+    expect(reused.baseId).not.toBe(verified.baseId)
+    expect(reused).not.toHaveProperty('records')
   })
 
   it('expires draft bases across revisions even when the root is reused', async () => {
