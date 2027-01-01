@@ -81,10 +81,15 @@ test('a proposal locates a task without writing through the sandbox', { timeout:
   await dialog.getByRole('textbox').fill(JSON.stringify(proposal))
   await button('Check').click()
   await button('Open task').click()
-  const title = app.getByRole('article', { name: '任务详情' }).getByRole('textbox', { name: '任务名称' })
+  const title = app.getByRole('article', { name: 'Task details' }).getByRole('textbox', { name: 'Task name' })
   assert.equal(await title.inputValue(), 'Review me')
   assert.deepEqual(await page.evaluate(() => window.commits), [])
-  await button('标记完成').click()
+  for (const [locale, action] of [['ja', '完了にする'], ['ko', '완료로 표시'], ['zh-CN', '标记完成'], ['en', 'Mark complete']]) {
+    await page.evaluate(data => window.port.postMessage(data), { ...snapshot, baseId: 'two', locale, records: undefined })
+    await button(action).waitFor()
+  }
+  assert.deepEqual(await page.evaluate(() => window.commits), [])
+  await button('Mark complete').click()
   await page.waitForFunction(() => window.commits.length > 0)
   const [commit] = await page.evaluate(() => window.commits)
   assert.equal(commit.baseId, 'two')
