@@ -24,7 +24,7 @@ export default observer(function Topbar({ model }) {
           onClick={model.goToBuckets}
           className="home-link"
         >
-          {' Buckets '}
+          {t('Buckets')}
         </button>
         {model.accountPanel || (model.selectedBucket && !model.bucketPickerOpen) ? (
           <Fragment>

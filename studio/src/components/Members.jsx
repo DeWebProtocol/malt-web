@@ -72,7 +72,7 @@ export default function Sharing({account, buckets, reload}) {
   const tr = useText()
   const [bucket,setBucket] = useState('')
   const owned = buckets.filter(canDelegate)
-  return <section className="malt-app__passkeys access-panel" aria-label="Sharing">
+  return <section className="malt-app__passkeys access-panel" aria-label={tr('Sharing')}>
     <h3>{tr('Sharing')}</h3>
     <p>{tr('Share your account ID to receive invitations on this Gateway.')}</p>
     <code>{account}</code>
