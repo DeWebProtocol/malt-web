@@ -25,7 +25,7 @@ export default function GoogleAccess({ disabled, account, link = false }) {
     <div className="google-binding">
       <p role="status">{tr('Google account linked')}</p>
       {unlink && <p>{tr('Keep a working password or passkey. Existing sessions will stay signed in.')}</p>}
-      {unlink === 'error' && <p role="alert">Unable to confirm removal. Check your other sign-in methods and refresh.</p>}
+      {unlink === 'error' && <p role="alert">{tr('Unable to confirm removal. Check your other sign-in methods and refresh.')}</p>}
       <button type="button" disabled={disabled || unlink === 'busy'} onClick={async () => {
         if (!unlink) return setUnlink('confirm')
         setUnlink('busy')
@@ -47,7 +47,7 @@ export default function GoogleAccess({ disabled, account, link = false }) {
         <img src={new URL('../assets/google-g.png', import.meta.url).href} width="20" alt="" />
         {link ? tr('Link Google account') : t('Continue with Google')}
       </button>
-      {link ? <small>Choose the Google account with your MALT email address.</small> : (
+      {link ? <small>{tr('Choose the Google account with your MALT email address.')}</small> : (
         <div className="malt-app__login-divider">{t('or')}</div>
       )}
     </form>

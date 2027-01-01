@@ -29,9 +29,9 @@ export default function ResolveBucket({account, buckets, open, disabled}) {
       <button type="submit" disabled={disabled || busy || !validName(name)}>{tr('Resolve')}</button>
     </form>
     {message && <p role="alert">{message}</p>}
-    {missing && <p role="status">No matching accessible Bucket. Refresh the list and check the name.</p>}
+    {missing && <p role="status">{tr('No matching accessible Bucket. Refresh the list and check the name.')}</p>}
     {bucket && <div className="access-row">
-      <span>Check this ID before opening {bucket.name}<small>{bucket.id}</small></span>
+      <span>{tr('Check this ID before opening')} · {bucket.name}<small>{bucket.id}</small></span>
       <button type="button" disabled={disabled || busy} onClick={() => open(bucket)}>{tr('Open Bucket')}</button>
     </div>}
   </details>

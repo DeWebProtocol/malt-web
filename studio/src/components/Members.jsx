@@ -1,7 +1,7 @@
 import { useText } from '../i18n.js'
 import React, { useState } from 'react'
 import { canDelegate, resource } from '../lib/account-access.mjs'
-import { useRequest } from './Access.jsx'
+import { Expiry, useRequest } from './Access.jsx'
 
 function Members({account, bucket, reload}) {
   const tr = useText()
@@ -44,24 +44,24 @@ function Members({account, bucket, reload}) {
       const data = new FormData(event.currentTarget)
       update(null,'POST',{account_id:data.get('account').trim(),role:data.get('role')})
     }}>
-      <label>{tr('Recipient account ID')}<input name="account" required maxLength={128} placeholder="From their Profile" /></label>
+      <label>{tr('Recipient account ID')}<input name="account" required maxLength={128} placeholder={tr('From their Profile')} /></label>
       <label>{tr('Permission')}<select name="role"><option value="reader">{tr('Read')}</option><option value="writer">{tr('Read and write')}</option></select></label>
-      <button type="submit" disabled={busy}>{tr('Invite for 7 days')}</button>
+      <button type="submit" className="primary" disabled={busy}>{tr('Invite for 7 days')}</button>
     </form>}
-    {items?.length === 0 && <p>{bucket ? 'Only you have access through this panel.' : 'No pending invitations.'}</p>}
+    {items?.length === 0 && <p>{bucket ? tr('No invitations or members yet.') : tr('No pending invitations.')}</p>}
     {items?.map(item => {
       const active = item.status === 'accepted'
       const role = item.role === 'reader' ? 'writer' : 'reader'
       return <div key={item.id} className="access-row">
         <span><strong>{bucket ? item.account_id : item.bucket_id}</strong>
-          <small>{item.role} · {active ? 'Member' : 'Expires ' + item.expires_at}</small>
+          <small>{tr(item.role === 'reader' ? 'Read' : 'Read and write')} · {active ? tr('Member') : <Expiry value={item.expires_at} />}</small>
         </span>
         {confirm?.id === item.id ? <>
           <button type="button" disabled={busy} onClick={() => setConfirm(null)}>{tr('Cancel')}</button>
-          <button type="button" disabled={busy} onClick={() => update(item.id,confirm.method,confirm.body)}>{confirm.label}</button>
+          <button type="button" disabled={busy} onClick={() => update(item.id,confirm.method,confirm.body)}>{tr(confirm.label)}</button>
         </> : bucket ? <>
-          {active && <button type="button" disabled={busy} onClick={() => setConfirm({id:item.id,method:'PATCH',body:{role},label:'Confirm '+role})}>Make {role}</button>}
-          <button type="button" disabled={busy} onClick={() => setConfirm({id:item.id,method:'DELETE',label:'Confirm removal'})}>{active ? tr('Remove') : tr('Withdraw')}</button>
+          {active && <button type="button" disabled={busy} onClick={() => setConfirm({id:item.id,method:'PATCH',body:{role},label:role === 'reader' ? 'Confirm reader' : 'Confirm writer'})}>{tr(role === 'reader' ? 'Make reader' : 'Make writer')}</button>}
+          <button type="button" disabled={busy} onClick={() => setConfirm({id:item.id,method:'DELETE',label:active ? 'Confirm removal' : 'Confirm withdrawal'})}>{active ? tr('Remove') : tr('Withdraw')}</button>
         </> : <button type="button" disabled={busy} onClick={() => update(item.id,'POST',{})}>{tr('Accept')}</button>}
       </div>
     })}

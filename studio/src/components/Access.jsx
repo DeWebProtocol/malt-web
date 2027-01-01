@@ -1,7 +1,17 @@
-import { useText } from '../i18n.js'
+import { useLocale, useText } from '../i18n.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { accountRequest, canDelegate, readerFile, resource } from '../lib/account-access.mjs'
 import './Access.css'
+
+export function Expiry({value}) {
+  const locale = useLocale()
+  const tr = useText()
+  const time = new Date(value)
+  if (!Number.isFinite(+time)) return null
+  return <time dateTime={time.toISOString()}>{tr('Expires')} {new Intl.DateTimeFormat(locale, {
+    dateStyle:'medium',timeStyle:'short'
+  }).format(time)}</time>
+}
 
 export function useRequest(account, reset) {
   const tr = useText()
@@ -97,20 +107,20 @@ export function AccessTokens({account, buckets}) {
     {file && <div className="access-notice">
       <strong>{tr('Save this credential now')}</strong>
       <p>{tr('The file contains a secret. Keep it private and move it out of Downloads. It cannot be shown again.')}</p>
-      <button type="button" disabled={busy} onClick={() => run(() => download(file))}>{tr('Download JSON')}</button>
+      <button type="button" className="primary" disabled={busy} onClick={() => run(() => download(file))}>{tr('Download JSON')}</button>
       <button type="button" onClick={() => setFile('')}>{tr('Dismiss')}</button>
     </div>}
     {items && !file && (owners.length ? <form onSubmit={issue}>
       <label>Bucket<select name="bucket" required>{owners.map(b => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}</select></label>
-      <label>{tr('Label')}<input required name="label" maxLength={80} placeholder="Weekly status report" /></label>
+      <label>{tr('Label')}<input required name="label" maxLength={80} placeholder={tr('Weekly status report')} /></label>
       <label>{tr('Expires in')}<select name="ttl">
         <option value="3600">{tr('1 hour')}</option><option value="86400">{tr('1 day')}</option><option value="604800">{tr('7 days')}</option>
       </select></label>
-      <button type="submit" disabled={busy}>{tr('Create read token')}</button>
+      <button type="submit" className="primary" disabled={busy}>{tr('Create read token')}</button>
     </form> : <p>{tr('Create an unencrypted Bucket you own to issue tokens.')}</p>)}
     {items?.length === 0 && <p>{tr('No active tokens.')}</p>}
     {items?.map(t => <div className="access-row" key={t.id}>
-      <span><strong>{t.name}</strong><small>{t.bucket} · Expires {t.expires}</small></span>
+      <span><strong>{t.name}</strong><small>{t.bucket} · <Expiry value={t.expires} /></small></span>
       {confirm === t.id && <button type="button" onClick={() => setConfirm('')}>{tr('Cancel')}</button>}
       <button type="button" disabled={busy} onClick={() => {
         if (confirm !== t.id) return setConfirm(t.id)

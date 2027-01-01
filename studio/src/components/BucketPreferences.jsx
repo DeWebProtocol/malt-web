@@ -43,9 +43,9 @@ export default function BucketPreferences({account, bucket}) {
         maxLength={127} onChange={event => {
           setConfirmName(null)
           const value = event.currentTarget.value.trim()
-          event.currentTarget.setCustomValidity(!value || validName(value) ? '' : 'Use handle/slug with lowercase letters, digits and interior hyphens.')
+          event.currentTarget.setCustomValidity(!value || validName(value) ? '' : tr('Use handle/slug with lowercase letters, digits and interior hyphens.'))
         }} /></label>
-      {confirmName !== null && <p role="status">A new handle belongs to your tenant. Retiring a name permanently prevents reuse. Confirm this change for {bucket}.</p>}
+      {confirmName !== null && <p role="status">{tr('A new handle belongs to your tenant. Retiring a name permanently prevents reuse.')} <code>{bucket}</code></p>}
       <button type="submit" disabled={busy}>{confirmName !== null ? tr('Confirm change') : tr('Save preferences')}</button>
       <small>{tr('Latest hides older commits by default. History, conflicts and storage usage are unchanged.')}</small>
     </form>}

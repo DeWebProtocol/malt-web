@@ -76,7 +76,7 @@ it('confirms a name change before sending a conditional update', async () => {
   expect(button(panel,'Confirm change')).toBeDefined()
   await panel.get('form').trigger('submit')
   await settle()
-  expect(request.mock.calls.at(-1)[1].body).toBe(JSON.stringify({revision:3,history:'full',name:'team/demo'}))
+  expect(request.mock.calls.find(([,options]) => options.method === 'PATCH')[1].body).toBe(JSON.stringify({revision:3,history:'full',name:'team/demo'}))
 })
 
 it('presents the resolved ID for explicit selection and supports Chinese controls', async () => {
