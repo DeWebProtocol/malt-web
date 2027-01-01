@@ -26,3 +26,9 @@ test('reject ambiguous routing and suppress server-provided secrets', async t =>
   await assert.rejects(accountRequest(['profile','access-tokens','demo'], undefined,'DELETE'),
     error => error.status === 403 && !String(error).includes('secret'))
 })
+
+import { validName } from '../src/lib/account-access.mjs'
+test('names are local pairs and never URL paths', () => {
+  for (const value of ['x/y','team-4/'+'a'.repeat(63)]) assert.ok(validName(value))
+  for (const value of ['X/y','team/-x','x/abc-', 'x/..','x//y','x/%2e','x/'+'a'.repeat(64)]) assert.ok(!validName(value))
+})

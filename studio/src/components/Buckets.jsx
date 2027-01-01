@@ -1,5 +1,6 @@
 import React from 'react'
 import { observer } from 'mobx-react-lite'
+import ResolveBucket from './ResolveBucket.jsx'
 import BucketPreferences from './BucketPreferences.jsx'
 import BucketCollection from './BucketCollection.jsx'
 import BucketIcon from './BucketIcon.jsx'
@@ -95,6 +96,8 @@ export default observer(function Buckets({ model }) {
             ) : null}
           </div>
         </div>
+        {model.account && <ResolveBucket key={model.account.id} account={model.account.id}
+          buckets={model.buckets.slice()} open={model.selectBucket} disabled={model.interactionBusy} />}
         {model.error && !model.bucketCreateOpen && !model.bucketSettingsID ? (
           <p role="alert" className="malt-app__error">
             {model.error}

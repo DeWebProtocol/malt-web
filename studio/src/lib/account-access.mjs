@@ -27,3 +27,8 @@ export function readerFile(value, bucket, gateway) {
 export function canDelegate(bucket) {
   return bucket.role === 'owner' && !bucket.encryption && bucket.state === 'active' && !bucket.shared
 }
+
+export function validName(name) {
+  const parts = name.split('/')
+  return parts.length === 2 && parts.every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))
+}
