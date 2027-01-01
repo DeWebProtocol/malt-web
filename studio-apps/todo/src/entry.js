@@ -27,11 +27,7 @@ const locale = ref('zh-CN')
 const foregroundNotifications = ref(false)
 const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
 const loadedRoot = ref('')
-let lastSnapshot, editingBase
-function editing(active) {
-  editingBase = active ? { root: loadedRoot.value, id: baseId.value } : undefined
-  studio.setEditing(active)
-}
+let lastSnapshot
 
 function local(state) {
   try {
@@ -42,7 +38,7 @@ function local(state) {
   }
 }
 
-async function save(next) {
+async function save(next, base) {
   if (!writable.value || busy.value) throw new Error('当前无法保存，请稍后重试。')
   if (preview) {
     state.value = next
@@ -53,10 +49,7 @@ async function save(next) {
   // The sandbox has no localStorage. Remember the hint with the next real
   // change, without creating a Bucket revision for a read-only visit.
   if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
-  if (changes.length) {
-    const base = editingBase?.root === loadedRoot.value ? editingBase.id : baseId.value
-    await studio.data.commit(changes, { expectedRoot: loadedRoot.value, expectedBaseId: base })
-  }
+  if (changes.length) await studio.data.commit(changes, base)
 }
 
 if (preview) {
@@ -110,6 +103,6 @@ createApp({
     locale: locale.value, notify, foregroundNotifications: foregroundNotifications.value,
     state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
-    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: editing
+    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing:studio.setEditing
   }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
 }).mount('#app')
