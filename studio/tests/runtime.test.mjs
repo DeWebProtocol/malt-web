@@ -62,6 +62,31 @@ describe('Studio capabilities', () => {
     expect(messages[2].records).toEqual(state.records)
   })
 
+  it('expires draft bases across revisions even when the root is reused', async () => {
+    const { adapter, state, messages, sync, send } = launch({ revision: 'private:1' })
+    const first = messages[0].baseId
+    sync()
+    expect(messages.at(-1).baseId).toBe(first)
+    state.revision = 'private:2'
+    await send({ ...request, baseId: first })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+    sync()
+    const second = messages.at(-1).baseId
+    expect(second).not.toBe(first)
+    await send({ ...request, baseId: first })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+    expect(adapter.commit).not.toHaveBeenCalled()
+    await send({ ...request, baseId: second })
+    expect(adapter.commit.mock.calls[0][0]).toEqual(request)
+    expect(JSON.stringify(messages)).not.toContain('private')
+    state.root = 'B'
+    sync()
+    state.root = 'A'
+    sync()
+    await send({ ...request, baseId: second })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+  })
+
   it('checks live permissions for every command, even after a writable sync', async () => {
     const { adapter, state, send, messages } = launch()
     state.writable = false

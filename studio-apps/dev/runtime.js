@@ -35,7 +35,7 @@ export function attachRuntime(port, adapter) {
   let closed = false
   let saving = false
   let confirming = false
-  let lastRoot
+  let lastRoot, lastRevision, baseId
   const lifetime = new AbortController()
   function send(message) {
     if (!closed) port.postMessage(message)
@@ -56,10 +56,13 @@ export function attachRuntime(port, adapter) {
     const grants = capabilities(state, adapter)
     if (!grants['data.read']) return close()
     const { root, records } = state
+    if (root !== lastRoot || state.revision !== lastRevision) baseId = crypto.randomUUID()
+    lastRevision = state.revision
     const name = typeof state.name === 'string' ? state.name : ''
     const status = typeof state.status === 'string' ? state.status : ''
     const message = {
       type: 'sync',
+      baseId,
       root,
       name,
       status,
@@ -78,8 +81,10 @@ export function attachRuntime(port, adapter) {
     const fail = (code) => send({ ...reply, code, error: errors[code] })
     if (!grants['data.write']) return fail('READ_ONLY')
     if (saving || state.busy) return fail('BUSY')
-    if (data.root !== state.root || data.root !== lastRoot) return fail('STALE_SNAPSHOT')
-    if (!hasFields(data, ['id', 'type', 'root', 'changes'])) return fail('INVALID_CHANGE')
+    const guarded = Object.hasOwn(data, 'baseId')
+    if (data.root !== state.root || data.root !== lastRoot || state.revision !== lastRevision ||
+        (guarded && data.baseId !== baseId)) return fail('STALE_SNAPSHOT')
+    if (!hasFields(data, ['id', 'type', 'root', 'changes', ...(guarded ? ['baseId'] : [])])) return fail('INVALID_CHANGE')
     try {
       validateChanges(data.changes)
     } catch (error) {
@@ -88,7 +93,8 @@ export function attachRuntime(port, adapter) {
     saving = true
     sync()
     try {
-      await adapter.commit(data, state, lifetime.signal)
+      const { type, id, root, changes } = data
+      await adapter.commit({ type, id, root, changes }, state, lifetime.signal)
       reply.ok = true
     } catch (error) {
       // Never reflect raw adapter messages, stack traces or arbitrary codes.

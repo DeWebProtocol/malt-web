@@ -22,7 +22,13 @@ const busy = ref(false)
 const name = ref('产品发布')
 const status = ref('')
 const error = ref('')
-let loadedRoot, lastSnapshot
+const baseId = ref('')
+const loadedRoot = ref('')
+let lastSnapshot, editingBase
+function editing(active) {
+  editingBase = active ? { root: loadedRoot.value, id: baseId.value } : undefined
+  studio.setEditing(active)
+}
 
 function local(state) {
   try {
@@ -44,7 +50,10 @@ async function save(next) {
   // The sandbox has no localStorage. Remember the hint with the next real
   // change, without creating a Bucket revision for a read-only visit.
   if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
-  if (changes.length) await studio.data.commit(changes, { expectedRoot: loadedRoot })
+  if (changes.length) {
+    const base = editingBase?.root === loadedRoot.value ? editingBase.id : baseId.value
+    await studio.data.commit(changes, { expectedRoot: loadedRoot.value, expectedBaseId: base })
+  }
 }
 
 if (preview) {
@@ -61,9 +70,10 @@ if (preview) {
   studio.subscribe(async snapshot => {
     lastSnapshot = snapshot
     name.value = snapshot.name
-    writable.value = snapshot.writable
+    writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
-    if (snapshot.root === loadedRoot) {
+    if (snapshot.root === loadedRoot.value) {
+      baseId.value = snapshot.baseId
       busy.value = snapshot.busy
       return
     }
@@ -72,14 +82,15 @@ if (preview) {
     try {
       const current = await readSnapshot(studio.data, snapshot.root)
       if (lastSnapshot !== snapshot) return
-      loadedRoot = snapshot.root
+      loadedRoot.value = snapshot.root
+      baseId.value = snapshot.baseId
       hintStored = current.hint
       hintSeen ||= hintStored
       state.value = current.state
       error.value = ''
     } catch (err) {
       if (lastSnapshot !== snapshot) return
-      loadedRoot = undefined
+      loadedRoot.value = baseId.value = ''
       state.value = null
       error.value = '无法打开任务。' + err.message
       studio.setEditing(false)
@@ -91,8 +102,8 @@ if (preview) {
 
 createApp({
   render: () => state.value ? h(TodoApp, {
-    state: state.value, name: name.value, preview,
+    state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
-    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: studio.setEditing
+    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: editing
   }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
 }).mount('#app')

@@ -4,11 +4,12 @@ export type Change =
   { path: string; value: JSONValue; delete?: never } | { path: string; delete: true; value?: never }
 export type Commit = { type: 'commit'; id: string; root: string; changes: Change[] }
 export type AppMessage =
-  Commit | { type: 'editing'; value: boolean } | { type: 'openExternal'; id: string; url: string }
+  (Commit & { baseId?: string }) | { type: 'editing'; value: boolean } | { type: 'openExternal'; id: string; url: string }
 export type Failure = 'READ_ONLY' | 'BUSY' | 'STALE_SNAPSHOT' | 'INVALID_CHANGE' | 'LIMIT_EXCEEDED' | 'REJECTED'
 export type HostMessage =
   | {
       type: 'sync'
+      baseId: string
       name: string
       root: string
       records?: Record<string, JSONValue>
@@ -23,6 +24,7 @@ export type HostMessage =
 
 export interface Snapshot {
   approved: boolean
+  revision?: string
   name: string
   root: string
   records: Record<string, JSONValue>

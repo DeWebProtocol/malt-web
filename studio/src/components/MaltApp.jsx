@@ -239,7 +239,9 @@ export default observer(function MaltApp(props) {
                   {model.appInstaller ? <InstallDialog model={model} /> : null}
                   {model.appSession?.approved ? (
                     <AppHost
-                      key={model.selectedBucket.id + model.approvalIdentity(model.appSession)}
+                      key={JSON.stringify([model.baseURL, model.account?.id, model.selectedBucket.id,
+                        model.approvalIdentity(model.appSession)])}
+                      revision={JSON.stringify([model.localHead?.commit_id, model.localHead?.revision])}
                       session={model.appSession}
                       name={model.selectedBucket.name}
                       busy={model.appBusy}

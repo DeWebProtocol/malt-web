@@ -85,21 +85,22 @@ function show(label${annotate('string')}, locked${annotate('boolean')}) {
 await write(entry, `import { studio } from '@dewebprotocol/studio-sdk'
 ${render}
 
-let pages = 0, expectedRoot = ''
+let pages = 0, expectedRoot = '', expectedBaseId = ''
 show('Connecting…', true)
-const stop = studio.subscribe(({ busy, writable, root }) => {
+const stop = studio.subscribe(({ busy, writable, root, baseId }) => {
   const current = studio.data.getCached('pages.json')
   if (typeof current !== 'number' || !Number.isSafeInteger(current)) return show('Invalid counter', true)
   pages = current
   expectedRoot = root
-  show(pages + ' pages · Add one', busy || !writable)
+  expectedBaseId = baseId
+  show(pages + ' pages · Add one', busy || !writable || !baseId)
 })
 window.addEventListener('pagehide', event => { if (!event.persisted) stop() })
 
 async function add() {
   const alert = document.querySelector('[role=alert]')
   if (alert) alert.textContent = ''
-  try { await studio.data.put('pages.json', pages + 1, { expectedRoot }) }
+  try { await studio.data.put('pages.json', pages + 1, { expectedRoot, expectedBaseId }) }
   catch (error) { if (alert) alert.textContent = String(error) }
 }
 `)
