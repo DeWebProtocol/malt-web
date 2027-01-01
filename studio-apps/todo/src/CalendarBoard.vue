@@ -1,17 +1,17 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { navigation } from './navigation.mjs'
 import { agenda, clock, dayKey, minute, shift, estimate } from './planner.mjs'
 import { calendarBlocks, calendarPeriod, endTime, habitEvents, rangeBetween, timeline, timeRange } from './schedule.mjs'
 import TodoIcon from './TodoIcon.vue'
 import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 
-const props = defineProps({ tree: Object, now: Date, writable: Boolean, habits:Array })
+const props = defineProps({ tree: Object, now: Date, writable: Boolean, habits:Array, locale:String })
 const emit = defineEmits(['create','edit','open','patch','habit'])
 const origin = defineModel('origin', { required:true })
 const period = defineModel('period', { required:true })
-const periods = { day:'今天', week:'本周', month:'本月' }
-const unit = computed(()=>({ day:'一天', week:'一周', month:'一个月' })[period.value])
+const text = computed(() => navigation(props.locale))
 const windowDays = computed(()=>calendarPeriod(origin.value,period.value))
 const schedule = computed(() => Array.from({length: windowDays.value.count}, (_,i) => {
   const day = shift(windowDays.value.first,i)
@@ -183,12 +183,12 @@ function confirm(existing) {
 <template>
   <div class="calendar" ref="calendar">
     <div class="toolbar">
-      <div class="periods" role="group" aria-label="日程范围">
-        <button v-for="(label,key) in periods" :key="key" :aria-pressed="period===key && schedule.some(d=>d.day===dayKey(now))"
+      <div class="periods" role="group" :aria-label="text.range">
+        <button v-for="(label,key) in text.periods" :key="key" :aria-pressed="period===key && schedule.some(d=>d.day===dayKey(now))"
           @click="switchPeriod(key)">{{ label }}</button>
       </div>
       <div class="period-nav">
-        <button :aria-label="'前'+unit" @click="navigate(-1)"><TodoIcon name="down" :size="16" /></button>
+        <button :aria-label="text.previous" @click="navigate(-1)"><TodoIcon name="down" :size="16" /></button>
         <DateField v-if="period==='day'" label="起始日期" compact absolute :today="dayKey(now)" v-model="origin" />
         <strong v-else-if="period==='week'" class="week-range" :aria-label="schedule[0].day+' 至 '+schedule[6].day">
           <span>{{ schedule[0].day.slice(5).replace('-','/') }}</span>
@@ -196,11 +196,11 @@ function confirm(existing) {
           <span>{{ schedule[6].day.slice(5).replace('-','/') }}</span>
         </strong>
         <strong v-else><span>{{ origin.slice(0,4) }}</span>年<span>{{ Number(origin.slice(5,7)) }}</span>月</strong>
-        <button :aria-label="'后'+unit" @click="navigate(1)"><TodoIcon name="down" :size="16" /></button>
+        <button :aria-label="text.next" @click="navigate(1)"><TodoIcon name="down" :size="16" /></button>
       </div>
       <div v-if="period!=='month'" class="period-tools">
         <button v-if="writable" :aria-pressed="picking" @click="picking=!picking">{{ picking?'退出框选':'框选时段' }}</button>
-        <button :aria-pressed="fullDay" @click="fullDay=!fullDay" title="切换全天与自动范围">全天</button>
+        <button :aria-pressed="fullDay" @click="fullDay=!fullDay" title="切换全天与自动范围">{{ text.allDay }}</button>
       </div>
     </div>
     <div v-if="period==='month'" class="month-grid">

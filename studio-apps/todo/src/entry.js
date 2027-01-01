@@ -24,6 +24,7 @@ const status = ref('')
 const error = ref('')
 const baseId = ref('')
 const locale = ref('zh-CN')
+const foregroundNotifications = ref(false)
 const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
 const loadedRoot = ref('')
 let lastSnapshot, editingBase
@@ -73,6 +74,7 @@ if (preview) {
     lastSnapshot = snapshot
     name.value = snapshot.name
     locale.value = snapshot.locale
+    foregroundNotifications.value = snapshot.foregroundNotifications
     writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
     if (snapshot.root === loadedRoot.value) {
@@ -105,7 +107,7 @@ if (preview) {
 
 createApp({
   render: () => state.value ? h(TodoApp, {
-    locale: locale.value, notify,
+    locale: locale.value, notify, foregroundNotifications: foregroundNotifications.value,
     state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
     save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: editing
