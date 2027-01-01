@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
+import { accountRequest } from '../lib/account-access.mjs'
 import { fetchGoogleAccess } from '../lib/malt-client.mjs'
 
 // The same Studio also ships with Gateways that do not offer Google login.
 export default function GoogleAccess({ disabled, link = false }) {
+  const [unlink, setUnlink] = useState('')
   const [available, setAvailable] = useState(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -16,7 +18,22 @@ export default function GoogleAccess({ disabled, link = false }) {
   }, [])
 
   if (!available) return null
-  if (link && available.linked === true) return <p role="status">Google account linked</p>
+  if (link && available.linked === true) return (
+    <div className="google-access">
+      <p role="status">Google account linked</p>
+      {unlink && <p>Keep a working password or passkey. Existing sessions will stay signed in.</p>}
+      {unlink === 'error' && <p role="alert">Unable to confirm removal. Check your other sign-in methods and refresh.</p>}
+      <button type="button" disabled={disabled || unlink === 'busy'} onClick={async () => {
+        if (!unlink) return setUnlink('confirm')
+        setUnlink('busy')
+        try {
+          await accountRequest(['profile','google'], AbortSignal.timeout(20000), 'DELETE')
+          setAvailable({...available, linked:false})
+        } catch { setUnlink('error') }
+      }}>{unlink ? 'Confirm unlink' : 'Unlink Google'}</button>
+      {unlink && <button type="button" disabled={unlink === 'busy'} onClick={() => setUnlink('')}>Cancel</button>}
+    </div>
+  )
   return (
     <form className="google-access" method="post" action={link ? '/api/v1/auth/google/link' : '/api/v1/auth/google/start'}>
       <button type="submit" disabled={disabled}>
