@@ -4,6 +4,9 @@ import CaptureBar from './CaptureBar.vue'
 import CommandBox from './CommandBox.vue'
 import HabitView from './HabitView.vue'
 import HabitEditor from './HabitEditor.vue'
+import { navigation, dateHeading } from './navigation.mjs'
+import { createReminders } from './reminders.mjs'
+import { habitEvents } from './schedule.mjs'
 import { execution } from './execution.mjs'
 import TodayTicket from './TodayTicket.vue'
 import TicketPicker from './TicketPicker.vue'
@@ -32,6 +35,8 @@ import './todo.css'
 import './day.css'
 
 const props = defineProps({
+  root: String, baseId: String, locale: String, notify: Function,
+  foregroundNotifications: Boolean,
   treeHintSeen: Boolean,
   state: { type: Object, required: true }, writable: Boolean, busy: Boolean,
   name: String, status: String, preview: Boolean, save: { type: Function, required: true }
@@ -58,13 +63,30 @@ const day = computed(() => project(work.value.actions, now.value, energy.value, 
 const today = computed(() => day.value.day)
 const groups = computed(() => execution(day.value,state.value.habits,now.value))
 const backdrop = dialogBackdrop()
-const tabs = { today:'今日', calendar:'日程', habits:'习惯', inbox:'收集箱', review:'回顾', tree:'任务树', board:'看板' }
-const labels = { ...tabs, graph:'依赖图', next:'任务树' }
+const text = computed(() => navigation(props.locale))
+const alerts = ref(true)
+const allowed = computed(() => !props.preview && props.foregroundNotifications && !!props.notify)
+const enabled = computed(() => allowed.value && alerts.value)
+const checkReminders = createReminders(message => props.notify(message))
+const missed = ref(false)
+watch([now, enabled], async ([instant, active], _, cleanup) => {
+  let current = true
+  cleanup(() => { current = false })
+  if (!active || document.visibilityState !== 'visible' || !document.hasFocus()) {
+    missed.value = false
+    return
+  }
+  const result = await checkReminders({
+    now: instant, locale: props.locale, enabled: active, foreground: true,
+    events: [...day.value.events, ...habitEvents(state.value.habits, today.value)]
+  })
+  if (current && result !== undefined) missed.value = !result
+})
 const projects = computed(() => destinations(state.value).slice(1))
 const pending = computed(() => inboxItems(tree.value,inbox.value.id))
 const colors = ['#46866d','#6381b4','#c08036','#8b749e','#ae6353','#52838b']
 const overview = computed(() => view.value==='today')
-const dayText = computed(() => (now.value.getMonth()+1)+' 月 '+now.value.getDate()+' 日　星期'+'日一二三四五六'[now.value.getDay()])
+const dayText = computed(() => dateHeading(now.value, text.value.lang))
 function change(next, focus, isUndo = false, end = false) {
   try {
     const instant = new Date()
@@ -481,7 +503,7 @@ function pathLabel(t) {
 </script>
 
 <template>
-  <div class="todo" lang="zh-CN" data-studio-skin="custom" @pointerdown.capture="backdrop"
+  <div class="todo" :lang="text.lang" data-studio-skin="custom" @pointerdown.capture="backdrop"
     @click.capture="backdrop" @touchend.capture="backdrop">
     <CommandBox v-if="editor?.action==='quick'" :tree="tree" :state="state" :options="options" :day="today"
       :error="error" @quick="quick" @habit="saveHabit" @cancel="cancel" />
@@ -492,13 +514,13 @@ function pathLabel(t) {
     </header>
     <main>
       <div class="workspace">
-        <nav aria-label="待办视图">
+        <nav :aria-label="text.views">
           <div class="app-heading">
             <span class="logo"><TodoIcon name="todo" :size="21" /></span>
             <div><h1>{{ name }}</h1><small>Todo</small></div>
           </div>
-          <template v-for="(label,key) in tabs" :key="key">
-            <div v-if="key==='tree'" class="project-head"><span>项目视图</span></div>
+          <template v-for="(label,key) in text.tabs" :key="key">
+            <div v-if="key==='tree'" class="project-head"><span>{{ text.projectViews }}</span></div>
             <button :disabled="!!editor" :aria-pressed="activeView===key" @click="show(key)">
               <TodoIcon :name="key==='tree'?'tasks':key" />{{ label }}
               <small v-if="key==='inbox'">{{ pending.length }}</small>
@@ -507,8 +529,8 @@ function pathLabel(t) {
             </button>
           </template>
           <div class="project-head">
-            <span>项目</span>
-            <button v-if="writable" :disabled="!!editor" aria-label="新建项目" title="新建项目" @click="start('list')"><TodoIcon name="plus" /></button>
+            <span>{{ text.projects }}</span>
+            <button v-if="writable" :disabled="!!editor" :aria-label="text.newProject" :title="text.newProject" @click="start('list')"><TodoIcon name="plus" /></button>
           </div>
           <button v-for="(list,i) in projects" :key="list.id" class="project-link" :disabled="!!editor"
             :aria-pressed="(taskId ? fromList : current?.id) === list.id" @click="show('tree', list.id)">
@@ -517,35 +539,43 @@ function pathLabel(t) {
           </button>
         </nav>
         <section class="board" ref="board">
-          <div class="sync" role="status">{{ failure ? '未保存' : dirty ? (returnAfterSave ? '正在保存，完成后返回…' : '正在保存…') : status || (!writable ? '只读' : '') }}</div>
+          <div class="sync" role="status">{{ failure ? text.failed : dirty ? (returnAfterSave ? text.returning : text.saving) : status || (!writable ? text.readOnly : '') }}</div>
+          <p v-if="missed" class="reminder-missed" role="status">
+            {{ text.missed }} <button :aria-label="text.dismiss" @click="missed=false">×</button>
+          </p>
           <div v-if="failure" role="alert">
             {{ failure }}
-            <button v-if="!conflict && writable" :disabled="busy" @click="retry">重试保存</button>
-            <button :disabled="busy || !!editor" @click="discard">放弃本页修改</button>
+            <button v-if="!conflict && writable" :disabled="busy" @click="retry">{{ text.retry }}</button>
+            <button :disabled="busy || !!editor" @click="discard">{{ text.discard }}</button>
           </div>
           <p v-if="error" role="alert">{{ error }}</p>
-          <button v-if="page" :disabled="!!editor" @click="backToSource()">← 返回{{ state.lists.find(l => l.id === fromList)?.name || labels[from] }}</button>
+          <button v-if="page" :disabled="!!editor" @click="backToSource()">← {{ text.back }}{{ state.lists.find(l => l.id === fromList)?.name || text.labels[from] }}</button>
           <TaskPage v-if="page" :key="page.id" :task="page" :tree="tree" :state="state" :editor="editor"
             :writable="writable" @open="openTask" @list="show('tree', $event)"
             @start="start" @cancel="cancel" @save="change" @draft="draft"
             @toggle="finish(page)" @patch="patch(page,$event)" />
           <template v-else>
           <div class="board-heading">
-            <ProjectSwitch v-if="visual" :mode="view" :options="options" :simple="hasSimple" v-model:root="root" @switch="show" />
+            <ProjectSwitch v-if="visual" :locale="text.lang" :mode="view" :options="options" :simple="hasSimple" v-model:root="root" @switch="show" />
             <div v-else>
-              <h2 :class="{headline:planner}">{{ current?.name || labels[view] }}</h2>
+              <h2 :class="{headline:planner}">{{ current?.name || text.labels[view] }}</h2>
               <small v-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
-              <small v-else>{{ flat ? '按优先级、截止日期排序' : (leaves.length - remaining) + ' / ' + leaves.length + ' 项完成' }}</small>
+              <small v-else>{{ flat ? text.sort : (leaves.length - remaining) + ' / ' + leaves.length + ' ' + text.completed }}</small>
               <button v-if="view==='tree' || flat" class="tree-filter" :aria-pressed="flat" :disabled="!!editor"
-                @click="show(flat?'tree':'next')">只看无阻塞任务 · {{ work.projects.next.length }}</button>
+                @click="show(flat?'tree':'next')">{{ text.ready }} · {{ work.projects.next.length }}</button>
             </div>
             <div class="actions">
-              <button class="outline ticket-button" aria-label="打开今日小票" title="今日小票" :disabled="!!editor" @click="openTicket">
-                <TodoIcon name="ticket" :size="17" /><span>今日小票</span><i v-if="timing" title="专注计时中"></i>
+              <button class="outline ticket-button" :aria-label="text.openTicket" :title="text.ticket" :disabled="!!editor" @click="openTicket">
+                <TodoIcon name="ticket" :size="17" /><span>{{ text.ticket }}</span><i v-if="timing" :title="text.running"></i>
               </button>
-              <button v-if="writable && view==='habits'" class="primary" :disabled="!!editor" @click="habitEdit(null)"><TodoIcon name="plus" />新建习惯</button>
-              <button v-else-if="writable" class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />新任务</button>
+              <button v-if="writable && view==='habits'" class="primary" :disabled="!!editor" @click="habitEdit(null)"><TodoIcon name="plus" />{{ text.newHabit }}</button>
+              <button v-else-if="writable" class="primary" :disabled="!!editor" @click="start('add')"><TodoIcon name="plus" />{{ text.newTask }}</button>
             </div>
+          </div>
+          <div v-if="view==='calendar'" class="schedule-reminders">
+            <label><input type="checkbox" :checked="enabled" :disabled="!allowed"
+              @change="alerts = $event.target.checked"> {{ text.remind }}</label>
+            <small>{{ preview ? text.preview : allowed ? text.focus : text.permission }}</small>
           </div>
           <div v-if="writable && !editor && !dragging && undoNotice" class="undo-notice" role="status">
             <span>{{ undoNotice }}</span>
@@ -553,8 +583,8 @@ function pathLabel(t) {
             <button @click="undo && change(undo, null, true)">{{ undo.tasks.length > state.tasks.length ? '恢复删除' : '撤销' }}</button>
             <button aria-label="关闭操作提示" @click="undo = null">×</button>
           </div>
-          <dialog v-if="ticketOpen" ref="ticketDialog" class="ticket-modal" aria-label="今日小票" @cancel.prevent="closeTicket">
-            <button class="close-ticket" aria-label="关闭今日小票" @click="closeTicket">×</button>
+          <dialog v-if="ticketOpen" ref="ticketDialog" class="ticket-modal" :aria-label="text.ticket" @cancel.prevent="closeTicket">
+            <button class="close-ticket" :aria-label="text.closeTicket" @click="closeTicket">×</button>
             <p v-if="failure || error" role="alert">{{ failure || error }}</p>
             <TodayTicket v-bind="ticketProps" v-on="ticketActions" />
           </dialog>
@@ -578,7 +608,7 @@ function pathLabel(t) {
               @edit="habitEdit" @toggle="tickHabit" />
             <ReviewView v-else-if="view==='review'" :state="state" :model="day" :tree="tree" :pending="pending.length" @ticket="openTicket"
               :writable="writable" @patch="patch" @open="openTask" @show="show" />
-            <CalendarBoard v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:period="calendarPeriod" :tree="work.actions" :now="now" :writable="writable"
+            <CalendarBoard :locale="text.lang" v-else-if="view==='calendar'" v-model:origin="calendarStart" v-model:period="calendarPeriod" :tree="work.actions" :now="now" :writable="writable"
               :habits="state.habits" @habit="habitEdit" @patch="patch" @open="openTask" @create="start('add',null,$event)" @edit="start('edit',$event)" />
             <TaskBoard v-else-if="view==='board'" v-model:expanded="expanded" :tree="scoped" :today="today"
               :writable="writable" @open="openTask" @move="moveOnBoard" />

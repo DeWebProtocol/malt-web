@@ -174,3 +174,7 @@ time { font-size: 12px; color: #616f78; margin-right: 7px }
 .markdown :is(td,th) { padding: 4px 9px; border: 1px solid var(--border) }
 .markdown .link-label { font-weight: 600 }
 @container board (max-width: 540px) { .grip { display: none } }
+.schedule-reminders,.reminder-missed { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; font-size:13px; margin:0 0 12px; overflow-wrap:anywhere }
+.schedule-reminders label { display:flex; align-items:center; gap:6px }
+.schedule-reminders input { accent-color:var(--pine) }
+.reminder-missed { justify-content:space-between; padding:6px 10px; background:#fff5df; color:#775116; border-radius:8px }

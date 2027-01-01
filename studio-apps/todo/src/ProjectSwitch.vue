@@ -1,8 +1,10 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue'
+import { navigation } from './navigation.mjs'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ordinary } from './projects.mjs'
 import TodoIcon from './TodoIcon.vue'
-const props = defineProps({ mode:String, options:Array, simple:Boolean })
+const props = defineProps({ mode:String, options:Array, simple:Boolean, locale:String })
+const text = computed(() => navigation(props.locale))
 const emit = defineEmits(['switch'])
 const root = defineModel('root',{required:true})
 const strip = ref()
@@ -14,17 +16,17 @@ watch(root, async () => {
 </script>
 <template>
   <div class="project-switch">
-    <div role="group" aria-label="项目视图" class="switch-mode">
-      <button v-for="(text,key) in {board:'看板',graph:'依赖图'}" :key="key"
+    <div role="group" :aria-label="text.projectViews" class="switch-mode">
+      <button v-for="(label,key) in {board:text.tabs.board,graph:text.graph}" :key="key"
         :aria-pressed="mode===key" @click="emit('switch',key)">
-        <TodoIcon :name="key" :size="16" />{{ text }}
+        <TodoIcon :name="key" :size="16" />{{ label }}
       </button>
     </div>
-    <div ref="strip" class="root-strip" role="group" aria-label="按一级任务筛选">
-      <button :aria-pressed="!root" @click="root=''">全部</button>
+    <div ref="strip" class="root-strip" role="group" :aria-label="text.filter">
+      <button :aria-pressed="!root" @click="root=''">{{ text.all }}</button>
       <button v-for="t in options" :key="t.id" :title="t.list+' / '+t.title" :aria-pressed="root===t.id"
         @click="root=t.id"><span>{{ t.label }}</span></button>
-      <button v-if="simple" :aria-pressed="root===ordinary" @click="root=ordinary">普通事项</button>
+      <button v-if="simple" :aria-pressed="root===ordinary" @click="root=ordinary">{{ text.ordinary }}</button>
     </div>
   </div>
 </template>
