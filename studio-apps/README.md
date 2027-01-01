@@ -253,3 +253,5 @@ and icons before conditionally advancing the catalog. Deploy Studio with
 support for the optional icon digest before publishing a catalog containing
 it. Earlier clients reject unknown catalog fields. Keep the public destination
 separate from private source and review storage.
+
+See [Inspect a Todo project locally](todo/AGENT.md) for read-only CLI integration, project scoping and manual confirmation.
