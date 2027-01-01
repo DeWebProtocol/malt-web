@@ -37,7 +37,7 @@ coverage at that Root. It says nothing about which branch is current.
 4. To propose completing a single leaf, repeat the command with
    `--complete "$LEAF_ID"` appended to the Node arguments. The adapter emits
    an intent containing IDs and the expected state. Open the matching app
-   in Studio, choose **查看 Agent 提案**, paste the intent, check the Bucket
+   in Studio, choose **Review Agent proposal** (查看 Agent 提案), paste the intent, check the Bucket
    ID and task, then open its details. The button only navigates. Use
    Todo's normal completion action to write after reviewing the task.
    A changed Root, completed or blocked task, or unrecognized action cannot
