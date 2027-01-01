@@ -7,6 +7,7 @@ import {
   uploadUnixFSPayloads,
   unixFSLayoutFlatV1
 } from '../lib/malt-client.mjs'
+import { canInlineRaw } from '../lib/inline-raw.mjs'
 import { writerTransactionID } from '../lib/authentication-batch.mjs'
 import { verifyAuthenticatedContent, verifyAuthenticatedStat } from '../lib/authenticated-unixfs.mjs'
 import { afterRender } from '../state/store.js'
@@ -459,6 +460,7 @@ export function createUploads(state, actions, lifetime) {
     return {
       ...access,
       root: writeBaseRoot,
+      inlineRaw: canInlineRaw(selectedBucket.value, access.bucketID),
       contentCache: verifiedContentCache,
       verifyExistingContent: (existingPath, payload, signal) =>
         verifiedContentCache.verify(
@@ -605,6 +607,7 @@ export function createUploads(state, actions, lifetime) {
             uploadUnixFSPayloads({
               inline: Boolean(context.atomic && selectedBucket.value?.atomic_transactions),
               ...context.access,
+              inlineRaw: canInlineRaw(selectedBucket.value, context.access.bucketID),
               contentCache: verifiedContentCache,
               files,
               signal,

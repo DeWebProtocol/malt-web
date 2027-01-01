@@ -1,3 +1,4 @@
+import { inlineRawBytes } from './inline-raw.mjs'
 import { CID } from 'multiformats/cid'
 import { maltDerivationSHA256, maltRootLayoutFromCID, maltRootPrefix, maltRootPositional } from './malt-root.mjs'
 import { normalizeUnixFSLayout, unixFSLayoutFlatV1, unixFSLayoutRootedV1 } from './unixfs-layout.mjs'
@@ -49,7 +50,11 @@ export function authenticationDirectoryEntries(candidate) {
   for (const entry of candidate.state.entries) {
     const key = typeof entry.label === 'string' ? decoder.decode(unbase64(entry.label)) : ''
     if (!key || entries.has(key)) throw new Error('invalid or duplicate directory input')
-    entries.set(key, literalRef(entry.target))
+    const target = literalRef(entry.target)
+    if (target.kind === 'cas' && inlineRawBytes(target.cid) && key.startsWith('@')) {
+      throw new Error('Inline raw value is not a directory payload')
+    }
+    entries.set(key, target)
   }
   return entries
 }

@@ -1,3 +1,4 @@
+import { inlineRawBytes } from './inline-raw.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as sdk from '@dewebprotocol/malt'
@@ -80,9 +81,13 @@ function parseRange(value) {
   if (!Number.isSafeInteger(end) || end < start) throw new Error('invalid range')
   return { start, end }
 }
-async function checkedBlock(get, target) {
+async function checkedBlock(get, target, metadata) {
   const cid = CID.parse(cidText(target))
-  if (cid.multihash.code === 0) return cid.multihash.digest.slice()
+  if (cid.multihash.code === 0) {
+    // Existing chunk metadata is an independent, canonical JSON document.
+    if (metadata && cid.code === 0x55) return cid.multihash.digest.slice()
+    throw new Error('Inline raw bytes require a direct Map file')
+  }
   const bytes = await get(cid.toString())
   if (!(bytes instanceof Uint8Array) || !CID.createV1(cid.code, await sha256.digest(bytes)).equals(cid)) throw new Error('payload CID mismatch')
   return bytes
@@ -95,7 +100,7 @@ export async function readAuthenticatedContent({ root, path, range, query, get, 
   const pendingBlocks = new Map()
   const blocks = (target) => {
     const key = cidText(target)
-    if (!pendingBlocks.has(key)) pendingBlocks.set(key, checkedBlock(get, target).then((value) => { evidenceBlocks.set(key, value); return value }))
+    if (!pendingBlocks.has(key)) pendingBlocks.set(key, checkedBlock(get, target, false).then((value) => { evidenceBlocks.set(key, value); return value }))
     return pendingBlocks.get(key)
   }
   let bytes, total, start = requested?.start ?? 0, end
@@ -105,7 +110,9 @@ export async function readAuthenticatedContent({ root, path, range, query, get, 
     location.authentication.metadata = { request: metaQuery, result: metaResult }
     const metadata = metaResult.range?.metadata
     if (CID.parse(cidText(metadata?.payload_cid)).code !== 0x55) throw new Error('chunk metadata requires raw JSON content')
-    const geometry = decodeChunkMetadata(await blocks(metadata?.payload_cid), metadata?.count)
+    const metadataBytes = await checkedBlock(get, metadata.payload_cid, true)
+    const geometry = decodeChunkMetadata(metadataBytes, metadata.count)
+    evidenceBlocks.set(cidText(metadata.payload_cid), metadataBytes)
     total = geometry.total; const width = geometry.width
     end = requested?.end ?? total
     if (end < start || end > total || end - start > 64 * 1024 * 1024) throw new Error('invalid or excessive authenticated range')
@@ -128,7 +135,13 @@ export async function readAuthenticatedContent({ root, path, range, query, get, 
       }
     }))
   } else {
-    const full = await blocks(location.payload); total = full.length; end = requested?.end ?? total
+    const inline = inlineRawBytes(location.payload)
+    if (inline && (!path || location.targetKind !== 'raw' || location.key !== location.payload)) {
+      throw new Error('Inline raw bytes require a direct Map file')
+    }
+    const full = inline ?? await blocks(location.payload)
+    total = full.length
+    end = requested?.end ?? total
     if (start > end || end > total) throw new Error('range exceeds payload')
     bytes = full.slice(start, end)
   }
@@ -151,6 +164,13 @@ export async function verifyAuthenticatedStat({ stat, expectedRoot, expectedPath
     await verify(request(expectedRoot, expectedPath, true, options.layout), stat.authentication.payload.result, options)
     if (!same(stat.authentication.payload.result.resolved, stat.payload)) throw new Error('typed payload target changed')
   } else if (!same(stat.payload, stat.key)) throw new Error('unbound typed payload')
+  if (inlineRawBytes(stat.payload)) {
+    const parent = q.steps.length === 1 ? q.root : stat.authentication.node.result.traversal?.results?.at(-2)?.target
+    if (requiresPayload || !q.steps.length || !parent ||
+        maltRootLayoutFromCID(CID.parse(cidText(parent)))?.layout !== maltRootPrefix) {
+      throw new Error('Inline raw bytes require a direct Map file')
+    }
+  }
   return valid
 }
 export async function verifyAuthenticatedContent({ payload, expectedRoot, expectedPath, onPayloadVerification, ...options }) {
