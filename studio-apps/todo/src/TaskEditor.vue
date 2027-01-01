@@ -1,4 +1,5 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import DeleteConfirm from './DeleteConfirm.vue'
 import TodoIcon from './TodoIcon.vue'
@@ -13,11 +14,12 @@ import { renderNote } from './markdown.mjs'
 import { addTasks, buildTree, editTask, moveTask, priorities, removeSubtree } from './model.mjs'
 import { changedFields, deletionImpact } from './interactions.mjs'
 
+const tr = useTaskText()
 const props = defineProps({ editor: Object, state: Object, tree: Object, inline: Boolean, blocked: Boolean })
 const emit = defineEmits(['save', 'cancel', 'draft'])
 const editing = props.editor.action === 'edit'
 const target = props.tree.nodes.get(props.editor.id)
-const name = ref(editing ? target.title : props.editor.follow ? ('验收 · '+target.title).slice(0,140) : '')
+const name = ref(editing ? target.title : props.editor.follow ? (tr('验收')+' · '+target.title).slice(0,140) : '')
 const description = ref(editing ? target.description : '')
 const inbox = inboxOf(props.state).id
 const originalList = editing && taskKind(target,inbox)==='simple' ? everyday : target?.listId ?? props.editor.listId
@@ -47,7 +49,7 @@ const plan = reactive({
 })
 const advanced = ref(editing || !!props.editor.slot || props.editor.follow)
 const parent = computed(() => props.tree.nodes.get(parentId.value))
-const heading = editing ? '编辑任务' : target ? '拆分「' + target.title + '」' : '添加任务'
+const heading = computed(() => editing ? tr('编辑任务') : target ? tr('拆分「{n}」',target.title) : tr('添加任务'))
 const impact = computed(() => deletionImpact(props.tree, target))
 function values() {
   return {
@@ -84,7 +86,7 @@ function save() {
   if (props.blocked) return
   error.value = ''
   try {
-    if (!name.value.trim()) throw new Error('请填写任务名称。')
+    if (!name.value.trim()) throw new Error(tr('请填写任务名称。'))
     const scheduled = date.value || due.value || plan.slots.length || plan.doing || plan.completed || plan.stage!=='ready'
     const simple = listId.value===inbox && !parentId.value && !target?.children?.length && scheduled
     const [base, project] = destination(props.state,simple ? everyday : listId.value,projectName.value)
@@ -112,7 +114,7 @@ function save() {
       delete updated.projectName
       const next = editTask(moved, target.id, updated)
       if ((updated.doing || updated.completed) && buildTree(next.tasks).nodes.get(target.id).blockers.length) {
-        throw new Error('请先完成前置任务。')
+        throw new Error(tr('请先完成前置任务。'))
       }
       return emit('save', next, target.id)
     }
@@ -133,7 +135,7 @@ function save() {
       if (extra.doing) {
         const { nodes } = buildTree(state.tasks)
         if (state.tasks.slice(props.state.tasks.length).some(t => nodes.get(t.id).blockers.length)) {
-          throw new Error('请先完成前置任务。')
+          throw new Error(tr('请先完成前置任务。'))
         }
       }
     }
@@ -148,61 +150,61 @@ function save() {
   <section class="editor" :class="{ inline }" @keydown.esc.stop.prevent="escape">
     <div v-if="!inline" class="editor-head">
       <strong>{{ heading }}</strong>
-      <button v-if="editing" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />删除</button>
+      <button v-if="editing" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />{{ tr('删除') }}</button>
     </div>
-    <DeleteConfirm v-if="removing" :kind="taskKind(target,inbox)==='inbox' ? '收集箱事项' : '任务'"
+    <DeleteConfirm v-if="removing" :kind="taskKind(target,inbox)==='inbox' ? tr('收集箱事项') : tr('任务')"
       :title="target.title" :blocked="blocked" :references="impact.references" @cancel="removing=false"
       @confirm="emit('save', removeSubtree(state, target.id))">
-      <p v-if="impact.descendants">同时删除 {{ impact.descendants }} 个子任务。</p>
-      <p v-if="modified">尚未保存的修改也会丢失。</p>
-      <p v-else>删除后可在底部提示中恢复。</p>
+      <p v-if="impact.descendants">{{ tr('同时删除 {n} 个子任务。', impact.descendants) }}</p>
+      <p v-if="modified">{{ tr('尚未保存的修改也会丢失。') }}</p>
+      <p v-else>{{ tr('删除后可在底部提示中恢复。') }}</p>
     </DeleteConfirm>
     <div v-if="editing" class="editor-head">
-      <textarea v-if="inline" ref="field" v-model="name" rows="1" aria-label="任务名称" maxlength="140" class="edit-title"
-        placeholder="任务名称" @keydown.enter="titleEnter" />
-      <input v-else ref="field" v-model="name" aria-label="任务名称" maxlength="140"
+      <textarea v-if="inline" ref="field" v-model="name" rows="1" :aria-label="tr('任务名称')" maxlength="140" class="edit-title"
+        :placeholder="tr('任务名称')" @keydown.enter="titleEnter" />
+      <input v-else ref="field" v-model="name" :aria-label="tr('任务名称')" maxlength="140"
         @keydown.enter="titleEnter" />
-      <button v-if="inline" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />删除</button>
+      <button v-if="inline" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />{{ tr('删除') }}</button>
     </div>
-    <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" aria-label="每行一个任务"
-      placeholder="每行一项，可粘贴多行。例如「检查手机登录 p1」" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
+    <textarea v-else ref="field" v-model="name" rows="3" maxlength="6000" :aria-label="tr('每行一个任务')"
+      :placeholder="tr('每行一项，可粘贴多行。例如「检查手机登录 p1」')" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
     <template v-if="editing">
       <slot />
       <div class="note-tools">
-        <strong>Markdown 正文</strong>
+        <strong>{{ tr('Markdown 正文') }}</strong>
         <small>{{ description.length }} / 2000</small>
-        <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '继续编辑' : '预览' }}</button>
+        <button type="button" :aria-pressed="preview" @click="preview = !preview">{{ preview ? tr('继续编辑') : tr('预览') }}</button>
       </div>
       <div v-if="preview" class="markdown" v-html="renderNote(description)"></div>
-      <textarea v-else v-model="description" rows="4" aria-label="Markdown 正文" maxlength="2000"
-        placeholder="用 Markdown 记录目标、思路和进展…" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
+      <textarea v-else v-model="description" rows="4" :aria-label="tr('Markdown 正文')" maxlength="2000"
+        :placeholder="tr('用 Markdown 记录目标、思路和进展…')" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save"></textarea>
     </template>
     <div class="fields">
-      <label v-if="editor.promote">拆分后归入项目
-        <select v-model="listId" aria-label="拆分后归入项目">
-          <option value="">新建项目</option>
+      <label v-if="editor.promote">{{ tr('拆分后归入项目') }}
+        <select v-model="listId" :aria-label="tr('拆分后归入项目')">
+          <option value="">{{ tr('新建项目') }}</option>
           <option v-for="p in editor.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
       </label>
-      <label v-if="editor.promote && !listId">项目名称<input v-model="projectName" maxlength="40"></label>
+      <label v-if="editor.promote && !listId">{{ tr('项目名称') }}<input v-model="projectName" maxlength="40"></label>
       <DestinationFields v-if="editing || !target" :projects-only="!editing && editor.projectView" v-model:list="listId" v-model:parent="parentId"
         v-model:name="projectName" :state="state" :tree="tree" :task="editing ? target : null" />
-      <label>优先级
+      <label>{{ tr('优先级') }}
         <select v-model="priority">
-          <option v-if="parent" value="inherit">跟随上级 · {{ priorities[parent.effective] }}</option>
-          <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ priorities[p] }}</option>
+          <option v-if="parent" value="inherit">{{ tr('跟随上级') }} · {{ tr(priorities[parent.effective]) }}</option>
+          <option v-for="p in [1,2,3,0]" :key="p" :value="p">{{ tr(priorities[p]) }}</option>
         </select>
       </label>
-      <DateField v-if="!editing || !target.children.length" label="执行日期" optional v-model="date" />
+      <DateField v-if="!editing || !target.children.length" :label="tr('执行日期')" optional v-model="date" />
       <TimeRange v-if="date && (!editing || !source.slots?.length)" optional v-model:start="startTime" v-model:end="end" />
-      <DateField label="截止日期" optional v-model="due" />
+      <DateField :label="tr('截止日期')" optional v-model="due" />
     </div>
-    <button v-if="!advanced" @click="advanced = true">＋ 排期、等待或前置任务</button>
+    <button v-if="!advanced" @click="advanced = true">＋ {{ tr('排期、等待或前置任务') }}</button>
     <PlanFields v-if="advanced" :date="date" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="!inline || modified || blocked" class="actions">
-      <button @click="emit('cancel')">{{ inline ? '取消修改' : '取消' }}</button>
-      <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? '保存' : target ? '添加子任务' : '添加' }}</button>
+      <button @click="emit('cancel')">{{ inline ? tr('取消修改') : tr('取消') }}</button>
+      <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? tr('保存') : target ? tr('添加子任务') : tr('添加') }}</button>
     </div>
   </section>
 </template>

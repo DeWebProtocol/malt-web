@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { provideTaskText } from './task-text.mjs'
 import AgentReview from './AgentReview.vue'
 import CaptureBar from './CaptureBar.vue'
 import CommandBox from './CommandBox.vue'
@@ -65,6 +66,7 @@ const today = computed(() => day.value.day)
 const groups = computed(() => execution(day.value,state.value.habits,now.value))
 const backdrop = dialogBackdrop()
 const text = computed(() => navigation(props.locale))
+const tr = provideTaskText(() => text.value.lang)
 const alerts = ref(true)
 const allowed = computed(() => !props.preview && props.foregroundNotifications && !!props.notify)
 const enabled = computed(() => allowed.value && alerts.value)
@@ -227,7 +229,7 @@ function moveOnBoard(id, from, to) {
   change(applyBoardMove(before, plan.changes))
   if (undo.value === before && task.children.length) {
     const name = columns.find(c => c.id === to).name
-    groupNotice.value = '已移至' + name + (plan.skipped ? '，跳过 ' + plan.skipped + ' 项' : '') + ' · ' + task.title
+    groupNotice.value = tr('已移至{n}',tr(name)) + (plan.skipped ? ' · ' + tr('跳过 {n} 项',plan.skipped) : '') + ' · ' + task.title
   }
 }
 watch(undo, () => { groupNotice.value = '' }, { flush: 'sync' })
@@ -255,7 +257,7 @@ const undoNotice = computed(() => {
   if (state.value.lists.length > undo.value.lists.length) return '已新建项目「' + state.value.lists.at(-1).name + '」'
   const previous = new Map(before.map(t => [t.id,t]))
   const changed = after.find(t => JSON.stringify(t) !== JSON.stringify(previous.get(t.id)))
-  return changed ? '已更新「' + changed.title + '」' : ''
+  return changed ? tr('已更新「{n}」',changed.title) : ''
 })
 let undoTimer
 watch(undo, previous => {
@@ -384,8 +386,11 @@ watch([state,taskId,listId], () => {
 }, { immediate:true })
 watch(() => props.writable, enabled => { if (!enabled) cancel() })
 
-watch(conflict, active => {
-  if (active && editor.value) error.value = '其他入口已修改任务。请先复制草稿，取消编辑后加载远端版本。'
+const saveMessage = computed(() => {
+  if (!conflict.value) return failure.value
+  return editor.value
+    ? tr('版本已变化。请先复制草稿，再取消编辑并放弃本页修改。')
+    : tr('版本已变化。请先复制要保留的内容，再放弃本页修改。')
 })
 function cancel() {
   returnAfterSave.value = null
@@ -511,7 +516,7 @@ function pathLabel(t) {
     <header v-if="preview" class="preview-bar">
       <span class="wordmark"><img src="./malt-wordmark.svg" alt="MALT" /></span>
       <span>/</span> Buckets <span>/</span> <strong>{{ name }}</strong>
-      <small>本地预览</small>
+      <small>{{ tr('本地预览') }}</small>
     </header>
     <main>
       <div class="workspace">
@@ -547,7 +552,7 @@ function pathLabel(t) {
             {{ text.missed }} <button :aria-label="text.dismiss" @click="missed=false">×</button>
           </p>
           <div v-if="failure" role="alert">
-            {{ failure }}
+            {{ saveMessage }}
             <button v-if="!conflict && writable" :disabled="busy" @click="retry">{{ text.retry }}</button>
             <button :disabled="busy || !!editor" @click="discard">{{ text.discard }}</button>
           </div>
@@ -582,9 +587,9 @@ function pathLabel(t) {
           </div>
           <div v-if="writable && !editor && !dragging && undoNotice" class="undo-notice" role="status">
             <span>{{ undoNotice }}</span>
-            <button v-if="highlight && tree.nodes.has(highlight) && planner" @click="openTask(highlight)">查看</button>
-            <button @click="undo && change(undo, null, true)">{{ undo.tasks.length > state.tasks.length ? '恢复删除' : '撤销' }}</button>
-            <button aria-label="关闭操作提示" @click="undo = null">×</button>
+            <button v-if="highlight && tree.nodes.has(highlight) && planner" @click="openTask(highlight)">{{ tr('查看') }}</button>
+            <button @click="undo && change(undo, null, true)">{{ undo.tasks.length > state.tasks.length ? tr('恢复删除') : tr('撤销') }}</button>
+            <button :aria-label="tr('关闭操作提示')" @click="undo = null">×</button>
           </div>
           <dialog v-if="ticketOpen" ref="ticketDialog" class="ticket-modal" :aria-label="text.ticket" @cancel.prevent="closeTicket">
             <button class="close-ticket" :aria-label="text.closeTicket" @click="closeTicket">×</button>
@@ -600,8 +605,8 @@ function pathLabel(t) {
                 @save="saveHabit" @cancel="cancel" @remove="change({...state,habits:state.habits.filter(h=>h.id!==editor.id)})" />
               <TaskEditor v-else-if="editor.action !== 'list'" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
               <div v-else class="editor">
-                <input ref="listField" aria-label="项目名称" v-model="listName" placeholder="项目名称" maxlength="40" @keydown.enter.prevent="!$event.isComposing && listName.trim() && change(addList(state,listName))">
-                <div class="actions"><button type="button" @click="cancel">取消</button><button class="primary" :disabled="!listName.trim()" @click="change(addList(state,listName))">创建项目</button></div>
+                <input ref="listField" :aria-label="tr('项目名称')" v-model="listName" :placeholder="tr('项目名称')" maxlength="40" @keydown.enter.prevent="!$event.isComposing && listName.trim() && change(addList(state,listName))">
+                <div class="actions"><button type="button" @click="cancel">{{ tr('取消') }}</button><button class="primary" :disabled="!listName.trim()" @click="change(addList(state,listName))">{{ tr('创建项目') }}</button></div>
               </div>
             </dialog>
             <CaptureBar v-if="writable && view==='inbox'" :tree="tree" :state="state" :options="options" :view="view" :day="today" @quick="quick" />
@@ -634,17 +639,17 @@ function pathLabel(t) {
           </template>
           <template v-else>
           <div v-if="treeHint" class="undo-notice tree-hint" role="status">
-            <span>拖到其他任务上可设为子任务</span>
-            <button aria-label="关闭拖动提示" @click="treeHint=false">×</button>
+            <span>{{ tr('拖到其他任务上可设为子任务') }}</span>
+            <button :aria-label="tr('关闭拖动提示')" @click="treeHint=false">×</button>
           </div>
           <div v-if="dragging && writable && !flat && !editor" class="drop-root" :class="{ target: dropTarget === 'root' }"
-            @dragover="over($event, 'root')" @drop.prevent="drop(null)">拖到这里移至项目顶层</div>
+            @dragover="over($event, 'root')" @drop.prevent="drop(null)">{{ tr('拖到这里移至项目顶层') }}</div>
           <div v-if="editor?.action === 'list'" class="editor" @keydown.esc="cancel">
-            <input ref="listField" v-model="listName" placeholder="项目名称" aria-label="项目名称" maxlength="40"
+            <input ref="listField" v-model="listName" :placeholder="tr('项目名称')" :aria-label="tr('项目名称')" maxlength="40"
               @keydown.enter.prevent="!$event.isComposing && change(addList(state, listName))" />
             <div class="actions">
-              <button @click="cancel">取消</button>
-              <button class="primary" :disabled="!listName.trim()" @click="change(addList(state, listName))">创建项目</button>
+              <button @click="cancel">{{ tr('取消') }}</button>
+              <button class="primary" :disabled="!listName.trim()" @click="change(addList(state, listName))">{{ tr('创建项目') }}</button>
             </div>
           </div>
           <TaskEditor v-else-if="editor?.action==='add'" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
@@ -656,48 +661,48 @@ function pathLabel(t) {
                 :draggable="writable && !editor && !flat" @dragstart="drag($event, t)" @dragend="endDrag"
                 @dragover="over($event, t.id)" @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dropTarget = null)"
                 @drop.prevent="drop(t.id)">
-                <span v-if="writable && !flat" class="grip" title="拖到另一项任务下成为子任务"><TodoIcon name="grip" :size="16" /></span>
-                <button v-if="t.children.length" class="fold" :aria-label="(collapsed.has(t.id) ? '展开' : '折叠') + t.title"
+                <span v-if="writable && !flat" class="grip" :title="tr('拖到其他任务上可设为子任务')"><TodoIcon name="grip" :size="16" /></span>
+                <button v-if="t.children.length" class="fold" :aria-label="(collapsed.has(t.id) ? tr('展开') : tr('折叠')) + ' ' + t.title"
                   :aria-expanded="!collapsed.has(t.id)" :disabled="!!editor" @click="toggle(t.id)">
                   <TodoIcon name="down" :size="16" />
                 </button>
                 <label v-else class="check">
-                  <input type="checkbox" :checked="t.done" :aria-label="(t.done ? '重新打开' : '完成') + t.title"
+                  <input type="checkbox" :checked="t.done" :aria-label="(t.done ? tr('重新打开') : tr('完成')) + ' ' + t.title"
                     :disabled="!writable || !!editor || (!t.done && (!!t.blockers.length || t.stage==='waiting'))" @change="finish(t)" />
                 </label>
                 <div class="body">
                   <div class="line">
                     <button class="title" :class="{ done: t.done }" :disabled="!!editor" @click="openTask(t.id)">{{ t.title }}</button>
-                    <small v-if="t.inProgress" class="doing-label">进行中</small>
+                    <small v-if="t.inProgress" class="doing-label">{{ tr('进行中') }}</small>
                     <span v-if="t.children.length" class="progress">
                       <span><i :style="{ width: t.finished / t.total * 100 + '%' }"></i></span>{{ t.finished }}/{{ t.total }}
                     </span>
-                    <span class="urgent" v-if="collapsed.has(t.id) && t.urgent && t.children.length">含 {{ t.urgent }} 项 P1</span>
+                    <span class="urgent" v-if="collapsed.has(t.id) && t.urgent && t.children.length">{{ tr('含 {n} 项 P1',t.urgent) }}</span>
                   </div>
                   <span class="note" v-if="!t.done && (t.blockers.length || t.stage==='waiting' || t.stage==='review')">
-                    {{ t.blockers.length ? '等待前置任务 · '+tree.nodes.get(t.blockers[0]).title : t.stage==='review' ? '待验收' : '等待 '+(t.waitingFor || '结果')+' '+checkAt(t).replace('T',' ') }}
+                    {{ t.blockers.length ? tr('等待前置任务')+' · '+tree.nodes.get(t.blockers[0]).title : t.stage==='review' ? tr('待验收') : tr('等待结果')+' · '+(t.waitingFor || '')+' '+checkAt(t).replace('T',' ') }}
                   </span>
                   <span class="note" v-if="t.description">{{ summary(t.description) }}</span>
                   <button v-if="flat" class="path" :disabled="!!editor" @click="locate(t)">{{ pathLabel(t) }} ↗</button>
                 </div>
                 <time v-if="t.dueDate" :datetime="t.dueDate" :class="{ urgent: !t.done && t.dueDate <= today }">
-                  {{ !t.done && t.dueDate < today ? '逾期 ' : '' }}{{ dateLabel(t.dueDate,today) }}
+                  {{ !t.done && t.dueDate < today ? tr('逾期')+' ' : '' }}{{ tr(dateLabel(t.dueDate,today)) }}
                 </time>
                 <label class="priority" :class="'p' + t.effective">
-                  <span>{{ (t.priority === 'inherit' ? '↳ ' : '') + (t.effective ? 'P' + t.effective : '未设') }}</span>
-                  <select :value="String(t.priority)" :disabled="!writable || !!editor" :aria-label="t.title + '优先级'" @change="setPriority(t, $event)">
-                    <option v-if="t.parentId" value="inherit">跟随上级 · {{ priorities[tree.nodes.get(t.parentId).effective] }}</option>
-                    <option v-for="p in [1,2,3,0]" :key="p" :value="String(p)">{{ priorities[p] }}</option>
+                  <span>{{ (t.priority === 'inherit' ? '↳ ' : '') + (t.effective ? 'P' + t.effective : tr('未设')) }}</span>
+                  <select :value="String(t.priority)" :disabled="!writable || !!editor" :aria-label="t.title + ' · ' + tr('优先级')" @change="setPriority(t, $event)">
+                    <option v-if="t.parentId" value="inherit">{{ tr('跟随上级') }} · {{ tr(priorities[tree.nodes.get(t.parentId).effective]) }}</option>
+                    <option v-for="p in [1,2,3,0]" :key="p" :value="String(p)">{{ tr(priorities[p]) }}</option>
                   </select>
                 </label>
                 <button v-if="writable && t.path.length + 1 < maxDepth" class="split" :disabled="!!editor"
-                  :aria-label="'拆分' + t.title" @click="start('split', t.id)"><TodoIcon name="plus" :size="15" /><span>拆分</span></button>
+                  :aria-label="tr('拆分') + ' ' + t.title" @click="start('split', t.id)"><TodoIcon name="plus" :size="15" /><span>{{ tr('拆分') }}</span></button>
                 <small v-else-if="writable" class="limit">5 层</small>
               </div>
               <TaskEditor v-if="editor?.action === 'split' && editor.id === t.id" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
             </li>
           </ul>
-          <p v-if="!rows.length && !editor" class="empty">{{ flat ? '暂无可推进的任务' : '项目是空的，添加第一项任务吧。' }}</p>
+          <p v-if="!rows.length && !editor" class="empty">{{ flat ? tr('暂无可推进的任务') : tr('项目是空的，添加第一项任务吧。') }}</p>
           </template>
           </template>
         </section>
