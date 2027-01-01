@@ -103,6 +103,7 @@ export function createBuckets(state, actions, lifetime, effects) {
       }
       identity.value = nextIdentity
       activeProfile.value = `${nextIdentity.tenant_id}/${nextIdentity.principal_id}`
+      const previous = selectedBucket.value
       buckets.value = nextBuckets
       account.value = nextAccount
       const settingsBucket = nextBuckets.find((bucket) => bucket.id === bucketSettingsID.value)
@@ -117,7 +118,8 @@ export function createBuckets(state, actions, lifetime, effects) {
         bucketSettingsQuotaDraft.value = 0
       }
       const currentBucket = nextBuckets.find((bucket) => bucket.id === bucketID.value)
-      if (bucketID.value && (!currentBucket || !bucketCanOpen(currentBucket))) {
+      if (bucketID.value && (!currentBucket || !bucketCanOpen(currentBucket) ||
+          previous?.principal_id !== currentBucket.principal_id || previous?.tenant_id !== currentBucket.tenant_id)) {
         actions.resetBucketWorkspace()
         bucketPickerOpen.value = true
         bucketListNotice.value =
@@ -335,7 +337,7 @@ export function createBuckets(state, actions, lifetime, effects) {
     state.showFiles.value = Boolean(options.files)
     if (!bucketCanOpen(selected) || selected.encryption)
       throw new Error('Open encrypted Buckets in MALT Extension.')
-    await actions.signingClient().ensure(selected.id)
+    await actions.signingClient(selected).ensure(selected.id)
     accountPanel.value = ''
     bucketID.value = selected.id
     const scope = actions.currentBucketScope()

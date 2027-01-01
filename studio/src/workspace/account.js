@@ -320,7 +320,7 @@ export function createAccount(state, actions, lifetime) {
   }
 
   function assertSessionAccount(nextIdentity, nextAccount, nextBuckets) {
-    if (nextBuckets.some((bucket) => bucket.tenant_id !== nextIdentity.tenant_id)) {
+    if (nextBuckets.some((bucket) => bucket.tenant_id !== nextIdentity.tenant_id && !bucket.shared)) {
       throw new SessionIntegrityError('Gateway returned a Bucket for a different tenant')
     }
     if (

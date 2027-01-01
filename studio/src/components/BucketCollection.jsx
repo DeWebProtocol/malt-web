@@ -96,7 +96,7 @@ export default observer(function BucketCollection(props) {
                       ) : null}
                     </span>
                     <span className={clsx('access', { restricted, owner: !restricted && bucket.role === 'owner' })}>
-                      {bucket.state === 'read_only' ? 'Read only' : archived ? 'Archived' : bucket.role}
+                      {bucket.shared && 'Shared · '}{bucket.state === 'read_only' ? 'Read only' : archived ? 'Archived' : bucket.role}
                     </span>
                     {model.list ? (
                       <span className="updated">

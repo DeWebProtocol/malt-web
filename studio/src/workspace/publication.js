@@ -372,7 +372,7 @@ export function createPublication(state, actions, lifetime) {
           baseURL: scope.baseURL,
           bucketID: scope.bucketID,
           apiKey: apiKey.value,
-          transactionAuthor: identity.value?.principal_id,
+          transactionAuthor: selectedBucket.value?.principal_id ?? identity.value?.principal_id,
           signal: parentSignal ? AbortSignal.any([parentSignal, signal]) : signal
         }),
       uploadRequestTimeoutMs

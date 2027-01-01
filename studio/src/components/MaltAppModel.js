@@ -1,3 +1,4 @@
+import { signingScope } from '../lib/shared-bucket.mjs'
 import { verifierWasmURL, writerAssets } from '../lib/binary-assets.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
 import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
@@ -150,11 +151,12 @@ export function createMaltAppModel(props, effects) {
     if (saved && !['builtin', 'extension'].includes(saved)) throw new Error('Invalid signing provider preference.')
     return saved || 'builtin'
   }
-  function signingClient() {
-    if (kms) return kms
-    const account = kmsAccount()
+  function signingClient(resource = selectedBucket.value, forProfile = false) {
+    if (kms && !forProfile) return kms
+    const personal = kmsAccount()
+    const account = signingScope(personal, resource)
     const choice = providerChoice.value
-    kms = createConsoleKMS({
+    const client = createConsoleKMS({
       account,
       choice,
       factory: kmsProps.kmsProvider,
@@ -162,13 +164,17 @@ export function createMaltAppModel(props, effects) {
         lifetime.componentActive &&
         sessionAuthenticated.value &&
         baseURL.value === account.gateway &&
-        identity.value?.tenant_id === account.tenantId &&
-        identity.value?.principal_id === account.principalId &&
+        identity.value?.tenant_id === personal.tenantId &&
+        identity.value?.principal_id === personal.principalId &&
+        (!resource?.shared || buckets.value.some(b => b.id === resource.id && b.shared &&
+          b.tenant_id === account.tenantId && b.principal_id === account.principalId)) &&
         choice === providerChoice.value &&
         choice === storedChoice(),
-      lookup: (id) => buckets.value.find((b) => b.id === id)
+      lookup: (id) => buckets.value.find(b => b.id === id &&
+        (resource?.shared ? b.id === resource.id && b.principal_id === account.principalId : !b.shared))
     })
-    return kms
+    if (!forProfile) kms = client
+    return client
   }
   function releaseSigningClient() {
     kms?.disconnect()
@@ -180,7 +186,7 @@ export function createMaltAppModel(props, effects) {
     return kms.ensure(scope.bucketID, access)
   }
   async function selectedPublicKey() {
-    const key = await signingClient().publicKey()
+    const key = await signingClient(null, true).publicKey()
     return {
       ...key,
       name:

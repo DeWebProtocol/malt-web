@@ -1,3 +1,4 @@
+import { sharedIdentity } from './shared-bucket.mjs'
 import { watchHead, readHeadEvents } from '@dewebprotocol/malt/sync'
 import { browserDeviceName, signingKeyID, signPush, verifyCommit } from './commit-signing.mjs'
 import { authenticationBatchShape, writerTransactionID } from './authentication-batch.mjs'
@@ -729,6 +730,7 @@ function validateBucketView(value) {
 	}
 	if (value.encryption !== undefined && !['','e2ee'].includes(value.encryption)) throw new Error('Unknown Bucket encryption mode')
 	const bucket = {
+    ...sharedIdentity(value),
 		...(value.encryption ? {encryption:value.encryption} : {}),
 		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
 		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true,
