@@ -1,10 +1,13 @@
+import { useText } from '../i18n.js'
+import Language from './Language.jsx'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import GoogleAccess from './GoogleAccess.jsx'
 
 export default observer(function Login({ model }) {
+  const t = useText()
   return (
-    <section aria-label="Account access" className="malt-app__login">
+    <section aria-label={t('Account access')} className="malt-app__login">
       <div className="malt-app__login-brand">
         <div className="malt-app__login-name">
           <img
@@ -39,15 +42,16 @@ export default observer(function Login({ model }) {
         </svg>
       </div>
       <div className="malt-app__login-panel">
-        <h1>{model.authView === 'login' ? 'Sign in to MALT' : 'Create account'}</h1>
+        <Language />
+        <h1>{model.authView === 'login' ? t('Sign in to MALT') : t('Create account')}</h1>
         <p className="malt-app__login-switch">
-          {model.authView === 'login' ? 'New to MALT?' : 'Already have an account?'}{' '}
+          {model.authView === 'login' ? t('New to MALT?') : t('Already have an account?')}{' '}
           <button
             type="button"
             disabled={model.interactionBusy}
             onClick={model.switchAuthView}
           >
-            {model.authView === 'login' ? 'Register' : 'Sign in'}
+            {model.authView === 'login' ? t('Register') : t('Sign in')}
           </button>
         </p>
         <GoogleAccess disabled={model.interactionBusy} />
@@ -60,7 +64,7 @@ export default observer(function Login({ model }) {
             }}
           >
             <label>
-              <span>Email or username</span>
+              <span>{t('Email or username')}</span>
               <input
                 disabled={model.interactionBusy}
                 autoComplete="username"
@@ -75,7 +79,7 @@ export default observer(function Login({ model }) {
               />
             </label>
             <label>
-              <span>Password</span>
+              <span>{t('Password')}</span>
               <input
                 disabled={model.interactionBusy}
                 type="password"
@@ -89,7 +93,7 @@ export default observer(function Login({ model }) {
               />
             </label>
             <button type="submit" disabled={model.interactionBusy}>
-              {model.busy ? 'Signing in…' : 'Sign in'}{' '}
+              {model.busy ? t('Signing in…') : t('Sign in')}{' '}
               <svg
                 width="18"
                 height="18"
@@ -104,7 +108,7 @@ export default observer(function Login({ model }) {
             </button>
             {model.canUsePasskeys ? (
               <Fragment>
-                <div className="malt-app__login-divider">or</div>
+                <div className="malt-app__login-divider">{t('or')}</div>
                 <button type="button" disabled={model.interactionBusy} onClick={model.submitPasskeyLogin}>
                   <svg
                     width="20"
@@ -120,7 +124,7 @@ export default observer(function Login({ model }) {
                     <circle cx="18" cy="12" r="3" />
                     <path d="M18 15v7m0-4h3m-3 3h2" />
                   </svg>
-                  {' Sign in with a passkey '}
+                  {' ' + t('Sign in with a passkey') + ' '}
                 </button>
               </Fragment>
             ) : null}
@@ -134,7 +138,7 @@ export default observer(function Login({ model }) {
             }}
           >
             <label>
-              <span>Email</span>
+              <span>{t('Email')}</span>
               <input
                 disabled={model.interactionBusy}
                 type="email"
@@ -149,7 +153,7 @@ export default observer(function Login({ model }) {
               />
             </label>
             <label>
-              <span>Username</span>
+              <span>{t('Username')}</span>
               <input
                 disabled={model.interactionBusy}
                 autoComplete="username"
@@ -157,7 +161,7 @@ export default observer(function Login({ model }) {
                 spellCheck="false"
                 minLength="3"
                 maxLength="64"
-                title="Start with a letter or number. Use 3–64 letters, numbers, periods, underscores or hyphens."
+                title={t('Start with a letter or number. Use 3–64 letters, numbers, periods, underscores or hyphens.')}
                 pattern={'[A-Za-z0-9][A-Za-z0-9._\\-]{2,63}'}
                 required
                 value={model.registrationUsername}
@@ -168,8 +172,8 @@ export default observer(function Login({ model }) {
             </label>
             <label>
               <span>
-                {'Display name '}
-                <small>(optional)</small>
+                {t('Display name') + ' '}
+                <small>{t('(optional)')}</small>
               </span>
               <input
                 disabled={model.interactionBusy}
@@ -183,8 +187,8 @@ export default observer(function Login({ model }) {
             </label>
             <label>
               <span>
-                {'Password '}
-                <small>(at least 10 characters)</small>
+                {t('Password') + ' '}
+                <small>{t('(at least 10 characters)')}</small>
               </span>
               <input
                 disabled={model.interactionBusy}
@@ -200,7 +204,7 @@ export default observer(function Login({ model }) {
               />
             </label>
             <button type="submit" disabled={model.interactionBusy}>
-              {model.busy ? 'Creating account…' : 'Create account'}
+              {model.busy ? t('Creating account…') : t('Create account')}
             </button>
           </form>
         )}

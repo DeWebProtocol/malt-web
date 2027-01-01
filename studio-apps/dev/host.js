@@ -42,6 +42,8 @@ async function start() {
   const store = await openStore(id)
   const changes = new BroadcastChannel('studio-mock:' + id)
   let client
+  const language = document.querySelector('select')
+  language.onchange = () => client?.sync()
   const reminders = document.querySelector('input')
   const output = document.querySelector('output')
   reminders.disabled = preview
@@ -75,6 +77,7 @@ async function start() {
     editing = queued = false
     client = attachMock(event.ports[0], {
       name, store, initial, writable: !preview,
+      locale: () => language.value,
       remindersEnabled: () => reminders.checked,
       notify(text) {
         if (document.visibilityState !== 'visible' || !document.hasFocus() || document.activeElement !== frame) return false

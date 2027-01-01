@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
@@ -6,6 +7,7 @@ import BucketBranches from './BucketBranches.jsx'
 import { hasAppLayout } from '../apps/bucket.mjs'
 import { createReleaseWriter } from '../apps/release-root.mjs'
 export default observer(function WorkspaceToolbar({ model }) {
+  const t = useText()
   const bindFilePicker = React.useCallback(
     (node) => {
       if (!node) return
@@ -89,16 +91,16 @@ export default observer(function WorkspaceToolbar({ model }) {
         <Fragment>
           {model.appWritable && !model.newerHeadAvailable ? (
             <button type="button" disabled={model.appLocked} onClick={model.openAppVersions}>
-              App versions
+              {t('App versions')}
             </button>
           ) : null}
           <button type="button" disabled={model.appLocked} onClick={() => model.switchWorkspaceView(false)}>
-            Open app
+            {t('Open app')}
           </button>
         </Fragment>
       ) : model.localTarget ? (
         <button type="button" onClick={model.openAppInstaller}>
-          Local preview
+          {t('Local preview')}
         </button>
       ) : null}
       <button

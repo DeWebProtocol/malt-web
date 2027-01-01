@@ -1,8 +1,10 @@
+import { useText } from '../i18n.js'
 import React, { useEffect, useState } from 'react'
 import { fetchGoogleAccess } from '../lib/malt-client.mjs'
 
 // The same Studio also ships with Gateways that do not offer Google login.
 export default function GoogleAccess({ disabled, link = false }) {
+  const t = useText()
   const [available, setAvailable] = useState(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -22,10 +24,10 @@ export default function GoogleAccess({ disabled, link = false }) {
       <button type="submit" disabled={disabled}>
         {/* Official Google Identity button artwork, served locally. */}
         <img src={new URL('../assets/google-g.png', import.meta.url).href} width="20" alt="" />
-        {link ? 'Link Google account' : 'Continue with Google'}
+        {link ? 'Link Google account' : t('Continue with Google')}
       </button>
       {link ? <small>Choose the Google account with your MALT email address.</small> : (
-        <div className="malt-app__login-divider">or</div>
+        <div className="malt-app__login-divider">{t('or')}</div>
       )}
     </form>
   )

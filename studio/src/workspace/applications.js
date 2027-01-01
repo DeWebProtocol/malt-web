@@ -1,3 +1,4 @@
+import { translate } from '../i18n.js'
 import { appIdentity } from '../apps/instances.js'
 import { hasAppLayout, installation, readApplication, dataChanges } from '../apps/bucket.mjs'
 import { prepareMigration } from '../apps/migration.mjs'
@@ -161,8 +162,11 @@ export function createApplications(state, actions, lifetime, effects) {
   function revokeApp() {
     const current = appSession.value
     if (!current?.approved || current.source === 'local' || appBusy.value || appEditing.value) return
-    if (!window.confirm('Close this app and forget all app approvals for “' + selectedBucket.value.name +
-        '” in this browser? Files and data will stay in the Bucket. Other open tabs remain active.')) return
+    if (!window.confirm([
+      selectedBucket.value.name,
+      translate('Forget app approvals for this Bucket in this browser?'),
+      translate('Files and data stay in the Bucket. Other open tabs remain active.')
+    ].join('\n'))) return
     if (!approvals.revoke(actions.currentBucketScope()))
       error.value = 'App closed. This browser could not clear saved approvals. Clear site data before reopening.'
     appSession.value = { ...current, approved: false }
@@ -418,7 +422,7 @@ export function createApplications(state, actions, lifetime, effects) {
   }
 
   function canLeaveApp() {
-    return !appEditing.value || window.confirm('Discard unsaved changes and leave this app?')
+    return !appEditing.value || window.confirm(translate('Discard unsaved changes and leave this app?'))
   }
   return {
     trustApp,

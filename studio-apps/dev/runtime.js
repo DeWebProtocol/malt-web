@@ -66,6 +66,7 @@ export function attachRuntime(port, adapter) {
       baseId,
       root,
       name,
+      locale: ['zh-CN', 'ja', 'ko'].includes(state.locale) ? state.locale : 'en',
       status,
       busy: Boolean(state.busy || saving),
       writable: grants['data.write'],

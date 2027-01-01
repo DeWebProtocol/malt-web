@@ -1,9 +1,8 @@
+import { useText } from '../i18n.js'
 import React, { useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import AppIcon from './AppIcon.jsx'
 import { availableUpdate, getCatalog } from '../apps/packages.mjs'
-
-const zh = navigator.language?.toLowerCase().startsWith('zh')
 
 function suggestionKey(model, update) {
   const { baseURL, profile, bucketID } = model.currentBucketScope()
@@ -15,6 +14,7 @@ function deferred(key) {
 }
 
 const Update = observer(function Update({ model }) {
+  const t = useText()
   const current = model.appSession
   const [checked, setChecked] = useState(null)
   const [dismissed, setDismissed] = useState('')
@@ -47,24 +47,23 @@ const Update = observer(function Update({ model }) {
   const { name, version } = update.manifest
   return (
     <aside className="app-update" role="status">
-      <strong><AppIcon app={update} />{name} {version} {zh ? '可以升级了' : 'is available'}</strong>
+      <strong><AppIcon app={update} />{name} {version} {t('is available')}</strong>
       <p className="release-scope">
         <bdi>{model.selectedBucket.name}</bdi> · {current.publisherId} · {current.pkg.manifest.version} → {version}
-        {' · '}{zh ? '数据版本' : 'Data version'} {update.manifest.dataVersion}
+        {' · '}{t('Data version')} {update.manifest.dataVersion}
       </p>
       {update.releaseNotes ? <p className="release-notes">{update.releaseNotes}</p> : null}
-      <p>{zh ? '更新对整个 Bucket 生效。应用将重新打开并保留现有数据。'
-        : 'This updates the app for everyone using this Bucket. Your data stays in place.'}</p>
+      <p>{t('This updates the app for everyone using this Bucket. Your data stays in place.')}</p>
       <footer>
         <button type="button" disabled={model.appInstalling} onClick={() => {
           setDismissed(key)
           try { sessionStorage.setItem(key, 'yes') } catch { /* Keep this mount's decision. */ }
         }}>
-          {zh ? '稍后' : 'Later'}
+          {t('Later')}
         </button>
         <button className="primary" type="button" disabled={model.appBusy || model.appInstalling}
           onClick={() => model.updateApp(current, update)}>
-          {model.appInstalling ? (zh ? '升级中…' : 'Updating…') : (zh ? '升级' : 'Update')}
+          {model.appInstalling ? (t('Updating…')) : (t('Update'))}
         </button>
       </footer>
     </aside>
@@ -72,6 +71,7 @@ const Update = observer(function Update({ model }) {
 })
 
 export default observer(function AppNotices({ model }) {
+  const t = useText()
   const [acknowledged, setAcknowledged] = useState('')
   const current = model.appSession
   if (!current?.approved || current.source === 'local' || !model.localHead) return null
@@ -86,18 +86,17 @@ export default observer(function AppNotices({ model }) {
   if ((pending || conflicts.length) && acknowledged !== key && !model.writeActivityPending) {
     return (
       <aside className="app-conflict" role="status">
-        <strong>{zh ? '发现冲突，两个版本均已保留' : 'Both versions are saved'}</strong>
-        <p>{zh ? '可以继续使用主版本，或在文件中比较冲突副本。'
-          : 'Keep using main or compare the saved copies in Files. Opening a copy leaves main unchanged.'}</p>
+        <strong>{t('Both versions are saved')}</strong>
+        <p>{t('Keep using main or compare the saved copies in Files. Opening a copy leaves main unchanged.')}</p>
         <footer>
-          <button type="button" onClick={() => setAcknowledged(key)}>{zh ? '继续使用主版本' : 'Stay on main'}</button>
+          <button type="button" onClick={() => setAcknowledged(key)}>{t('Stay on main')}</button>
           {pending ? (
             <button type="button" disabled={model.appBusy || model.appEditing} onClick={model.openCandidateRoot}>
-              {zh ? '只读打开冲突副本' : 'Open conflict copy'}
+              {t('Open conflict copy')}
             </button>
           ) : (
             <button type="button" disabled={model.appBusy || model.appEditing}
-              onClick={() => model.switchWorkspaceView(true)}>{zh ? '查看文件' : 'View files'}</button>
+              onClick={() => model.switchWorkspaceView(true)}>{t('View files')}</button>
           )}
         </footer>
       </aside>

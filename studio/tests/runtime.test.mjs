@@ -198,3 +198,16 @@ it('bounds plain text reminders, rechecks grants and coalesces duplicates', () =
     now.mockRestore()
   }
 })
+
+it('syncs an allowlisted language without resending records or changing the write base', () => {
+  const { state, messages, sync, adapter } = launch({ locale: 'unsupported' })
+  const initial = messages[0]
+  expect(initial.locale).toBe('en')
+  for (const locale of ['zh-CN', 'ja', 'ko', 'en']) {
+    state.locale = locale
+    sync()
+    expect(messages.at(-1)).toMatchObject({ locale, root: initial.root, baseId: initial.baseId })
+    expect(messages.at(-1)).not.toHaveProperty('records')
+  }
+  expect(adapter.commit).not.toHaveBeenCalled()
+})

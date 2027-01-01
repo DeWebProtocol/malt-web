@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
@@ -9,6 +10,7 @@ import { useModel } from '../state/store.js'
 import { createBucketCollectionModel } from './BucketCollectionModel.js'
 
 export default observer(function BucketCollection(props) {
+  const t = useText()
   const model = useModel(createBucketCollectionModel, props)
   return (
     <>
@@ -17,8 +19,8 @@ export default observer(function BucketCollection(props) {
           <ConsoleIcon name="search" />
           <input
             type="search"
-            aria-label="Search Buckets"
-            placeholder="Search Buckets"
+            aria-label={t('Search Buckets')}
+            placeholder={t('Search Buckets')}
             value={model.query}
             onChange={(event) => { model.query = event.currentTarget.value }}
           />

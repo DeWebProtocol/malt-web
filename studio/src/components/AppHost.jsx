@@ -1,3 +1,4 @@
+import { useText, useLocale } from '../i18n.js'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ConsoleIcon from './ConsoleIcon.jsx'
@@ -7,6 +8,7 @@ import { appSnapshot, canLaunch } from '../apps/access.js'
 import './AppHost.css'
 
 function ExternalLink({ name, link, finish }) {
+  const t = useText()
   const dialog = useRef(null)
   useLayoutEffect(() => {
     dialog.current.showModal()
@@ -21,18 +23,18 @@ function ExternalLink({ name, link, finish }) {
         finish(false)
       }}
     >
-      <h2 id="external-title">Open an external link?</h2>
+      <h2 id="external-title">{t('Open an external link?')}</h2>
       <p>
-        {name} wants to open <strong>{link.url.host}</strong> in a new tab.
+        <bdi>{name}</bdi> · {t('Open in a new tab')} · <strong>{link.url.host}</strong>
       </p>
-      <p>The destination will receive the address below. Check it for private data before continuing.</p>
+      <p>{t('The destination will receive the address below. Check it for private data before continuing.')}</p>
       <code dir="ltr">{link.url.href}</code>
       <footer>
         <button type="button" autoFocus onClick={() => finish(false)}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button type="button" onClick={() => finish(true)}>
-          Open link
+          {t('Open link')}
         </button>
       </footer>
     </dialog>
@@ -42,6 +44,9 @@ function ExternalLink({ name, link, finish }) {
 // One mount per approved package and Bucket. Root changes synchronize the
 // current document without destroying its UI, route or unsaved draft.
 function ApplicationFrame({ host, onBlocked }) {
+  const t = useText()
+  const locale = useLocale()
+  const language = useRef(locale)
   const frame = useRef(null)
   const binding = useRef(null)
   const current = useRef(host)
@@ -73,14 +78,15 @@ function ApplicationFrame({ host, onBlocked }) {
 
   useLayoutEffect(() => {
     current.current = host
+    language.current = locale
     allowed.current = enabled && host.session.source === 'store'
     if (!allowed.current) setReminder('')
     binding.current?.sync()
-  }, [host, enabled])
+  }, [host, enabled, locale])
 
   useLayoutEffect(() => {
     const adapter = {
-      snapshot: () => ({ ...appSnapshot(current.current), foregroundNotifications: allowed.current }),
+      snapshot: () => ({ ...appSnapshot(current.current), locale: language.current, foregroundNotifications: allowed.current }),
       notify(text) {
         if (!allowed.current || document.visibilityState !== 'visible' ||
             !document.hasFocus() || document.activeElement !== frame.current) return false
@@ -120,8 +126,8 @@ function ApplicationFrame({ host, onBlocked }) {
     <>
       {toolbar && createPortal(
         <button className="icon-tool" type="button" aria-pressed={enabled}
-          aria-label="Foreground reminders for this session"
-          title={enabled ? 'Turn off foreground reminders' : 'Allow reminders while this app is in focus'}
+          aria-label={t('Foreground reminders for this session')}
+          title={enabled ? t('Turn off foreground reminders') : t('Allow reminders while this app is in focus')}
           onClick={() => setEnabled(!enabled)}>
           <ConsoleIcon name="bell" size={19} />
         </button>, toolbar
@@ -146,15 +152,16 @@ function ApplicationFrame({ host, onBlocked }) {
 }
 
 export default function AppHost(props) {
+  const t = useText()
   const [blocked, setBlocked] = useState(false)
   const block = React.useCallback(() => setBlocked(true), [])
   if (!canLaunch(props.session)) return null
   if (blocked)
     return (
       <div role="alert">
-        Studio blocked a page change inside this app.
+        {t('Studio blocked a page change inside this app.')}
         <button type="button" disabled={props.busy} onClick={() => setBlocked(false)}>
-          Reopen app
+          {t('Reopen app')}
         </button>
       </div>
     )

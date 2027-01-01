@@ -23,6 +23,8 @@ const name = ref('产品发布')
 const status = ref('')
 const error = ref('')
 const baseId = ref('')
+const locale = ref('zh-CN')
+const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
 const loadedRoot = ref('')
 let lastSnapshot, editingBase
 function editing(active) {
@@ -70,6 +72,7 @@ if (preview) {
   studio.subscribe(async snapshot => {
     lastSnapshot = snapshot
     name.value = snapshot.name
+    locale.value = snapshot.locale
     writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
     if (snapshot.root === loadedRoot.value) {
@@ -102,6 +105,7 @@ if (preview) {
 
 createApp({
   render: () => state.value ? h(TodoApp, {
+    locale: locale.value, notify,
     state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
     save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: editing

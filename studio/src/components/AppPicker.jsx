@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import AppIcon from './AppIcon.jsx'
@@ -8,6 +9,7 @@ import { useModel } from '../state/store.js'
 import { createAppPickerModel, publisherName } from './AppPickerModel.js'
 
 export const LocalPreview = observer(function LocalPreview({ model, disabled }) {
+  const t = useText()
   return (
     <>
       <input
@@ -16,7 +18,7 @@ export const LocalPreview = observer(function LocalPreview({ model, disabled }) 
         type="file"
         accept=".studio.json,.json"
         hidden
-        aria-label="App package"
+        aria-label={t('App package')}
         onChange={model.importFile}
       />
       <button
@@ -28,20 +30,21 @@ export const LocalPreview = observer(function LocalPreview({ model, disabled }) 
         }}
       >
         <ConsoleIcon name="upload" size={15} />
-        {'Local preview '}
+        {t('Local preview') + ' '}
       </button>
     </>
   )
 })
 
 export const AppFilters = observer(function AppFilters({ model, disabled }) {
+  const t = useText()
   return (
     <div data-apppicker="" className="filters">
       <input
         data-apppicker=""
-        aria-label="Search apps"
+        aria-label={t('Search apps')}
         type="search"
-        placeholder="Search apps"
+        placeholder={t('Search apps')}
         disabled={disabled || model.loadingPackage}
         value={model.query}
         onKeyDown={(event) => {
@@ -57,7 +60,7 @@ export const AppFilters = observer(function AppFilters({ model, disabled }) {
       />
       <select
         data-apppicker=""
-        aria-label="Filter by tag"
+        aria-label={t('Filter by tag')}
         disabled={disabled || model.loadingPackage}
         value={model.tag}
         onChange={(event) => {
@@ -66,7 +69,7 @@ export const AppFilters = observer(function AppFilters({ model, disabled }) {
         }}
       >
         <option data-apppicker="" value="">
-          All tags
+          {t('All tags')}
         </option>
         {model.tags.map((key) => (
           <option data-apppicker="" key={key} value={key}>
@@ -79,29 +82,30 @@ export const AppFilters = observer(function AppFilters({ model, disabled }) {
 })
 
 export default observer(function AppPicker(props) {
+  const t = useText()
   const model = useModel(createAppPickerModel, props)
   return (
     <>
       <div data-apppicker="" className="app-picker">
         <div data-apppicker="" className="source">
           <strong data-apppicker="">
-            {props.localOnly ? 'Development' : props.current ? 'Versions' : 'Install here'}
+            {props.localOnly ? t('Development') : props.current ? t('Versions') : t('Install here')}
           </strong>
           <LocalPreview model={model} disabled={props.disabled} />
         </div>
         {model.catalog.length && !props.current ? <AppFilters model={model} disabled={props.disabled} /> : null}
         {model.loadingPackage || model.loading ? (
           <small data-apppicker="" role="status">
-            {model.loadingPackage ? 'Checking package…' : 'Loading catalog…'}
+            {model.loadingPackage ? t('Checking package…') : t('Loading catalog…')}
           </small>
         ) : !props.localOnly && !model.results.length && !model.failure ? (
-          <small data-apppicker="">No matching releases</small>
+          <small data-apppicker="">{t('No matching releases')}</small>
         ) : null}
         {model.results.length ? (
           <div data-apppicker="" className="choices">
             {model.groups.map(({ title, items }) => items.length ? (
               <React.Fragment key={title}>
-                {title ? <strong>{title}</strong> : null}
+                {title ? <strong>{t(title)}</strong> : null}
                 {items.map(item => (
                   <button
                     data-apppicker=""
@@ -118,7 +122,7 @@ export default observer(function AppPicker(props) {
                     </span>
                     <small data-apppicker="">
                       {item.manifest.version}
-                      {props.current?.release === item.root ? ' · Installed' : ''}
+                      {props.current?.release === item.root ? ' · ' + t('Installed') : ''}
                     </small>
                   </button>
                 ))}
@@ -136,21 +140,16 @@ export default observer(function AppPicker(props) {
         props.current &&
         model.selection.pkg.manifest.dataVersion !== props.current.pkg.manifest.dataVersion ? (
           <small data-apppicker="">
-            {' Review data upgrade from format '}
-            {props.current.pkg.manifest.dataVersion}
-            {' to '}
-            {model.selection.pkg.manifest.dataVersion}
-            {
-              ". The selected release will receive a temporary copy of this Bucket's records. Confirm the result before saving. "
-            }
+            {t('Review data upgrade')} {props.current.pkg.manifest.dataVersion} → {model.selection.pkg.manifest.dataVersion}
+            {' · '}{t('The release receives a temporary copy of these records. Confirm before saving.')}
           </small>
         ) : model.selection?.source === 'store' && props.current ? (
           <small data-apppicker="">
-            Only the release binding will change. Existing data stays in this Bucket.
+            {t('Only the release binding will change. Existing data stays in this Bucket.')}
           </small>
         ) : props.localOnly || model.selection?.source === 'local' ? (
           <small data-apppicker="">
-            Read-only preview in this tab. Editing needs your confirmation. No code is installed.
+            {t('Read-only preview in this tab. Editing needs your confirmation. No code is installed.')}
           </small>
         ) : null}
       </div>

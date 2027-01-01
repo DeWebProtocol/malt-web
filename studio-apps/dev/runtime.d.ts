@@ -13,6 +13,7 @@ export type HostMessage =
   | {
       type: 'sync'
       baseId: string
+      locale: 'en' | 'zh-CN' | 'ja' | 'ko'
       name: string
       root: string
       records?: Record<string, JSONValue>
@@ -30,6 +31,7 @@ export type HostMessage =
 export interface Snapshot {
   approved: boolean
   revision?: string
+  locale?: string
   foregroundNotifications?: boolean
   name: string
   root: string

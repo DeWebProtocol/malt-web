@@ -4937,6 +4937,34 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
   })
 
+  it('localizes the app consent screen while keeping the same unapproved release', async () => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    const snapshot = app.appSession
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    for (const [locale, grant] of [['zh-CN', '信任并打开'], ['ko', '신뢰하고 열기'], ['ja', '信頼して開く'], ['en', 'Trust and open']]) {
+      await wrapper.get('.studio-language select').setValue(locale)
+      expect(wrapper.get('.app-consent .primary').text()).toBe(grant)
+      expect(app.appSession).toBe(snapshot)
+      expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
+    }
+    expect(gatewayState.pushCalls).toHaveLength(0)
+  })
+
+  it('switches app update languages without writing or reloading the frame', async () => {
+    await storeWithUpdate()
+    const frame = wrapper.get('.studio-app-frame').element
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    for (const [locale, action] of [['zh-CN', '升级'], ['ko', '업데이트'], ['ja', '更新'], ['en', 'Update']]) {
+      await wrapper.get('.studio-language select').setValue(locale)
+      expect(document.documentElement.lang).toBe(locale)
+      expect(wrapper.get('.app-update .primary').text()).toBe(action)
+      expect(wrapper.get('.studio-app-frame').element).toBe(frame)
+    }
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+  })
+
   it('forgets approvals for one instance and closes the app without touching its data', async () => {
     await storeWithUpdate()
     const app = wrapper.model
