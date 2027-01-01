@@ -1,7 +1,7 @@
 # Studio SDK API
 
 Use `@dewebprotocol/studio-sdk` in an app that runs inside MALT Studio.
-The [starter](/docs/apps#create-a-project) includes version `0.0.4` for
+The [starter](/docs/apps#create-a-project) includes version `0.0.5` for
 application API 1. Studio provides the connection and controls permissions.
 For a standalone client, use the [MALT JavaScript SDK](/docs/sdk).
 For direct Gateway requests, see the [HTTP API](/docs/api).
@@ -52,6 +52,33 @@ for await (const { path, value } of studio.data.iterate('tasks/')) {
 }
 ```
 
+Pass the current subscription snapshot when opening an editor. A query accepts
+1–512 paths and subtrees in total. Depth 0 selects immediate files, with
+a maximum depth of 3. Results are sorted by path, deduplicated and omit
+missing records. The SDK filters the full snapshot locally. Never infer
+a deletion from a record outside the selection.
+
+```js
+async function openTaskEditor(snapshot) {
+  const { root, baseId } = snapshot
+  const { items } = await studio.data.query({
+    root,
+    paths: ['summary.json'],
+    subtrees: [{ prefix: 'tasks/', depth: 0 }]
+  })
+  const options = { expectedRoot: root, expectedBaseId: baseId }
+  const save = baseId && snapshot.writable && !snapshot.busy
+    ? changes => studio.data.commit(changes, options)
+    : undefined
+  return { items, save }
+}
+```
+
+All three write methods accept the same final options argument. Keep both
+values from the start of the draft. A new commit can reuse a previous Root
+and invalidate the session-local `baseId`. This example stays read-only on
+an older host with no base ID.
+
 ## Write records
 
 | Method on `studio.data` | Operation |
@@ -82,6 +109,7 @@ Read `error.code` in your rejection handler.
 
 | Code | What to do |
 | --- | --- |
+| `DISCONNECTED` | Reopen the app and load a fresh snapshot. The port may close before the first sync. |
 | `READ_ONLY` | Disable editing while the snapshot is read-only. |
 | `BUSY` | Wait for an idle snapshot before submitting another change. |
 | `STALE_SNAPSHOT` | Read the latest values and reconsider the edit or restart pagination. |
@@ -90,9 +118,11 @@ Read `error.code` in your rejection handler.
 
 ## Links, appearance and routing
 
+- Observe `snapshot.locale` for `en`, `zh-CN`, `ja` or `ko`. Switching language leaves records and the write base intact.
+- If `snapshot.foregroundNotifications` is true, call `await studio.notify(text)` for a single line of plain text up to 180 UTF-16 code units. The user enables the bell for this session. The app must be visible and focused. Studio accepts one reminder per 10 seconds and waits 60 seconds before repeating the same text consecutively. Keep reminders in the app if the result is `false`, including on previews and older hosts.
 - Call `await studio.openExternal(httpsUrl)` from a user gesture. Studio asks for confirmation. The result is a boolean.
 - Use `studio.theme.current()` and `studio.theme.subscribe(listener)` for color scheme, density and motion settings.
 - Pass `studio.hashRouterWindow` to the React Router HashRouter `window` prop for in-app navigation.
 
-See the [TypeScript declarations](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)
+See the [TypeScript declarations](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/index.d.ts)
 or follow the [task app tutorial](/docs/apps).

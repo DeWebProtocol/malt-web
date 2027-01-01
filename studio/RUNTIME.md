@@ -1,7 +1,7 @@
 # Studio runtime and application contract
 
 Studio owns the verified Bucket session. An application runs in a separate
-document and imports the published `@dewebprotocol/studio-sdk`. A package
+document and imports the bundled `@dewebprotocol/studio-sdk`. A package
 selects application API 1. Its data version governs record migrations only.
 The SDK archive is pinned independently of React, the Gateway and the app
 release. The host interface lives in
@@ -66,16 +66,17 @@ This is a local operation with no new port messages or host permissions.
 
 ## Capabilities
 
-These are host policy names. The existing SDK continues to expose its
-published methods and snapshot fields. No new manifest keys or SDK methods
-are required by the React host.
+These host policies use the bundled Studio SDK 0.0.5. There are no new
+manifest keys. Every sync includes the effective language and grants.
+Language changes do not reset drafts, replace the frame or republish data.
 
 | Capability | SDK surface | Authority and behavior |
 | --- | --- | --- |
-| `data.read` | `ready`, `subscribe`, `data.get`, `getMany`, `getCached`, `list`, `iterate` | Local reads over the active app snapshot. A cursor cannot request another root or a Gateway path. |
+| `data.read` | `ready`, `subscribe`, `data.get`, `getMany`, `getCached`, `list`, `iterate`, `query` | Local reads over the active app snapshot. A cursor cannot request another root or a Gateway path. |
 | `data.write` | `data.put`, `remove`, `commit` | Enqueue a single atomic batch at the current writable root. Embedded apps need write permission. A local preview requires explicit enablement and any required initialization. |
 | `session.editing` | `setEditing` | A writable draft postpones automatic updates. Clearing it never grants write access. |
 | `links.confirm` | `openExternal` | Ask Studio about one fixed HTTPS destination with frame focus and user activation. Opening requires separate confirmation. The local adapter has no opener. |
+| `notifications.foreground` | `notify` | Opt in with the bell for one store app session. Studio requires visibility and frame focus at delivery. The mock also requires explicit opt-in and denies previews. |
 | Local presentation | `theme`, `hashRouterWindow` | SDK-local preferences and fragment routing. No extra host operations. |
 
 An app cannot select the Gateway, Bucket, identity, signer or destination
@@ -85,12 +86,23 @@ signing and account administration remain host actions.
 
 ## Requests and failures
 
+- An opaque `baseId` binds a synchronized snapshot to the current session,
+  Root and commit revision. Send `expectedRoot` and `expectedBaseId` from
+  the start of the draft on each write. Runtime checks the supplied base
+  before handing off. Studio rechecks the live session at queue admission.
+  Legacy clients that omit the ID only get the synchronized Root check.
+- `notify` takes an ID and a single plain-text line (180 UTF-16 code units
+  maximum). Studio displays the app name and removes the reminder after
+  six seconds, on blur or on revocation. A successful display starts a
+  ten-second cooldown, or sixty seconds for consecutive identical text.
+  The result is `notificationResult.shown`. No background queue is kept.
 - `commit` carries a nonempty bounded ID, the last synchronized root and
   one to 512 unique relative JSON changes. Each value is at most 64 KiB.
   The next complete snapshot must fit 512 records and 4 MiB. The storage
   adapter additionally checks the resulting record set and directory layout.
-- `result.ok` acknowledges write admission. Observe `subscribe` for a
-  confirmed new root. A busy session returns `BUSY`. A stale base returns
+- `result.ok` acknowledges write admission. Compare the verified values in
+  `subscribe` and check the publication result in Studio. A different Root
+  alone cannot identify the accepted write. A busy session returns `BUSY`. A stale base returns
   `STALE_SNAPSHOT`. Re-read the snapshot before proposing a new batch.
 - `READ_ONLY`, `INVALID_CHANGE` and `LIMIT_EXCEEDED` identify recoverable
   policy or input problems. Other host errors become `REJECTED`. Detailed

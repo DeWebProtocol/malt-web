@@ -1,6 +1,6 @@
 # Studio app developer guide
 
-[简体中文](docs/zh-CN.md) · [Starters](templates/README.md) · [SDK](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) · [Release review](review/README.md)
+[简体中文](docs/zh-CN.md) · [Starters](templates/README.md) · [SDK](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md) · [Release review](review/README.md)
 
 One user Bucket holds one application instance. A new store install writes
 `app.json` with `id`, `version` and the release directory `root`, plus any
@@ -82,15 +82,15 @@ signing. The application cannot use the SDK to change `app.json`, get
 credentials or open another Bucket. Omit permission fields. Check the
 host's `writable` and `busy` signals before enabling edits.
 
-Use [hash routes](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#route-between-views) or in-memory navigation.
+Use [hash routes](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md#route-between-views) or in-memory navigation.
 Studio blocks network frame requests in the
 embedding page, including direct navigation away from the app. For an external
-HTTPS destination, call [studio.openExternal](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#open-a-link-outside-studio)
+HTTPS destination, call [studio.openExternal](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md#open-a-link-outside-studio)
 from a click handler. Studio requires confirmation before opening a separate tab.
 
 ## SDK reference
 
-Bundle [@dewebprotocol/studio-sdk](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) with your app. Studio
+Bundle [@dewebprotocol/studio-sdk](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md) with your app. Studio
 supplies the communication channel. To read every record in the current
 snapshot, request the maximum page size explicitly.
 
@@ -107,12 +107,20 @@ Use `studio.subscribe` for snapshots and status changes. A fulfilled
 `studio.data.put` or `commit` means the host accepted a request. Check
 the resulting snapshot to confirm persistence. A snapshot holds up to
 512 JSON records, each at most 64 KiB, totaling at most 4 MiB. Pages
-are local slices of this snapshot. See the [typed API](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)
+are local slices of this snapshot. See the [typed API](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/index.d.ts)
 for cursors, drafts, theme preferences and subscriptions.
 
 Native buttons, inputs, selects, text areas and links receive default
 styles. Override them in app CSS or set `data-studio-skin="custom"` on a
 control or container to opt out.
+
+### Query and host capabilities
+
+Use the bundled SDK 0.0.5 to filter records locally. Capture `root` and
+`baseId` when a draft begins and check both on save. The development host
+includes a language selector and a reminder checkbox to exercise
+`snapshot.locale` and `studio.notify`. Read-only previews deny reminders.
+See the [example and limits](../docs/docs/studio-sdk.md).
 
 ## App icons
 
