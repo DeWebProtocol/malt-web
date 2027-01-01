@@ -1,0 +1,12 @@
+.access-panel { min-width: 0; overflow-wrap: anywhere; }
+.access-panel :is(header, .access-row) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.access-panel .access-row { border-top: 1px solid var(--malt-gh-border, #d7dde3); padding-block: 12px 2px; }
+.access-panel .access-row span { flex: 1 1 10rem; min-width: 0; }
+.access-panel small { display: block; color: var(--malt-gh-muted); font-size: 12px; }
+.access-panel form, .access-panel label { display: grid; min-width: 0; gap: 6px; }
+.access-panel form { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); align-items: end; }
+.access-panel :is(input, select, button) { min-width: 0; max-width: 100%; min-height: 34px; font: inherit; font-size: 13px; }
+.access-panel :is(input, select) { border-radius: 7px; border: 1px solid var(--malt-gh-border,#ccd4dc); padding: 6px 10px; background: transparent; color: inherit; }
+.access-panel .access-notice { border-inline-start: 3px solid #5482cb; padding-inline: 14px; }
+.access-panel .access-notice button + button { margin-inline-start: 8px; }
+.access-panel [role=alert] { color: var(--malt-gh-danger, #b22c30); }

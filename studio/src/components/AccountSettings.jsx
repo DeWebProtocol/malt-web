@@ -2,6 +2,7 @@ import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import KeyProviderPicker from './KeyProviderPicker.jsx'
 import SigningDevices from './SigningDevices.jsx'
+import { AccessTokens } from './Access.jsx'
 import GoogleAccess from './GoogleAccess.jsx'
 export default observer(function AccountSettings({ model }) {
   return (
@@ -123,6 +124,9 @@ export default observer(function AccountSettings({ model }) {
             />
           ) : null}
         </div>
+        {model.sessionAuthenticated && model.account && (
+          <AccessTokens key={model.account.id} account={model.account.id} buckets={model.buckets.slice()} />
+        )}
         <section aria-label="Passkeys" className="malt-app__passkeys">
           <div>
             <h3>Passkeys</h3>
