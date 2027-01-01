@@ -1,5 +1,7 @@
 # Gateway API Boundaries
 
+For apps running inside Studio, use the [Studio SDK API](/docs/studio-sdk). For a standalone browser client, see the [MALT JavaScript SDK](/docs/sdk).
+
 Gateway owns HTTP, authorization, persistence, payload storage and publication.
 Core defines typed authentication requests, proofs, candidates and exact receipts.
 Clients select an expected root and query, then verify the result locally.
@@ -15,7 +17,7 @@ Clients select an expected root and query, then verify the result locally.
 | `POST /v1/cas` | Store payload bytes where the deployment permits unmanaged writes |
 
 Managed access uses `/v1/buckets/{bucket}/authentication/...` and the applicable
-Bucket ACL. The same-origin Console lives in the Gateway repository. Public
+Bucket ACL. Gateway serves MALT Studio and its API on the same origin. Public
 tools on this site send no account credentials. Token-bound evaluation routes
 remain private to an explicitly selected loopback evaluator instance.
 See the [service boundary](/service#snapshot-reads-and-payloads) for managed access and immutable CAS reads.

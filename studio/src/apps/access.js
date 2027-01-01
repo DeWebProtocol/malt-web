@@ -1,0 +1,40 @@
+// Package permissions are an upper bound. Approval, a matching verified
+// Bucket head and the local preview switch can only narrow that bound.
+export function canLaunch(session) {
+  if (session?.approved !== true) return false
+  if (session.source === 'embedded') return session.pkg.manifest.permissions?.includes('data.read') === true
+  return session.source === 'store' || session.source === 'local'
+}
+
+export function supportsWrites(session) {
+  if (!session) return false
+  if (session.source === 'embedded') return session.pkg.manifest.permissions?.includes('data.write') === true
+  return session.source === 'store' || session.source === 'local'
+}
+
+export function needsInitialization(session) {
+  return session?.source === 'local' && !session.root && Object.keys(session.pkg.initial).length > 0
+}
+
+export function canEdit(session, atWritableHead, localEditing) {
+  return Boolean(
+    atWritableHead &&
+    canLaunch(session) &&
+    supportsWrites(session) &&
+    (session.source !== 'local' || (localEditing && !needsInitialization(session)))
+  )
+}
+
+export function appSnapshot({ session, name, busy, writable, status }) {
+  const records = session.source === 'local' && !session.root ? session.pkg.initial : session.records
+  return {
+    approved: canLaunch(session),
+    name,
+    status,
+    busy,
+    records,
+    root: session.root || 'empty',
+    writable: writable && supportsWrites(session),
+    session
+  }
+}

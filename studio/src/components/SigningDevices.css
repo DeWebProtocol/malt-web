@@ -1,0 +1,36 @@
+.devices[data-signingdevices] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.devices p[data-signingdevices],
+.devices small[data-signingdevices] {
+  color: var(--malt-gh-muted);
+}
+.devices p[role='alert'][data-signingdevices] {
+  color: var(--malt-gh-danger, #bf3232);
+}
+summary[data-signingdevices] {
+  cursor: pointer;
+}
+code[data-signingdevices] {
+  display: block;
+  user-select: all;
+  font-size: 12px;
+  margin: 4px 0;
+}
+form[data-signingdevices] {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+}
+.actions[data-signingdevices] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .malt-app__passkey-list > div[data-signingdevices] {
+    flex-direction: column;
+    align-items: start;
+  }
+}

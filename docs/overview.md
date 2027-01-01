@@ -1,26 +1,52 @@
 # MALT Design Overview
 
-MALT is a user-controlled local data runtime for structured data. It runs on
-the user's device, owns keys and accepted roots, and keeps application access
-separate from the storage or network system that supplies bytes and proofs.
+MALT defines a common data model for apps. Developers decide how to
+represent information such as tasks, notes and photos. Each user keeps
+their own records and can use their own storage or MALT’s storage service.
 
-MALT Core authenticates relationships at arc granularity after an application
-adapter normalizes them into graph-shaped nodes and relations. Immutable
-payload objects remain ordinary CAS content identified by CIDs,
-vector-commitment (VC) backends commit to typed relations, and execution/access
-components locate and serve results without entering the correctness trust
-boundary.
+## From client/server to client/storage
 
-The website has two main lanes:
+In a typical client/server (C/S) app, the application server exposes
+business operations such as completing a task. The server runs the app’s
+rules and reads and writes the provider’s database.
 
-- [Research Narrative](/narrative/problem): problem framing, abstraction,
-  system design, and evaluation story.
-- [Technical Docs](/docs/runtime): current prototype status, HTTP API,
-  ProofLists, UnixFS application model, and benchmark protocol.
+In MALT’s client/storage model, the app runs those rules on the user’s
+device. It writes the resulting records to the user’s **data pool** through
+a common storage API. The pool holds the user’s data on their own storage
+or on MALT storage. The Gateway manages access and storage. It needs
+no task-specific endpoints.
+
+A **root** identifies a snapshot. A **path** locates a record in that
+snapshot. For example, completing a task changes the root while the path
+`tasks/first.json` stays the same. In Studio, the host selects and verifies
+the snapshot. The app uses paths relative to its own data directory.
+
+[Compare the two models](/how-it-works) with tasks, notes and photos.
+
+## Get started
+
+- [Use Studio](/studio) to install an app and inspect your own records.
+- [Build a Studio app](/docs/apps) to try the data model with a task list.
+- [Encrypt files with MALT Extension](/extension) to keep their contents private.
+  Ordinary Studio records are not end-to-end encrypted.
+- [Choose a storage service](/storage) or explore the [local runtime](/docs/runtime).
+
+## Developer references
+
+- [Studio SDK API](/docs/studio-sdk) for apps that run inside Studio.
+- [MALT JavaScript SDK](/docs/sdk) for standalone browser clients.
+- [Gateway HTTP API](/docs/api) for clients that send requests directly.
+
+## Implementation
+
+MALT Core represents data as a graph of named relationships. Clients can
+check that a server returned the expected records for a particular version
+using [proofs](/docs/prooflists). File contents can live separately from
+the relationships that organize them.
 
 The current source path separates typed authentication in `malt-core`, service
 persistence in `gateway`, and user-controlled trust, daemon and UnixFS behavior
-in `malt`. The managed browser application remains in `gateway/console`.
+in `malt`. The browser interface lives in `malt-web/studio`.
 The exact source and release pins of each integration identify its executable
 behavior; a source migration does not imply a published package release.
 

@@ -1,25 +1,65 @@
 import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compareVersions, validateCatalog } from '../format.mjs'
+import { compareVersions, iconLimit, iconPath, validateCatalog, validateIcon } from '../format.mjs'
 import { parseRelease, releaseLimit, transportLimit, unpackRelease } from '../release.mjs'
 import { releaseRoot } from './release-root.mjs'
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
-async function text(path, limit, optional = false) {
+async function regular(path, limit, optional = false) {
   let stat
   try { stat = await lstat(path) } catch (err) {
     if (optional && err.code === 'ENOENT') return
     throw err
   }
   if (!stat.isFile() || stat.size > limit) throw new Error('Invalid or oversized file ' + path)
-  return decoder.decode(await readFile(path))
+  return readFile(path)
+}
+
+async function text(path, limit, optional) {
+  const bytes = await regular(path, limit, optional)
+  if (bytes) return decoder.decode(bytes)
+}
+
+async function renderIcon(directory) {
+  const sources = (await readdir(directory)).filter(name => name === 'icon.png' || name === 'icon.svg')
+  if (!sources.length) return
+  if (sources.length > 1) throw new Error('Provide only one of icon.png or icon.svg')
+  const [name] = sources
+  const input = await regular(join(directory, name), name === 'icon.png' ? 1024 * 1024 : 128 * 1024)
+  const script = fileURLToPath(new URL('./render-icon.mjs', import.meta.url))
+  const result = spawnSync(process.execPath, ['--max-old-space-size=64', script, name], {
+    input, maxBuffer: iconLimit, timeout: 5000, windowsHide: true, env: {}
+  })
+  if (result.error || result.status !== 0) {
+    throw new Error('Cannot render ' + name + ': ' + (result.error?.message || result.stderr.toString().trim()))
+  }
+  validateIcon(result.stdout)
+  return result.stdout
+}
+
+async function writeIcon(output, sha256, icon) {
+  if (!icon || digest(icon) !== sha256) throw new Error('Studio icon digest mismatch')
+  validateIcon(icon)
+  const file = join(output, iconPath(sha256))
+  await mkdir(dirname(file), { recursive: true })
+  if (!(await lstat(dirname(file))).isDirectory()) throw new Error('Invalid icon directory')
+  const previous = await regular(file, iconLimit, true)
+  if (previous) {
+    if (digest(previous) !== sha256) throw new Error('Existing Studio icon differs')
+    return
+  }
+  const pending = join(output, '.' + randomUUID())
+  await writeFile(pending, icon, { flag: 'wx' })
+  await rename(pending, file)
 }
 
 export async function pack(directory) {
+  const icon = await renderIcon(directory)
   const files = Object.create(null)
   let remaining = releaseLimit
   const add = (path, value) => {
@@ -54,8 +94,9 @@ export async function pack(directory) {
   const root = await releaseRoot(files)
   const entry = { manifest, root, file: root + '.studio.json', sha256: digest(bytes),
     publisherId: 'studio', tagIds: listing.tagIds ?? [], releaseNotes: listing.releaseNotes ?? '', status: 'published' }
+  if (icon) entry.iconSha256 = digest(icon)
   validateCatalog({ api: 1, apps: [entry] })
-  return { bytes, entry }
+  return icon ? { bytes, entry, icon } : { bytes, entry }
 }
 
 export async function publishReleases(releases, output) {
@@ -73,6 +114,7 @@ export async function publishReleases(releases, output) {
       if (batch.has(id + '@' + version)) throw new Error('Duplicate app version')
       batch.add(id + '@' + version)
       const existing = catalog.apps.find(a => a.manifest.id === id && a.manifest.version === version)
+      if (existing && !existing.iconSha256 && entry.iconSha256) existing.iconSha256 = entry.iconSha256
       if (existing && JSON.stringify(existing) !== JSON.stringify(entry)) throw new Error('Published versions are immutable')
       const { pkg, files } = parseRelease(Buffer.from(bytes))
       if (digest(bytes) !== entry.sha256 || JSON.stringify(pkg.manifest) !== JSON.stringify(entry.manifest) ||
@@ -84,7 +126,8 @@ export async function publishReleases(releases, output) {
       compareVersions(b.manifest.version, a.manifest.version))
     // Never expose a new index until all immutable files exist. Never replace
     // an old release, even if a prior publication stopped before switching.
-    for (const { entry, bytes } of releases) {
+    for (const { entry, bytes, icon } of releases) {
+      if (entry.iconSha256) await writeIcon(output, entry.iconSha256, icon)
       const file = join(output, entry.file)
       const previous = await text(file, transportLimit, true)
       if (previous !== undefined) {
@@ -96,6 +139,9 @@ export async function publishReleases(releases, output) {
       await rename(pending, file)
     }
     for (const entry of catalog.apps) {
+      if (entry.iconSha256 && digest(await regular(join(output, iconPath(entry.iconSha256)), iconLimit)) !== entry.iconSha256) {
+        throw new Error('Published icon unavailable')
+      }
       if (digest(await text(join(output, entry.file), transportLimit)) !== entry.sha256) {
         throw new Error('Published release unavailable')
       }

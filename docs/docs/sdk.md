@@ -1,8 +1,11 @@
 # JavaScript and TypeScript SDK
 
+Building an app inside Studio? Use the [Studio SDK API](/docs/studio-sdk) to access the current installation. The examples below are for clients managing their own sessions.
+
 The [MALT SDK](https://github.com/DeWebProtocol/malt-ts) puts Bucket
 sessions, key management and local authentication in one package.
-Install the exact revision used by this site to try the examples.
+These examples use the same SDK revision as the public verifier.
+Studio selects its SDK independently. Install the following revision to try the examples.
 
 ```sh
 npm install https://github.com/DeWebProtocol/malt-ts/archive/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf.tar.gz
@@ -48,7 +51,7 @@ try {
 
 ## Connect to a managed Bucket
 
-In a trusted Console host on the configured Gateway origin, sign in and
+In a trusted Studio host on the configured Gateway origin, sign in and
 install [MALT Extension](/extension). Replace `bkt_example` with an ordinary
 Bucket ID your account can read.
 
@@ -75,7 +78,7 @@ try {
 }
 ```
 
-The extension checks the configured Console origin, account, application,
+The extension checks the configured Studio origin, account, application,
 Bucket and access. Only request `access: 'write'` when the application needs
 to sign a commit or create a branch. A returned head describes the
 Gateway's current view. Verify evidence against a Root your application

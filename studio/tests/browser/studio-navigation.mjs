@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import vue from '@vitejs/plugin-vue'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
 async function bundle(entry) {
   const result = await build({
-    configFile: false, plugins: [vue()], logLevel: 'error',
+    configFile: false, logLevel: 'error',
     define: { 'process.env.NODE_ENV': '"production"' },
     build: { write: false, lib: { entry: 'tests/browser/' + entry, formats: ['es'] } }
   })
@@ -33,6 +32,7 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     const errors = []
     const fixture = `<body data-mode="${mode}">
       <span id="name"></span><input><button id="save">Mark draft</button>
+      <button id="records">Edit records</button><span id="roundtrip"></span>
       <div id="router"></div><a href="#details">Details</a>
       <div id="nested"><a href="#settings">Settings</a></div>
       <button id="external">Leave</button><button id="help">Help</button><output></output>
@@ -41,7 +41,8 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
       const url = route.request().url()
       if (url === origin + '/') return route.fulfill({ contentType: 'text/html', body: index })
       if (url === origin + '/src/main.js') return route.fulfill({
-        contentType: 'text/javascript', body: 'window.fixture = ' + JSON.stringify(fixture) + ';\n' + host
+        contentType: 'text/javascript',
+        body: 'window.layoutTest = ' + (mode === 'layout') + '; window.fixture = ' + JSON.stringify(fixture) + ';\n' + host
       })
       if (url === origin + '/src/assets/favicon.svg') return route.fulfill({ status: 204 })
       requests.push(url)
@@ -70,6 +71,32 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     return { page, ui, frame, requests, checkDraft }
   }
 
+  await t.test('an update floats over the full app viewport on desktop and mobile', async t => {
+    const { page, checkDraft } = await launch(t, 'layout')
+    for (const path of ['style.css', 'console.css', 'components/AppHost.css']) {
+      await page.addStyleTag({ path: 'src/' + path })
+    }
+    for (const [width, height] of [[1280, 800], [360, 640], [640, 320]]) {
+      await page.setViewportSize({ width, height })
+      const bar = await page.locator('.malt-app__topbar').boundingBox()
+      const frame = await page.locator('iframe').boundingBox()
+      const notice = await page.locator('.app-update').boundingBox()
+      assert.deepEqual(frame, { x: 0, y: bar.height, width, height: height - bar.height })
+      assert.ok(notice.x >= 0 && notice.x + notice.width <= width && notice.y >= bar.height)
+    }
+    const before = await page.locator('iframe').boundingBox()
+    await page.locator('.app-update button:not(.primary)').click()
+    assert.deepEqual(await page.locator('iframe').boundingBox(), before)
+    await checkDraft()
+  })
+
+  await t.test('the published SDK reads, writes, lists and removes records across host snapshot changes', async t => {
+    const { ui, checkDraft } = await launch(t, 'native')
+    await ui.getByText('Edit records').click()
+    await ui.getByText('Round trip complete').waitFor()
+    await checkDraft()
+  })
+
   for (const mode of ['vue', 'react']) {
     await t.test(mode + ' hash router keeps its session across back and forward', async t => {
       const { ui, page, checkDraft } = await launch(t, mode)
@@ -84,6 +111,26 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
       await checkDraft()
     })
   }
+
+  await t.test('Back visits nested app pages before leaving the workspace', async t => {
+    const { page, frame, checkDraft } = await launch(t, 'native')
+    await page.evaluate(() => {
+      history.replaceState({}, '', '/buckets')
+      history.pushState({}, '', '/bkt_example')
+    })
+    await frame.evaluate(() => {
+      history.pushState({}, '', '#/list')
+      history.pushState({}, '', '#/task/1')
+    })
+    for (const hash of ['#/list', '']) {
+      await page.evaluate(() => history.back())
+      await frame.waitForFunction(expected => location.hash === expected, hash)
+      assert.equal(page.url(), origin + '/bkt_example')
+      await checkDraft()
+    }
+    await page.evaluate(() => history.back())
+    await page.waitForURL(origin + '/buckets')
+  })
 
   await t.test('native fragments and the first history entry keep the same draft', async t => {
     const { ui, page, frame, checkDraft } = await launch(t, 'native')

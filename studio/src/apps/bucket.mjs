@@ -45,13 +45,21 @@ export function installation(app, current, migration) {
   return { files, deletions: [] }
 }
 
-async function binding({ entries, readFile, signal }) {
+async function binding({ entries, readFile, signal, local, catalog }, loadRecords) {
   if (!hasAppLayout(entries)) return null
   const bytes = await readFile('app.json')
   if (bytes.byteLength > 1024) return null
   let lock
   try { lock = JSON.parse(decoder.decode(bytes)) } catch { return null }
-  if (lock?.root && lock?.id && lock?.version) return resolveBinding(validateLock(lock), signal)
+  if (lock?.root && lock?.id && lock?.version) {
+    const release = resolveBinding(validateLock(lock), signal, catalog)
+    if (local) return release
+    // After verifying the store lock, the host can verify this snapshot's
+    // data while checking the catalog and package. Neither reaches an app
+    // until both succeed. Keep preview compatibility checks ahead of reads.
+    const [installed] = await Promise.all([release, loadRecords()])
+    return installed
+  }
   // Keep pre-store installations self-contained and explicitly separate from
   // store identity. Never infer a trusted Root from a package digest or ID.
   if (!lock?.sha256 || !entries.some(e => e.name === 'app' && e.kind === 'dir')) return null
@@ -64,8 +72,10 @@ async function binding({ entries, readFile, signal }) {
 }
 
 export async function readApplication(reader) {
-  const { entries, readFile, readDirectory, local } = reader
-  const installed = await binding(reader)
+  const { entries, local } = reader
+  let pending
+  const loadRecords = () => pending ??= readRecords(reader)
+  const installed = await binding(reader, loadRecords)
   if (!installed && !local) return null
   if (local) {
     if (installed ? installed.release !== local.boundRoot || installed.source !== 'store' ||
@@ -75,7 +85,10 @@ export async function readApplication(reader) {
       throw new Error('The local preview no longer matches this Bucket. Close it to continue.')
     }
   }
-  const app = local || installed
+  return { ...(local || installed), ...await loadRecords() }
+}
+
+async function readRecords({ entries, readFile, readDirectory, signal }) {
   const records = Object.create(null)
   const queue = []
   if (entries.some(e => e.name === 'data')) queue.push('')
@@ -83,6 +96,7 @@ export async function readApplication(reader) {
   let total = 0
   const directories = new Set()
   for (const prefix of queue) {
+    signal?.throwIfAborted()
     const items = await readDirectory(prefix ? 'data/' + prefix : 'data')
     const paths = []
     for (const { kind, name } of items) {
@@ -101,6 +115,7 @@ export async function readApplication(reader) {
     let index = 0
     async function worker() {
       while (index < paths.length) {
+        signal?.throwIfAborted()
         const path = paths[index++]
         const bytes = await readFile('data/' + path)
         total += bytes.byteLength
@@ -111,7 +126,7 @@ export async function readApplication(reader) {
     await Promise.all(Array.from({ length: Math.min(4, paths.length) }, worker))
   }
   validateRecords(records)
-  return { ...app, records, directories }
+  return { records, directories }
 }
 
 export function dataChanges(session, message) {

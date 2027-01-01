@@ -6,7 +6,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import { catalogLimit, compareVersions, hasFields, validateCatalog } from '../studio-apps/format.mjs'
+import { catalogLimit, compareVersions, hasFields, iconLimit, iconPath, validateCatalog, validateIcon } from '../studio-apps/format.mjs'
 import { parseRelease, transportLimit } from '../studio-apps/release.mjs'
 
 const index = 'catalog.json'
@@ -33,18 +33,29 @@ export function mergeCatalog(fresh, history) {
   validateCatalog({ api: 1, apps: fresh })
   validateCatalog({ api: 1, apps: history })
   if (!fresh.length) throw new Error('Refusing to publish an empty catalog')
-  const apps = [...history]
+  // Keep existing Counter bindings readable after retiring the sample.
+  const apps = history.map(entry =>
+    entry.manifest.id === 'example.counter' && entry.publisherId === 'studio' && entry.status === 'published'
+      ? { ...entry, status: 'unlisted' }
+      : entry)
   for (const entry of fresh) {
     const { id, version } = entry.manifest
-    const prior = history.find(a => a.manifest.id === id && a.manifest.version === version)
+    const prior = apps.find(a => a.manifest.id === id && a.manifest.version === version)
     if (!prior) {
       apps.push(entry)
     } else if (prior.root !== entry.root || prior.sha256 !== entry.sha256 ||
+               (prior.iconSha256 && entry.iconSha256 && prior.iconSha256 !== entry.iconSha256) ||
                prior.publisherId !== entry.publisherId || !isDeepStrictEqual(prior.manifest, entry.manifest)) {
       throw new Error('Release changed for ' + id + '@' + version + '. Restore its published bytes or bump the version.')
-    } else if (entry.status === 'revoked' || (entry.status === 'unlisted' && prior.status === 'published')) {
-      // Accept stricter settings, but never re-enable a release on rebuild.
-      apps[apps.indexOf(prior)] = { ...prior, status: entry.status }
+    } else {
+      // Allow a first reviewed icon for an unchanged, previously iconless
+      // package. Never drop an existing digest or restore a withdrawn release.
+      const next = { ...prior }
+      if (entry.iconSha256) next.iconSha256 = entry.iconSha256
+      if (entry.status === 'revoked' || (entry.status === 'unlisted' && prior.status === 'published')) {
+        next.status = entry.status
+      }
+      apps[apps.indexOf(prior)] = next
     }
   }
   apps.sort((a, b) => a.manifest.id.localeCompare(b.manifest.id) ||
@@ -60,6 +71,14 @@ async function readArtifact(dir, entry) {
   return { files, bytes }
 }
 
+async function readIcon(dir, hash) {
+  if (!(await lstat(join(dir, 'icons'))).isDirectory()) throw new Error('Invalid Studio icon directory')
+  const png = await regular(join(dir, iconPath(hash)), iconLimit)
+  if (digest(png) !== hash) throw new Error('Studio icon digest mismatch')
+  validateIcon(png)
+  return png
+}
+
 export async function stageCatalog(source, output, previous) {
   const fresh = await readIndex(join(source, index))
   const history = previous ? await readIndex(join(previous, index), true) : []
@@ -68,11 +87,20 @@ export async function stageCatalog(source, output, previous) {
   const writer = await createReleaseWriter()
   try {
     await mkdir(output)
+    const icons = new Set()
     for (const entry of catalog.apps) {
       const dir = fresh.some(a => a.root === entry.root) ? source : previous
       const { files, bytes } = await readArtifact(dir, entry)
       if (await releaseRoot(files, writer) !== entry.root) throw new Error('Studio Root mismatch for ' + entry.file)
       await writeFile(join(output, entry.file), bytes, { flag: 'wx' })
+      const hash = entry.iconSha256
+      if (hash && !icons.has(hash)) {
+        const iconDir = fresh.some(item => item.iconSha256 === hash) ? source : previous
+        const png = await readIcon(iconDir, hash)
+        if (!icons.size) await mkdir(join(output, 'icons'))
+        await writeFile(join(output, iconPath(hash)), png, { flag: 'wx' })
+        icons.add(hash)
+      }
     }
     await writeFile(join(output, index), JSON.stringify(catalog), { flag: 'wx' })
   } finally {
@@ -89,6 +117,8 @@ export async function publishCatalog(source, destination, scratch, aws = callS3)
   const [, bucket, prefix] = match
   const location = file => ['--bucket', bucket, '--key', prefix + '/' + file]
   const fresh = await readIndex(join(source, index))
+  const icons = new Set(fresh.map(entry => entry.iconSha256).filter(Boolean))
+  for (const hash of icons) await readIcon(source, hash)
   for (const entry of fresh) await readArtifact(source, entry)
   const prior = join(scratch, 'previous.json')
   let history = []
@@ -103,16 +133,18 @@ export async function publishCatalog(source, destination, scratch, aws = callS3)
   }
   const catalog = mergeCatalog(fresh, history)
   const put = (file, path, cache, ...condition) => aws('put-object', ...location(file), '--body', path,
-    '--content-type', 'application/json', '--cache-control', cache, ...condition)
-  for (const { file, sha256 } of fresh) {
+    '--content-type', file.endsWith('.png') ? 'image/png' : 'application/json', '--cache-control', cache, ...condition)
+  const assets = [...fresh, ...Array.from(icons, sha256 => ({ file: iconPath(sha256), sha256 }))]
+  for (const { file, sha256 } of assets) {
     try {
       put(file, join(source, file), 'public,max-age=31536000,immutable', '--if-none-match', '*',
         '--checksum-sha256', Buffer.from(sha256, 'hex').toString('base64'))
     } catch (error) {
       if (!String(error.stderr).includes('(PreconditionFailed)')) throw error
-      const existing = join(scratch, file)
-      aws('get-object', ...location(file), '--range', 'bytes=0-' + transportLimit, existing)
-      if (digest(await regular(existing, transportLimit)) !== sha256) throw new Error('Existing Studio package differs')
+      const limit = file.endsWith('.png') ? iconLimit : transportLimit
+      const existing = join(scratch, file.replace('/', '-'))
+      aws('get-object', ...location(file), '--range', 'bytes=0-' + limit, existing)
+      if (digest(await regular(existing, limit)) !== sha256) throw new Error('Existing Studio artifact differs')
     }
   }
   const pending = join(scratch, index)

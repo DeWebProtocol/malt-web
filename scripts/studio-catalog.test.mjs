@@ -36,6 +36,26 @@ test('catalog retains pins, owners and revoked status, including concurrent buil
   assert.throws(() => mergeCatalog([release('0.0.2', added.entry.root).entry], [old.entry]))
 })
 
+test('a missing icon may be attached once without changing the package, status or an older binding', () => {
+  const withIcon = { ...added.entry, iconSha256: 'a'.repeat(64) }
+  const hidden = { ...added.entry, status: 'unlisted' }
+  const expected = [{ ...withIcon, status: 'unlisted' }, old.entry]
+  assert.deepEqual(mergeCatalog([withIcon], [old.entry, hidden]).apps, expected)
+  assert.deepEqual(mergeCatalog([added.entry], expected).apps, expected)
+  assert.throws(() => mergeCatalog([{ ...withIcon, iconSha256: 'b'.repeat(64) }], expected))
+  assert.throws(() => mergeCatalog([{ ...added.entry, iconSha256: '../icon.svg' }], []))
+})
+
+test('retiring the Studio counter preserves bindings without enabling withdrawn releases', () => {
+  const counter = { ...old.entry, publisherId: 'studio', manifest: { ...old.entry.manifest, id: 'example.counter' } }
+  for (const status of ['published', 'unlisted', 'revoked']) {
+    const prior = { ...counter, status }
+    const { apps } = mergeCatalog([added.entry], [prior])
+    assert.deepEqual(apps.find(app => app.root === prior.root),
+      { ...prior, status: status === 'published' ? 'unlisted' : status })
+  }
+})
+
 async function workspace(t) {
   const temp = await mkdtemp(join(tmpdir(), 'studio-catalog-'))
   t.after(() => rm(temp, { recursive: true, force: true }))

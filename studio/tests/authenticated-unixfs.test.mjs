@@ -51,6 +51,15 @@ describe('typed UnixFS proof and byte binding', () => {
     expect(new TextDecoder().decode(payload.bytes)).toBe('cdabc')
     expect(payload.contentRange).toBe('bytes 2-6/8')
     expect(get).toHaveBeenCalledTimes(2)
+    const local = { root, layout: 'rooted-v1', path: 'file', key: positional, payload: positional,
+      targetKind: 'positional', payloadKind: 'positional', storageKind: 'positional' }
+    const ranges = vi.fn(query)
+    const fromMap = await readAuthenticatedContent({ root, path: 'file', range: 'bytes=2-6', query: ranges, get, local })
+    expect(ranges.mock.calls.map(([q]) => q.operation)).toEqual(['range', 'range'])
+    const checkLocal = () => verifyAuthenticatedContent({ payload: fromMap, expectedRoot: root, expectedPath: 'file', layout: local.layout, local })
+    await expect(checkLocal()).resolves.toMatchObject({ valid: true, payloadBound: true })
+    fromMap.authentication.range.result.selected = 'different range'
+    await expect(checkLocal()).rejects.toThrow('proof')
     await expect(verifyAuthenticatedContent({ payload, expectedRoot: root, expectedPath: 'file' })).resolves.toMatchObject({ valid: true })
     const swapped = structuredClone(payload); swapped.authentication.range.result.selected = 'other range'
     await expect(verifyAuthenticatedContent({ payload: swapped, expectedRoot: root, expectedPath: 'file' })).rejects.toThrow('proof')

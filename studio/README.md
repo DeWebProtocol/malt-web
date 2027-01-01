@@ -8,17 +8,20 @@ The Console supports:
 - email/username registration and password sessions;
 - discoverable Passkey sign-in and Passkey management;
 - automatic Bucket discovery with explicit Bucket selection and current-root loading;
-- stable product routes: `/buckets` for Bucket management and
-  `/{bucketId}/{path...}` for the selected workspace;
+- signed-out entry at `/signin`, registration at `/register`, and signed-in
+  pages at `/buckets`, `/app-store`, `/profile` and `/administration`;
+- workspace navigation at `/{bucketId}/{path...}`. Use `?view=files` to
+  browse an app's files. Apps navigate their own frame using fragments.
+  Browser Back traverses those entries before returning to the Bucket list;
 - third-party application installation, per-Bucket launch and package updates;
 - file uploads, empty-folder creation and recursive deletion through the
   same signed Bucket push workflow.
 - local verification and KZG/IPA commitment computation through the pinned
   Rust Core WebAssembly module, with at most one active committer Worker;
-- owner-confirmed logical Bucket deletion, which ends access and releases the
-  Bucket slot without claiming immediate immutable-storage reclamation;
+- a shared account storage quota across any number of hosted Buckets.
+  Archiving a Bucket ends access and retains its immutable history.
 - profile updates;
-- system-administrator user, quota, usage, and tier management.
+- system-administrator user, quota, usage, and tier management. **Administration → Plan capacities** changes storage for all accounts on Free, Standard, Pro, or Ultra. The Gateway supplies current capacities.
 
 The Gateway uses an `HttpOnly` session cookie. The Console stores neither
 passwords nor Passkey private keys. Browser preferences, the signing key
@@ -37,9 +40,18 @@ an optional limit when creating a Bucket and change or remove it in Bucket
 settings. Usage remains visible even without an individual limit.
 
 Use **Upload files** or drop files into an open Bucket. The folder filter
-only searches the current directory. Select the proof indicator to inspect
-verification details or download the proof JSON. On small screens the tree
-button opens the folder tree.
+only searches the current directory. On small screens the tree button opens
+the folder tree.
+
+**Writer verified** means your browser checked the path and content against
+its local Writer ArcSet. Open the indicator and choose **Get ProofList** to
+request a portable proof. Studio verifies it locally against the same Root,
+path, target and payload. A failed request leaves the Writer result visible.
+
+**Proof verified** means the browser verified the Gateway proof and content.
+Choose **Proof** from a file or folder menu to open its ProofList directly.
+Studio reuses available evidence and fetches a path proof when needed.
+**Download proof JSON** saves the verified evidence shown in the panel.
 
 ### Writing to a Bucket
 
@@ -77,10 +89,16 @@ submit it again after resolving the cause.
 The file browser shows a count of conflict branches saved in this Bucket,
 including branches from other devices. A saved branch can remain after
 its changes have been handled locally. Open **Branches** to inspect main,
-named branches and conflict snapshots. The default comparison shows the latest commit against
-its base. Other branches can also be compared with main. The Console verifies
-directory manifests and file target proofs locally, up to 10,000 entries
-across both snapshots. Writers can create a branch from the selected commit.
+named branches and conflict snapshots. Version history starts at the signed
+head and loads up to five versions at a time along the verified first parent,
+including for merges. Opening a branch does not scan files. Expand a version to see
+its changes against its base. The latest commit can also be compared with main.
+The Gateway requires write access to read directory updates. Studio checks
+the base and resulting roots in a separate WASM writer. It requests deltas
+for changed directories and can receive a full directory when the server
+cannot supply an incremental update. Added or deleted rooted subtrees are
+shown as one directory. A comparison displays up to 10,000 changed entries.
+Writers can create a branch from the selected branch head.
 Inspecting or naming a branch leaves the editing target on main and preserves
 the original conflict snapshot. The browser signs commits with Web Crypto
 Ed25519. IndexedDB stores non-exportable private keys per Gateway, tenant
@@ -146,7 +164,10 @@ reuses complete already-verified snapshots; HTTP-cache hits and stored UI
 badges alone are not trusted. Idle directory views follow verified updates
 on main. A file preview or detached snapshot offers an explicit refresh.
 Local changes, pending confirmations and retries keep their original base.
-Opening a Bucket fetches its refs from `GET /v1/buckets/{bucket}/branches`.
+Eligible app openings request refs and a signed main commit with the graph
+snapshot. A connection failure before response headers falls back to
+`GET /v1/buckets/{bucket}/branches` and independent verification, just as
+in Files mode. Denied access or a failed signature check stops the opening.
 The browser keeps this snapshot in memory and sends `?since=<revision>` on
 subsequent reads. The revision covers the entire set of refs, so newly
 saved conflicts appear even if main stays unchanged. A Push response can
@@ -154,10 +175,20 @@ include a fresh `bucket_head` snapshot alongside the signed publication
 receipt. The browser reuses that snapshot if it covers the receipt and
 independently verifies a newer main. Missing or invalid snapshots trigger
 a conditional read. A failed read never retries a completed Push.
+
+For atomic app transactions Studio requests `Prefer: return=minimal` on
+the first attempt and every retry. It retains the exact signed commit and
+verifies it once against the returned commit ID, then checks the batch
+receipt with the writer. A fast-forward updates main in the cached branch
+list only when the signed base matches and both revisions advance by one.
+Conflicts and gaps in the Bucket cursor require a fresh refs observation.
+Replaying a saved transaction can return a newer cursor than the one at
+publication.
 An auto-merge that adds remote changes follows the same verified update
 path as changes from another device.
 
 While the page is visible, server-sent events announce the Bucket-wide
+`fil_one_degraded` warning when the Gateway is retrying replication and the
 `refs_revision` on connection and after changes to any branch. The browser
 checks refs if the announced revision is newer than its snapshot. A pending
 Push can satisfy its own notification. Checks every 30 seconds and on focus
@@ -172,13 +203,14 @@ parent records its immediate UnixFS projections as
 targets a MALT Map, List, or CAS block. This lets a Map-backed object remain a
 file while exposing non-UnixFS arcs such as `@comments`.
 
-Bucket metadata selects one immutable application layout. New Buckets default
-to `flat-v1`, which stores every root-relative path and directory-manifest
+Studio defaults to Hierarchical (`rooted-v1`) for new Buckets. Each directory
+has its own Map with one binding per immediate child.
+Flat (`flat-v1`) stores every root-relative path and directory-manifest
 target in one authenticated root Map and emits one root transition per queued
-write transaction. `rooted-v1` uses a separate Map for each directory, with
-one binding per immediate child.
+write transaction.
 The Console requires an explicit layout in every Bucket response. The creation
-form offers the supported layouts and Settings shows the selected value.
+form offers both layouts. Settings allows changes only when the Gateway
+reports `layout_editable: true` on an unused Bucket.
 
 V2 uses canonical JSON and codec `0x310002`; the empty manifest is still
 `{"entries":[]}` and has CID
@@ -189,12 +221,12 @@ whitespace or U+FEFF.
 
 ## Studio apps
 
-**Create Bucket → Apps → Obsidian** opens a built-in desktop handoff in
-a separate tab. The desktop companion owns creation of a dedicated encrypted
-Bucket and serves this same Console build at `/?app=obsidian`. No account
-session, Bucket key, or note is passed from the hosted Console to that tab.
-Confirm the local account before pairing. The hosted page only provides
-instructions and a link to the default loopback address.
+See [the Studio runtime guide](RUNTIME.md) for the sandbox, SDK interface,
+permission checks, storage adapters and compatibility tests.
+
+The Obsidian workspace is paused in hosted Studio. The desktop companion
+can serve it at `/?app=obsidian` with the desktop meta tag. It owns creation
+of a dedicated encrypted Bucket. Confirm the local account before pairing.
 
 The local workspace uses same-origin `POST /__obsidian` with an ephemeral
 desktop access code and omitted browser credentials. Only the companion
@@ -205,15 +237,34 @@ its draft when another writer publishes a new root. Attachments are opened
 in Obsidian. The independent package API below remains limited to its own
 data permissions.
 
-Choose **Create Bucket → Apps** and select a catalog release or use
-**Load package** with a `.studio.json` file. Empty writable Buckets also
-offer **Install app**. Files remains the default for a new Bucket. Each
-application instance has its own package and records. Only approve apps
+Open **App Store** from the Buckets page or go to `/app-store`.
+Browse **MALT apps** and **Third-party apps** separately. Search by
+name, publisher or tag, then select an app.
+Review its access and choose **Install**. Studio creates a Bucket with the
+app’s name. Select an installed app to open it, or choose **New instance**
+and give the extra instance a distinct name. Each instance has separate
+records and its own release binding. The collection shows the app icon
+and name, adding instance labels when there are several.
+
+Use **Create Bucket** for files. Empty writable Buckets also offer
+**Install app**. Use **Local preview** to test a `.studio.json` file.
+Only approve apps
 you trust. Use non-sensitive data because anyone with a content CID can
 read the corresponding unencrypted bytes.
 
-Studio verifies the release lock (`app.json`), the complete package
-(`app/package.json`) and the JSON records in `data/` at the selected root.
+Apps fill the workspace below the Studio header. Use **View app data**
+in the header or **Open in Files** on a Bucket card to browse UnixFS.
+Opening Files directly skips app launch. Use **Open app** at the Bucket
+root to return.
+
+Studio follows verified main by default and keeps drafts on their original
+base. If a save conflicts, Studio keeps both versions. You can stay on
+main or inspect the saved copy without publishing it. In Files, open
+**Branches**, choose a branch and expand a version to **Open read-only**.
+**Return to main** resumes normal editing for writers.
+
+Studio verifies the release lock (`app.json`), the bound package and the
+JSON records in `data/` at the selected root.
 Launch approval is local to this browser, Gateway, account, Bucket and
 package digest. A digest binds the reviewed package bytes. It does not
 identify the publisher. The approved app runs in a sandboxed iframe with
@@ -224,22 +275,26 @@ Studio asks before opening external HTTPS links in a separate tab.
 The host sends a snapshot over a private message port
 and accepts bounded edits to relative JSON record paths. It checks the
 current role, manifest permissions and snapshot before submitting edits
-through the existing signed write queue. **Update app** requires the
-same app ID and preserves the data. Check data compatibility before
-installing another release. Studio writes a new `app/revision.json` in
-each non-empty app transaction. Concurrent writes from the same base share
-this conflict path, so Gateway can preserve the competing versions on
-separate branches even when the changed records have different names.
+through the existing signed write queue. Store apps write records under
+`data/`. Only legacy embedded packages use `app/revision.json`.
+
+Studio checks the catalog on opening a store app and when returning to a
+long-lived tab. Compatible updates appear as a notification when the
+current main is writable and editing has stopped. **Later** defers that
+release for this tab. **Update** changes the shared Bucket's `app.json`
+and reopens the app with its existing data. For an explicit release
+selection or migration review, use **App versions** at the root in Files.
 
 The Vite bundle includes the package format and runtime. For local development,
 run `npm run setup` and `npm run build` in `../studio-apps` before starting
 the Console dev server to serve the catalog at `/studio-apps/catalog.json`.
 
-The Gateway release script builds the
-catalog and ships Todo and Counter as separate JSON packages by default.
+The Gateway release script ships Todo by default. New installations show
+the latest published release of each app. Existing Buckets still resolve
+their pinned versions, including previously installed Counter releases.
 Set `VITE_STUDIO_APP_CATALOG` to an independently hosted catalog URL when
 running the script to skip packaging apps and publish updates separately.
-Local installation and reopening pinned apps work without a catalog.
+Reopening a store app requires a catalog check even on a package cache hit.
 
 See the [Studio app developer guide](../studio-apps/README.md) and
 [中文开发者指南](../studio-apps/docs/zh-CN.md) for minimal examples,
@@ -329,7 +384,7 @@ its own WebAssembly instance.
 The committer is separate and backend-routed. Page startup imports its small
 router without blocking account discovery. Once a writable Bucket's observed
 head is loaded, the Console derives KZG or IPA from that typed root and starts
-exactly that writer in the background; an empty Bucket selects KZG. A write
+the matching writer for the first read. An empty Bucket selects KZG. A write
 started before readiness shows a writer-preparation state and does not report
 itself as uploading until initialization completes. Both backends use
 `malt-writer.wasm`. KZG loads its digest-addressed precomputation table in the
@@ -341,12 +396,14 @@ least 8 GiB and eight logical processors.
 
 On a cold load, Writer constructs an ArcSet from its bindings and compares
 the computed Root against the requested Root before retaining its handle.
-Rooted loads only the directories needed for edits. A warm Writer requests
+Hierarchical loads only the directories needed for reads or edits. A warm Writer requests
 a delta relative to its old Root and applies it locally. Missing or unsuitable
 bases fall back to full bindings. The target Root must match in both cases.
-The Reader can reuse verified bindings from the same session for raw payloads,
-including directory manifests. Each block is still checked against its CID.
-Unloaded directories and list ranges use normal path proofs. Downloading
+For a writable selected head, the Reader waits for the verified ArcSet and
+follows its bindings to fetch directory manifests and file payloads. Each
+block is still checked against its CID. Chunked files also require metadata
+and range proofs. Read-only access, detached roots and unavailable Writer
+state use independently verified path proofs. Downloading
 a proof for a local binding fetches and verifies portable evidence on demand.
 
 Only one committer may be active or initializing. A live writer session prevents
@@ -374,6 +431,34 @@ verification is pending, unverified file actions stay locked while safe Bucket
 navigation and the account menu remain available.
 Official release builds stamp the entry bundle with the Gateway commit and
 publish verifier and writer assets in checksum-derived directories.
+By default Studio loads those binaries from its own origin. Set
+`VITE_MALT_STATIC_ORIGIN` at build time to a trusted HTTPS origin with no
+path to serve versioned WASM and the adjacent KZG precomputation table.
+The build checks both SDK binaries and emits one shared copy at
+`/writer/<WASM SHA-256>/malt-writer.wasm`. Cache this path, the digest-named
+table and hashed JS/CSS with `public, max-age=31536000, immutable`. Keep
+the HTML and service worker revalidatable. Do not put authenticated API
+responses on this static origin.
+That origin must serve the same files under the same paths, allow cross-origin
+reads from Studio and return `application/wasm` for WebAssembly and
+`application/octet-stream` for the table. Keep the complete versioned files
+on Studio as well. Studio checks each CDN download against the pinned SDK
+SHA-256 digest. A failed request, redirect, incorrect type, integrity failure
+or timeout selects the same path on Studio for that file for the rest of
+the page lifetime. The download deadline is 3 seconds for each WASM file
+and 5 seconds for the larger table. KZG requests both files in parallel.
+IPA and Writers initialized in the app view skip the table. Worker scripts,
+the writer controller and `/api` stay on
+the Studio origin.
+
+With a static origin configured, a small same-origin startup module loads
+the entry JS and CSS with build-time integrity hashes. A service worker
+tries the CDN for up to 3 seconds for JS and 1.5 seconds for CSS.
+It returns verified bytes at the original URLs so module imports and Worker
+URLs still resolve against Studio. Unsupported browsers and installations
+with another service worker use the original URLs directly. Serve
+`/studio-static.js` as JavaScript from the Studio root. The service worker
+does not store responses or handle navigation, API calls or unmarked files.
 Before starting or recovering the verifier Worker, or loading a deferred
 syntax-highlighting bundle, the Console revalidates the active entrypoint and
 reloads if an atomic deployment replaced the release behind an older open tab.

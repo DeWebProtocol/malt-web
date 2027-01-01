@@ -1,8 +1,8 @@
-name: Build and deploy VitePress site
+name: Build and deploy React site
 
 on:
   push:
-    branches: [main]
+    branches: [main, react]
     paths-ignore:
       - 'studio/**'
       - 'studio-apps/**'
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
@@ -45,10 +45,13 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /malt-web/
+      - run: npm run test:site-browser
+        env:
+          BASE_PATH: /malt-web/
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
-          path: docs/.vitepress/dist
+          path: dist
 
   deploy:
     if: github.ref == 'refs/heads/main'

@@ -4,15 +4,11 @@ layout: page
 sidebar: false
 ---
 
-<script setup>
-import MaltVerifyTool from '../.vitepress/theme/components/MaltVerifyTool.vue'
-</script>
-
-<MaltVerifyTool />
+<!-- tool -->
 
 The local WebAssembly verifier from malt-ts checks `malt.authentication/5` requests
 and results. Enter the expected request and untrusted result separately, or
-import the JSON file saved by **Download proof JSON** in Gateway Console.
+import the JSON file saved by **Download proof JSON** in MALT Studio.
 The file is read in this browser; it is not uploaded. Select an imported query,
 check its root and opaque labels, then choose **Verify locally**.
 

@@ -1,43 +1,70 @@
-import { readDirectory, statPath } from './malt-client.mjs'
-import { verifyAuthenticatedContent, verifyAuthenticatedStat } from './authenticated-unixfs.mjs'
+import { CID } from 'multiformats/cid'
+import { maltManifestCodecV2, preloadUnixFSWriterSession } from './malt-client.mjs'
+import { authenticationDirectoryEntries } from './unixfs-writer.mjs'
+import { unixFSLayoutRootedV1 } from './unixfs-layout.mjs'
 
-// Manifest names alone cannot identify edits: a file may retain its name
-// and type while its target changes. Verify the two immutable trees locally.
-export async function branchChanges(access, before, after, provider) {
+// The caller owns a dedicated writer. Never reuse or retire the editor's
+// authentication handles when inspecting a historical commit.
+async function directoryPair(access, before, after, writer) {
+  const session = {}
+  async function load(root) {
+    if (!root) return new Map()
+    const timeout = AbortSignal.timeout(30_000)
+    const signal = access.signal ? AbortSignal.any([access.signal, timeout]) : timeout
+    await preloadUnixFSWriterSession({
+      ...access, root, signal, writer, writerSession: session, lazy: true
+    })
+    return authenticationDirectoryEntries(session.objects.get(session.root).candidate)
+  }
+  try {
+    // Retaining the verified base handle lets the Gateway send ?base=...
+    // and WASM apply the delta and check the result against the signed root.
+    const previous = await load(before)
+    const current = await load(after)
+    return [previous, current]
+  } finally {
+    if (session.backend) await writer.closeAuthentication(session.backend)
+  }
+}
+
+function isDirectory(ref, rooted) {
+  return ref && (rooted ? ref.kind === 'prefix' : CID.parse(ref.cid).code === maltManifestCodecV2)
+}
+
+export async function branchChanges(access, before, after, writer, report = () => {}) {
   if (before === after) return []
-  let remaining = 10000
-  async function snapshot(root) {
-    const entries = new Map()
-    if (!root) return entries
-    const pending = ['']
-    const proof = { provider, expectedRoot: root, layout: access.layout, signal: access.signal }
-    while (pending.length) {
-      access.signal?.throwIfAborted()
-      const path = pending.pop()
-      const payload = await readDirectory({ ...access, root, path })
-      await verifyAuthenticatedContent({ ...proof, expectedPath: path, payload })
-      for (const entry of payload.entries) {
-        if (--remaining < 0) throw new Error('Comparison exceeds 10,000 entries across both snapshots.')
-        const child = path ? path + '/' + entry.name : entry.name
-        if (entry.type === 'dir') {
-          entries.set(child, 'dir')
-          pending.push(child)
-        } else {
-          const stat = await statPath({ ...access, root, path: child })
-          await verifyAuthenticatedStat({ ...proof, expectedPath: child, stat })
-          entries.set(child, stat.key)
-        }
+  const rooted = access.layout === unixFSLayoutRootedV1
+  const pending = [{ before, after, prefix: '' }]
+  const rows = []
+  let directories = 0
+  while (pending.length) {
+    access.signal?.throwIfAborted()
+    const pair = pending.pop()
+    if (++directories > 4096) throw new Error('Too many changed directories in this version.')
+    report(`Verifying directory ${directories} · ${rows.length} changes found`)
+    const [previous, current] = await directoryPair(access, pair.before, pair.after, writer)
+    access.signal?.throwIfAborted()
+    for (const name of new Set([...previous.keys(), ...current.keys()])) {
+      if (name === '@payload') continue
+      const parts = name.split('/')
+      if ((rooted && parts.length !== 1) || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('@') || p.includes('\0'))) {
+        throw new Error('Invalid directory label in version')
       }
+      const old = previous.get(name)
+      const next = current.get(name)
+      if (old?.cid === next?.cid) continue
+      const path = pair.prefix + name
+      if (isDirectory(old, rooted) && isDirectory(next, rooted)) {
+        // Flat paths already belong to the root map. For rooted Buckets,
+        // descend only into changed pairs. Added/deleted subtrees stay folded.
+        if (rooted) pending.push({ before: old.cid, after: next.cid, prefix: path + '/' })
+        continue
+      }
+      if (rows.length >= 10000) throw new Error('This version exceeds 10,000 changed entries.')
+      const directory = isDirectory(old, rooted) || isDirectory(next, rooted)
+      rows.push({ path: directory ? path + '/' : path, from: old?.cid, to: next?.cid,
+        status: !old ? 'Added' : !next ? 'Deleted' : 'Modified' })
     }
-    return entries
   }
-  const left = await snapshot(before)
-  const right = await snapshot(after)
-  const changes = []
-  for (const path of [...new Set([...left.keys(), ...right.keys()])].sort()) {
-    const from = left.get(path)
-    const to = right.get(path)
-    if (from !== to) changes.push({ path, from, to, status: !from ? 'Added' : !to ? 'Deleted' : 'Modified' })
-  }
-  return changes
+  return rows.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 }

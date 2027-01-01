@@ -1,3 +1,19 @@
+const planNames = new Map([
+  ['free', 'Free'],
+  ['standard', 'Standard'],
+  ['pro', 'Pro'],
+  ['ultra', 'Ultra']
+])
+
+export function formatTier(tier, bytes) {
+  const name = planNames.get(tier) || String(tier || '—')
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) return name
+  for (const [unit, size] of [['TB', 1024 ** 4], ['GB', 1024 ** 3], ['MB', 1024 ** 2]]) {
+    if (bytes % size === 0) return `${name} · ${bytes / size} ${unit}`
+  }
+  return `${name} · ${formatStorage(bytes)}`
+}
+
 export function canManageBucket(value) {
   return value?.state === 'active' && (value?.role === 'owner' || value?.role === 'admin')
 }

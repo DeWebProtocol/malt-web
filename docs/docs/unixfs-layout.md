@@ -1,7 +1,7 @@
 # MALT UnixFS Application Model
 
 UnixFS is an application model above typed authentication and immutable payload
-objects. The local runtime and managed Console own file/directory meaning;
+objects. The local runtime and Studio own file/directory meaning;
 Core owns label-to-coordinate derivation, coordinates, tree proofs and Root
 layouts. The application owns reserved labels and payload discovery.
 
@@ -16,12 +16,16 @@ DAG CID; its link replay does not claim a MALT proof.
 | `--layout flat-v1` | Complete-path labels in one Prefix Root; paths may target payloads or directory manifests directly |
 | `--layout rooted-v1` | Immediate-child labels per directory and explicit component traversal between Prefix Roots |
 
-Flat is the default for new UnixFS Buckets and standalone imports. To use a
-separate Root for each directory, choose Rooted when creating the Bucket.
-The Bucket records its layout at creation. Clients must use that layout
-for subsequent reads and writes.
+Studio defaults to Hierarchical (`rooted-v1`) for new ordinary Buckets,
+including **My Bucket** on the hosted Gateway. Flat (`flat-v1`) remains
+available and is required for encrypted Buckets. Standalone imports use
+Flat by default. Clients read the selected layout from Bucket metadata.
 
-For example, Flat can resolve `docs/guide.txt` with one path label. Rooted
+To change an unused Bucket, open **Buckets → Settings**, choose **Layout**
+and click **Save settings**. The hosted Gateway locks the layout when
+uploads, staged data or branch history exist. Deleting files retains history.
+
+For example, Flat can resolve `docs/guide.txt` with one path label. Hierarchical
 first looks up `docs`, then resolves `guide.txt` in that directory's Root.
 
 ## Manifests and payloads

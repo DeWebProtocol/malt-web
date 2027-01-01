@@ -43,7 +43,7 @@ When managed accounts are disabled, local integrations may also expose
 unscoped candidate materialization and CAS-write routes. Managed deployments use
 authenticated, ACL-protected Bucket routes for queries, writes and
 materialization. Nginx serves immutable `GET|HEAD /api/v1/cas/{cid}` reads
-without credentials; Console hashes returned bytes against authenticated CIDs.
+without credentials. Studio hashes returned bytes against authenticated CIDs.
 The runtime composes separate native MALT, CAS and Merkle DAG compatibility
 profiles per execution scope. Named-root publication is a separate managed
 policy registry and never selects the Root of an authentication request. The private Gateway repository defines the routes and managed service policy.
@@ -54,7 +54,7 @@ result locally.
 
 ## Public Node API
 
-The runtime's [`nodeapi`](https://github.com/DeWebProtocol/malt/blob/701fd7f92ce8ba5358e5416319af1aa7e59049fb/docs/node-api.md)
+The local runtime’s [`nodeapi`](https://github.com/DeWebProtocol/malt/blob/701fd7f92ce8ba5358e5416319af1aa7e59049fb/docs/node-api.md)
 package defines shared, transport-independent authentication, CAS and dataset
 capabilities above Core. Gateway in-process services and the HTTP client
 implement the same contracts; local and hybrid adapters implement CAS.
@@ -93,16 +93,15 @@ network transport and non-Linux mount adapters are future work. Every transport
 shares the same local verifier and cannot promote an observed remote head
 directly into an accepted root.
 
-The managed Gateway Console is another client. It lives in
-`gateway/console`,
-uses same-origin `/api` with authenticated Bucket queries and immutable CID
-reads, and verifies with WASM assets built and distributed by malt-ts against an exact
-published Core release. UnixFS preview/upload logic
-stays in that browser client instead of becoming a gateway or core route. This
-repository ships the public documentation and verifier tools, not the managed
-Console.
+MALT Studio is a browser client in [malt-web/studio](https://github.com/DeWebProtocol/malt-web/tree/react/studio).
+It uses the same-origin `/api` for authenticated Bucket queries and immutable CID
+reads. Studio handles UnixFS previews and uploads. It pins its own version
+of the browser SDK and verifies results locally with WebAssembly.
+Gateway selects a reviewed Studio build independently of this website.
 
 ## Package Map
+
+The Gateway package paths below refer to the self-hosted Go implementation.
 
 | Repository/package | Responsibility |
 |---|---|

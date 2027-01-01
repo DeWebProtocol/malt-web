@@ -6,6 +6,15 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const docsRoot = path.join(root, '..', 'docs')
 
 const requiredFiles = [
+  'index.md',
+  'how-it-works.md',
+  'storage.md',
+  'privacy.md',
+  'developers.md',
+  'research.md',
+  'docs/studio-sdk.md',
+  'docs/apps.md',
+  'studio.md',
   'narrative/problem.md',
   'narrative/abstraction.md',
   'narrative/system-design.md',

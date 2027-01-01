@@ -1,0 +1,32 @@
+import React, { useEffect, useState } from 'react'
+import { fetchGoogleAccess } from '../lib/malt-client.mjs'
+
+// The same Studio also ships with Gateways that do not offer Google login.
+export default function GoogleAccess({ disabled, link = false }) {
+  const [available, setAvailable] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const baseURL = new URL('/api', window.location.origin).href
+    fetchGoogleAccess({ baseURL, signal: controller.signal })
+      .then((status) => {
+        if (!controller.signal.aborted && status?.enabled === true) setAvailable(status)
+      })
+      .catch(() => {}) // Password and passkey access remain available.
+    return () => controller.abort()
+  }, [])
+
+  if (!available) return null
+  if (link && available.linked === true) return <p role="status">Google account linked</p>
+  return (
+    <form className="google-access" method="post" action={link ? '/api/v1/auth/google/link' : '/api/v1/auth/google/start'}>
+      <button type="submit" disabled={disabled}>
+        {/* Official Google Identity button artwork, served locally. */}
+        <img src={new URL('../assets/google-g.png', import.meta.url).href} width="20" alt="" />
+        {link ? 'Link Google account' : 'Continue with Google'}
+      </button>
+      {link ? <small>Choose the Google account with your MALT email address.</small> : (
+        <div className="malt-app__login-divider">or</div>
+      )}
+    </form>
+  )
+}

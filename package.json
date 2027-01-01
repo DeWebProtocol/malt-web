@@ -4,23 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev docs --host 127.0.0.1",
-    "build": "vitepress build docs",
-    "preview": "vitepress preview docs --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build-site.mjs",
+    "preview": "vite preview --host 127.0.0.1",
     "check:content": "node scripts/check-content.mjs",
     "check:tools": "node scripts/check-tools.mjs",
     "check:verifier": "node scripts/check-verifier-wasm.mjs",
     "test": "npm run check:content && npm run check:tools && npm run check:verifier",
-    "sync:verifier": "node scripts/sync-verifier.mjs"
+    "sync:verifier": "node scripts/sync-verifier.mjs",
+    "test:site-browser": "node scripts/check-site-browser.mjs"
   },
   "devDependencies": {
-    "vitepress": "^1.6.4"
-  },
-  "overrides": {
-    "@vitejs/plugin-vue": "6.0.8",
-    "vite": "7.3.6"
+    "vite": "7.3.6",
+    "markdown-it": "14.3.0",
+    "yaml": "^2.8.2",
+    "playwright-core": "1.66.1"
   },
   "dependencies": {
-    "@dewebprotocol/malt": "https://github.com/DeWebProtocol/malt-ts/archive/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf.tar.gz"
+    "@dewebprotocol/malt": "https://github.com/DeWebProtocol/malt-ts/archive/e8a63e12a2ebabe46a2e6f9b17f6a0874bc846bf.tar.gz",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
   }
 }

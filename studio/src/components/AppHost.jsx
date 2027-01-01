@@ -1,0 +1,115 @@
+import React, { useLayoutEffect, useRef, useState } from 'react'
+import { attachRuntime } from '../../../studio-apps/dev/runtime.js'
+import { bindSandbox, externalDestination, sandboxDocument } from '../apps/sandbox.js'
+import { appSnapshot, canLaunch } from '../apps/access.js'
+import './AppHost.css'
+
+function ExternalLink({ name, link, finish }) {
+  const dialog = useRef(null)
+  useLayoutEffect(() => {
+    dialog.current.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      className="external-link"
+      aria-labelledby="external-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        finish(false)
+      }}
+    >
+      <h2 id="external-title">Open an external link?</h2>
+      <p>
+        {name} wants to open <strong>{link.url.host}</strong> in a new tab.
+      </p>
+      <p>The destination will receive the address below. Check it for private data before continuing.</p>
+      <code dir="ltr">{link.url.href}</code>
+      <footer>
+        <button type="button" autoFocus onClick={() => finish(false)}>
+          Cancel
+        </button>
+        <button type="button" onClick={() => finish(true)}>
+          Open link
+        </button>
+      </footer>
+    </dialog>
+  )
+}
+
+// One mount per approved package and Bucket. Root changes synchronize the
+// current document without destroying its UI, route or unsaved draft.
+function ApplicationFrame({ host, onBlocked }) {
+  const frame = useRef(null)
+  const binding = useRef(null)
+  const current = useRef(host)
+  const [source] = useState(() => sandboxDocument(host.session))
+  const [link, setLink] = useState(null)
+
+  useLayoutEffect(() => {
+    current.current = host
+    binding.current?.sync()
+  }, [host])
+
+  useLayoutEffect(() => {
+    const adapter = {
+      snapshot: () => appSnapshot(current.current),
+      editing: (value) => current.current.onEditing?.(value),
+      commit: (message, { session }) => current.current.commit({ ...message, root: session.root }, session),
+      confirmLink(destination, signal) {
+        const url = externalDestination(destination)
+        if (!url || document.activeElement !== frame.current || !navigator.userActivation?.isActive) return false
+        return new Promise((resolve) => {
+          const cancel = () => resolve(false)
+          signal.addEventListener('abort', cancel, { once: true })
+          setLink({
+            url,
+            finish(approved) {
+              if (signal.aborted) return
+              signal.removeEventListener('abort', cancel)
+              if (approved) window.open(url.href, '_blank', 'noopener,noreferrer')
+              setLink(null)
+              resolve(approved)
+            }
+          })
+        })
+      }
+    }
+    const sandbox = bindSandbox(frame.current, source.nonce, (port) => attachRuntime(port, adapter), onBlocked)
+    binding.current = sandbox
+    return () => {
+      sandbox.close()
+      binding.current = null
+    }
+  }, [source, onBlocked])
+
+  return (
+    <>
+      <iframe
+        ref={frame}
+        className="studio-app-frame"
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        title={host.session.pkg.manifest.name}
+        srcDoc={source.documentSource}
+      />
+      {link && <ExternalLink name={host.session.pkg.manifest.name} link={link} finish={link.finish} />}
+    </>
+  )
+}
+
+export default function AppHost(props) {
+  const [blocked, setBlocked] = useState(false)
+  const block = React.useCallback(() => setBlocked(true), [])
+  if (!canLaunch(props.session)) return null
+  if (blocked)
+    return (
+      <div role="alert">
+        Studio blocked a page change inside this app.
+        <button type="button" disabled={props.busy} onClick={() => setBlocked(false)}>
+          Reopen app
+        </button>
+      </div>
+    )
+  return <ApplicationFrame host={props} onBlocked={block} />
+}

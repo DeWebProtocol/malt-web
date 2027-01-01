@@ -6,7 +6,7 @@ import { parseRelease } from '../../studio-apps/release.mjs'
 import { dataChanges, hasAppLayout, installation, readApplication } from '../src/apps/bucket.mjs'
 import {
   approvalIdentity, availableUpdate, checkInstall, createApprovals, findRelease,
-  getCatalog, getPackage, inspectPackage, inspectRelease
+  getCatalog, getIcon, getPackage, inspectPackage, inspectRelease, pickerReleases
 } from '../src/apps/packages.mjs'
 import { migrationPlan, prepareMigration } from '../src/apps/migration.mjs'
 import { releaseRoot } from '../src/apps/release-root.mjs'
@@ -79,26 +79,45 @@ afterEach(() => {
 })
 
 describe('Studio releases', () => {
+  it('limits icon requests to a catalog-relative digest path and rejects mismatched or non-PNG bytes', async () => {
+    vi.stubEnv('VITE_STUDIO_APP_CATALOG', 'https://apps.example/releases/catalog.json')
+    const svg = '<svg/>'
+    const icon = await packageDigest(svg)
+    const fetch = downloads(svg, svg)
+    const signal = new AbortController().signal
+    await expect(getIcon('https://example.com/icon.png', signal)).rejects.toThrow(/digest/)
+    expect(fetch).not.toHaveBeenCalled()
+    await expect(getIcon('0'.repeat(64), signal)).rejects.toThrow(/digest mismatch/)
+    await expect(getIcon(icon, signal)).rejects.toThrow(/PNG/)
+    const [url, options] = fetch.mock.calls[1]
+    expect(url.href).toBe('https://apps.example/releases/icons/' + icon + '.png')
+    expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
+    expect(() => validateCatalog(catalog({ ...entry, iconSha256: '../icon.png' }))).toThrow()
+    expect(() => validateCatalog(catalog({ ...entry, iconUrl: 'https://example.com/image.svg' }))).toThrow()
+  })
+
   it.each(['', 'https://apps.example/apps/catalog.json'])('downloads verified code without account credentials (%j)', async setting => {
     vi.stubEnv('VITE_STUDIO_APP_CATALOG', setting)
     const url = setting || location.origin + '/studio-apps/catalog.json'
     // Distinct immutable releases exercise both locations even with the verified-code cache.
     const selected = setting ? newer : entry
     const content = { files: { ...files, 'manifest.json': JSON.stringify(selected.manifest) } }
-    const release = { ...selected, releaseNotes: 'Verified download', sha256: await packageDigest(content) }
+    const release = { ...selected, iconSha256: 'f'.repeat(64), releaseNotes: 'Verified download', sha256: await packageDigest(content) }
     const fetch = downloads(catalog(release), content, catalog(release), catalog({ ...release, status: 'revoked' }))
     releaseRoot.mockResolvedValueOnce(selected.root)
     const [item] = await getCatalog()
     const app = await getPackage(item)
     expect(app).toMatchObject({ source: 'store', publisherId: 'example', release: selected.root, sha256: release.sha256 })
+    expect(app.iconSha256).toBe(release.iconSha256)
     expect(app.pkg.html).toContain('<style>p { color: teal }</style>')
     expect(app.pkg.html).toContain('<script type="module">document.title = "Books"</script>')
     expect(releaseRoot).toHaveBeenCalledWith(content.files)
     expect(fetch.mock.calls.map(([url]) => url.href)).toEqual([url, new URL(release.file, url).href])
     expect((await checkInstall(app)).release).toBe(selected.root)
     await expect(checkInstall(app)).rejects.toThrow(/withdrawn/)
-    for (const [, options] of fetch.mock.calls) {
-      expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' })
+    for (const [request, options] of fetch.mock.calls) {
+      expect(options).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
+      expect(options.cache).toBe(request.href === url ? 'no-store' : 'default')
     }
   })
 
@@ -106,7 +125,13 @@ describe('Studio releases', () => {
     const v9 = { ...entry, root: 'b' + 'c'.repeat(32), manifest: { ...manifest, version: '0.0.9' } }
     v9.file = v9.root + '.studio.json'
     downloads(catalog(entry, v9, newer))
-    expect(await getCatalog()).toEqual([newer, v9, entry])
+    const entries = await getCatalog()
+    expect(entries).toEqual([newer, v9, entry])
+    expect(pickerReleases(entries)).toEqual([newer])
+    expect(pickerReleases(entries, snapshot)).toEqual(entries)
+    const another = { ...entry, manifest: { ...manifest, id: 'other.books' } }
+    expect(pickerReleases([{ ...newer, status: 'unlisted' }, v9, entry, another])).toEqual([v9, another])
+    expect(pickerReleases([{ ...newer, status: 'revoked' }, entry])).toEqual([entry])
     expect(availableUpdate([v9, newer, entry], snapshot)).toBe(newer)
     for (const candidate of [
       entry, { ...newer, status: 'unlisted' }, { ...newer, status: 'revoked' },
@@ -184,6 +209,16 @@ describe('Studio releases', () => {
 })
 
 describe('Studio application data', () => {
+  it('overlaps host data reads with the catalog check but never opens a revoked release', async () => {
+    const view = reader(lock)
+    const response = Promise.withResolvers()
+    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(response.promise)
+    const opening = readApplication(view)
+    await vi.waitFor(() => expect(view.readFile).toHaveBeenCalledWith('data/books/today.json'))
+    response.resolve(Response.json(catalog({ ...entry, status: 'revoked' })))
+    await expect(opening).rejects.toThrow(/withdrawn/)
+  })
+
   it('installs only a three-field binding and initial records, reopening from the pinned store release', async () => {
     const install = installation(snapshot)
     expect(install.files.map(file => file.path)).toEqual(['app.json', 'data/books/today.json'])

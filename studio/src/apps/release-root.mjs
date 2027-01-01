@@ -4,6 +4,7 @@
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { createBrowserMaltWriter } from '@dewebprotocol/malt/writer'
+import { writerAssets } from '../lib/binary-assets.mjs'
 import { encodeDirectoryManifest, maltManifestCodecV2 } from '../lib/malt-client.mjs'
 import {
   maltRootWireVersion, maltRootPrefix, maltDerivationSHA256,
@@ -33,7 +34,8 @@ export function isReleaseRoot(value) {
 export function createReleaseWriter() {
   const version = import.meta.env.VITE_MALT_WRITER_VERSION
   if (import.meta.env.PROD && !/^[a-f0-9]{64}$/.test(version)) throw new Error('Missing release writer version')
-  return createBrowserMaltWriter({ baseURL: version ? '/writer/' + version + '/' : '/writer/' })
+  // This short-lived reader has no edit session to accelerate.
+  return createBrowserMaltWriter({ ...writerAssets(version), kzgPrecompute: 'disabled' })
 }
 
 function tree(files) {

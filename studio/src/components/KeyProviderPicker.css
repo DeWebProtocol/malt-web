@@ -1,0 +1,33 @@
+.providers[data-keyproviderpicker] {
+  min-width: 0;
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+.providers p[data-keyproviderpicker],
+.providers small[data-keyproviderpicker] {
+  color: var(--malt-gh-muted);
+}
+.providers a[data-keyproviderpicker] {
+  color: var(--malt-gh-link);
+}
+.providers button[data-keyproviderpicker] {
+  flex-shrink: 0;
+}
+.providers .recommended[data-keyproviderpicker] {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--malt-gh-success);
+  font-size: 12px;
+}
+.availability[data-keyproviderpicker] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .malt-app__passkey-list > div[data-keyproviderpicker] {
+    flex-direction: column;
+    align-items: start;
+  }
+}

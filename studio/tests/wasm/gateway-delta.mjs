@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import {
   buildCASURL, createBucket, fetchBuckets, materializeUnixFSWriteIntents,
   pushBucketRoot, fetchBucketRefs, fetchBranchCommit, createBucketBranch,
-  preloadUnixFSWriterSession, readContent, uploadUnixFSPayloads, UnixFSWriteConflict
+  loadWriterBinding, preloadUnixFSWriterSession, readContent, uploadUnixFSPayloads, UnixFSWriteConflict
 } from '../../src/lib/malt-client.mjs'
+import { createVerifiedContentCache } from '../../src/lib/verified-content-cache.mjs'
 import { verifyAuthenticatedContent, verifyAuthenticatedStat } from '../../src/lib/authenticated-unixfs.mjs'
 import { branchChanges } from '../../src/lib/branch-changes.mjs'
 import { loadVerifier, loadWriter } from './runtime.mjs'
@@ -23,9 +24,14 @@ async function exerciseLayout(requested, writer, provider) {
   const refreshed = []
   let loseResponse = false
   let lostReceipt
+  let inspecting = false
+  let browsing = false
   globalThis.fetch = async (input, options) => {
     const url = new URL(input)
     assert.equal(url.origin, baseURL)
+    if (browsing) assert.ok(url.pathname.startsWith(route + 'updates/') || url.pathname.startsWith('/v1/cas/'),
+      'ArcSet browsing must not fetch individual path proofs')
+    if (inspecting) assert.ok(url.pathname.startsWith(route + 'updates/'), 'version delta must not walk file paths')
     // The standalone binary has no public CAS edge. Read the same immutable
     // bytes through its authenticated Bucket route. Forward all other requests.
     if ((options?.method ?? 'GET') === 'GET' && url.pathname.startsWith('/v1/cas/')) {
@@ -42,7 +48,7 @@ async function exerciseLayout(requested, writer, provider) {
         const update = await response.clone().json()
         assert.equal(update.r0, url.searchParams.get('base'))
         assert.equal(update.r1, selected)
-        assert.equal(update.delta.changes.length, 1)
+        if (!inspecting) assert.equal(update.delta.changes.length, 1)
         refreshed.push(update)
         return response
       }
@@ -77,10 +83,24 @@ async function exerciseLayout(requested, writer, provider) {
   const { layout } = (await fetchBuckets(access)).find(value => value.id === bucketID)
   assert.equal(layout, requested)
   const root = first.newRoot
-  const options = { ...access, root, writer, layout, writerSession: {} }
+  const options = { ...access, root, writer, layout, writerSession: {}, lazy: true }
+  browsing = true
   await preloadUnixFSWriterSession(options)
-  assert.ok(reads.includes(root))
+  assert.deepEqual(reads, [root])
   assert.equal(options.writerSession.layout, layout)
+  const contentCache = createVerifiedContentCache({
+    resolveBinding: request => loadWriterBinding({ ...options, ...request })
+  })
+  for (const path of ['', 'keep.txt', 'dir', 'dir/edit.txt']) {
+    const payload = await readContent({ ...access, root, layout, path, contentCache })
+    assert.equal(payload.authentication.source, 'Writer ArcSet')
+    const result = await contentCache.verify({ root, path, layout, payload }, (candidate, local) =>
+      verifyAuthenticatedContent({ expectedRoot: root, expectedPath: path, layout, payload: candidate, local }))
+    assert.ok(result.valid && result.payloadBound)
+    if (path.endsWith('.txt')) assert.equal(payload.body, 'original')
+  }
+  assert.equal(reads.length, layout === 'flat-v1' ? 1 : 2)
+  browsing = false
 
   const proof = { provider, layout, expectedRoot: root }
   const checks = {
@@ -113,7 +133,7 @@ async function exerciseLayout(requested, writer, provider) {
 
   // A different client at the first Root should synchronize only the changed
   // binding of each affected ArcSet and verify every resulting Root locally.
-  const follower = { ...options, writerSession: {} }
+  const follower = { ...options, lazy: false, writerSession: {} }
   await preloadUnixFSWriterSession(follower)
   await preloadUnixFSWriterSession({ ...follower, root: next.newRoot })
   assert.equal(follower.writerSession.root, next.newRoot)
@@ -152,7 +172,17 @@ async function exerciseLayout(requested, writer, provider) {
   assert.equal(merged.candidate.signer, 'client')
   assert.notEqual(merged.commit.public_key, merged.candidate.public_key)
   assert.deepEqual(merged.commit.parents, [main.commit.id, merged.candidate.id])
-  const diff = (before, after) => branchChanges({ ...access, layout }, before, after, provider)
+  const diff = async (before, after) => {
+    const start = reads.length
+    inspecting = true
+    try {
+      const changes = await branchChanges({ ...access, layout }, before, after, writer)
+      assert.equal(reads.length - start, layout === 'flat-v1' ? 2 : 4)
+      return changes
+    } finally {
+      inspecting = false
+    }
+  }
   const combined = await diff(root, merged.head.root)
   assert.deepEqual(combined.map(row => [row.path, row.to]), [
     ['dir/left.txt', a.payloadCID], ['dir/right.txt', b.payloadCID]

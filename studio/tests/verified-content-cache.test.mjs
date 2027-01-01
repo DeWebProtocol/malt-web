@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createVerifiedContentCache } from '../src/lib/verified-content-cache.mjs'
+import { readContent, uploadUnixFSPayloads } from '../src/lib/malt-client.mjs'
+import { CID } from 'multiformats/cid'
+import { sha256 } from 'multiformats/hashes/sha2'
 
 const request = { baseURL: 'https://gateway.example/api', bucketID: 'bkt_one', root: 'root-one', layout: 'flat-v1', path: 'file', range: '' }
 const content = () => ({ bytes: new Uint8Array([1, 2, 3]), proofList: { root: 'root-one', steps: [{ target: 'cid' }] }, evidenceBlocks: new Map([['cid', new Uint8Array([1, 2, 3])]]) })
@@ -7,6 +10,42 @@ const verify = (cache, payload, verifier, q = request) => cache.verify({ root: q
 const accepted = () => ({ valid: true, payloadBound: true })
 
 describe('verified content cache', () => {
+  it('reads a confirmed upload under a new binding without another GET and checks the CID', async () => {
+    const bytes = Uint8Array.of(1, 2, 3)
+    const cid = CID.createV1(0x55, await sha256.digest(bytes)).toString()
+    const cache = createVerifiedContentCache({ resolveBinding: () => ({ key: cid, payload: cid, payloadKind: 'raw' }) })
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ cid }, { status: 201 }))
+    try {
+      await uploadUnixFSPayloads({ ...request, contentCache: cache, files: [{ path: 'file', file: new Blob([bytes]) }] })
+      const next = { ...request, root: 'root-two', contentCache: cache }
+      expect((await readContent(next)).bytes).toEqual(bytes)
+      expect(fetch).toHaveBeenCalledTimes(1)
+      cache.clear()
+      cache.captureUploads(request)(cid, Uint8Array.of(7))
+      await expect(readContent(next)).rejects.toThrow(/CID mismatch/)
+    } finally {
+      fetch.mockRestore()
+    }
+  })
+
+  it('bounds upload bytes and ignores late completions after clearing a scope', () => {
+    const cache = createVerifiedContentCache({ maxBytes: 2 })
+    const put = cache.captureUploads(request)
+    const get = (cid, bucketID = request.bucketID) => cache.uploadedBlock({ ...request, bucketID, cid })
+    const bytes = Uint8Array.of(3)
+    put('a', bytes)
+    bytes[0] = 9
+    get('a')[0] = 4
+    expect(get('a')[0]).toBe(3)
+    expect(get('a', 'other')).toBeUndefined()
+    put('b', Uint8Array.of(1, 2))
+    expect(get('a')).toBeUndefined()
+    cache.clear()
+    put('c', bytes)
+    expect(get('b')).toBeUndefined()
+    expect(get('c')).toBeUndefined()
+  })
+
   it('reuses complete verified evidence and bytes without network or proof verification', async () => {
     const cache = createVerifiedContentCache({ version: 'one' }), fetch = vi.fn(content), verifier = vi.fn(accepted)
     const first = await cache.load(request, fetch)

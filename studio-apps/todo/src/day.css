@@ -1,0 +1,164 @@
+.todo { --pine: #163e35; --green: #176652; --wash: #eef6f1; --muted: #5b7069 }
+.todo button.primary { background:var(--pine) }
+.todo button.primary:hover:not(:disabled) { background: #235948 }
+.todo :is(.toolbar,.pool,.dayline,.day-row,.node>div) { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.todo :is(.toolbar,.pool,.dayline) :is(input,select) { min-height:34px; border:1px solid var(--border); border-radius:7px; padding:5px 8px; background:white; max-width:100%; font-size:13px }
+.todo .dayline { margin:16px 0; justify-content:space-between; font-size:13px; color:var(--muted) }
+.todo .dayline div { background:#f3f6f4; border-radius:9px; padding:3px }
+.todo .dayline button { min-height:28px; font-size:12px; padding:4px 10px }
+.todo .dayline [aria-pressed=true] { background:white; color:var(--pine); box-shadow:0 1px 4px #143f3420 }
+.todo .day-row { padding:9px 0; gap:4px; border-bottom:1px solid #edf0ee }
+.day-row button:not(.row-name) { color:var(--green) }
+.day-row .row-name { display:grid; flex:1 1 150px; gap:3px; justify-content:start; text-align:left; font-size:14px; overflow-wrap:anywhere }
+.row-name strong { font-weight:550 }
+.todo dialog { padding:0; border:0; border-radius:14px; width:min(620px,94vw); max-height:90vh; color:var(--ink); box-shadow:0 20px 80px #142a2150; background:#f6f8fa }
+.todo dialog::backdrop { background:#122b244c }
+.todo dialog .editor { border:0; margin:0; padding:20px }
+.todo dialog [role=alert] { padding:12px 20px }
+.todo .editor>.actions { position:sticky; bottom:0; background:#f6f8fa; padding:8px 0; width:100%; z-index:1 }
+.plan-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.plan-fields label,.plan-fields summary { font-size:12px; color:#48555f }
+.plan-fields summary { cursor:pointer; padding:8px 0; font-weight:600 }
+.options { max-height:160px; overflow:auto }
+.options label { display:flex; align-items:center; gap:8px; padding:7px 0 }
+.todo .options input { width:17px; height:17px; flex:none }
+.moment { display:grid; gap:8px; align-content:start }
+.slot-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 34px; gap:6px; align-items:end }
+.slot-fields .picker-value { padding-inline:5px }
+.todo .toolbar { gap:5px; margin-bottom:10px }
+.todo .calendar .pool { flex-wrap:nowrap; overflow:auto; padding:4px 0 10px }
+.pool button { background:var(--wash); color:var(--pine); flex:none; max-width:190px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:grab }
+.pool input { position:sticky; left:0; z-index:1; flex:none; width:100px }
+.pool [aria-pressed=true] { background:var(--pine); color:white }
+.todo .chooser { background:var(--wash); padding:8px; margin:8px 0 }
+.time-scroll,.graph { overflow:auto; margin-top:10px; border:1px solid var(--border); border-radius:10px; overscroll-behavior:contain }
+.time-scroll { height:60dvh; overflow-y:hidden; background:white; scrollbar-width:thin }
+.time-grid { display:grid; grid-template-rows:auto minmax(0,1fr); height:100% }
+.time-grid .date-head:first-child,.time-grid .scale { position:sticky; left:0; z-index:4; background:#f7f9f7 }
+.date-head { background:white; font-size:12px; text-align:center; padding:10px 0; position:sticky; top:0; z-index:3; border-bottom:1px solid var(--border) }
+.date-head.live { background:var(--wash); color:var(--green); font-weight:700 }
+.date-actions { max-height:96px; overflow:auto; margin-top:5px }
+.date-actions button { display:block; text-align:left; width:calc(100% - 8px); margin:3px 4px; min-height:28px; padding:4px 7px; color:var(--pine); background:#e3efe6; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px }
+.scale small { position:absolute; left:0; right:0; font:11px/1.1 Consolas,monospace; text-align:center; transform:translateY(-50%) }
+.scale small:first-child { transform:translateY(3px) }
+.scale .scale-end { bottom:3px; transform:none }
+.day-col { position:relative; border-left:1px solid var(--border); cursor:crosshair; background:repeating-linear-gradient(to bottom,#dbe5df 0 1px,transparent 1px var(--hour)),repeating-linear-gradient(to bottom,#eff3f0 0 1px,transparent 1px calc(var(--hour)/2)) }
+.day-col .block,.shadow-slot { position:absolute; display:block; text-align:left; min-height:0; padding:4px 6px; background:#d6eee3; color:#164e40; border-left:3px solid #258363; border-radius:5px; font-size:12px; overflow:hidden; overflow-wrap:anywhere; cursor:grab; line-height:1.3 }
+.day-col .block { z-index:1; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:1px; border-right:2px solid white }
+.day-col .block b { white-space:nowrap; font:600 11px/15px Consolas,monospace; font-variant-numeric:tabular-nums }
+.day-col .block span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:16px }
+.day-col .block:hover:not(:disabled) { background:#bbe6d5 }
+.day-col .complete,.graph .complete { background:#f2f4f3; color:#63716d }
+.shadow-slot { z-index:2; left:0; right:0; min-height:30px; pointer-events:none; background:#ddf5acdd }
+.now-line { position:absolute; border-top:1px solid #e56544; width:100%; pointer-events:none }
+.now-line::before { content:''; position:absolute; width:6px; height:6px; left:0; top:-3px; border-radius:50%; background:#e56544 }
+.graph { max-height:64vh; padding:14px; background:radial-gradient(#d6e3de 1px,transparent 1px) 0 0 / 17px 17px #f8fbf9 }
+.node { position:absolute; width:182px; height:80px; background:white; border:1px solid #9dc7b9; border-radius:10px; padding:6px 8px; box-shadow:0 2px 4px #123d3410 }
+.node.blocked { border-color:#dab183 }
+.node>button { display:block; text-align:left; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:610; padding:4px }
+.node>div button { min-height:27px; padding:3px; color:var(--green); font-size:12px }
+.node small { margin-right:auto }
+.todo .clickable { cursor:pointer }
+.todo .clickable .grip { cursor:grab }
+.todo .day-row.clickable:hover { background:#f7faf8 }
+.todo .node.clickable:hover { box-shadow:0 2px 7px #16453735 }
+.editor-head { display:flex; align-items:flex-start; gap:12px; justify-content:space-between }
+.todo .editor-head .danger { flex:none; margin:0 }
+.todo .editor-head .danger:hover { background:#ffedeb }
+.page .editor.inline { padding:0; background:transparent; border:0; gap:12px; margin-bottom:0 }
+.page .inline .edit-title {
+  field-sizing:content; resize:none; font-size:clamp(20px,4cqi,28px); font-weight:640;
+  line-height:1.35; padding:3px 5px; margin-left:-5px; border:1px solid transparent;
+  min-height:38px; max-height:12em; overflow-wrap:anywhere; color:var(--pine)
+}
+.page .inline .edit-title:hover { border-color:#dce6e2 }
+.page .inline .edit-title:focus { border-color:#78a195; outline:2px solid var(--wash) }
+.page .inline .markdown { margin:0; border:1px solid var(--border); border-radius:7px; padding:0 12px }
+.page .inline .meta button { max-width:100%; overflow-wrap:anywhere; text-align:left }
+.page .inline .note-tools { justify-content:space-between }
+.page .inline .note-tools button { color:var(--green) }
+.page .inline .fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.page .inline .actions { background:white; border-top:1px solid var(--border) }
+.undo-notice {
+  position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:5;
+  display:flex; align-items:center; width:max-content; max-width:calc(100% - 24px);
+  border-radius:10px; padding:4px 6px 4px 16px; color:white; background:var(--pine);
+  box-shadow:0 4px 18px #17352922; gap:8px; font-size:13px
+}
+.undo-notice span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.undo-notice button { flex:none; color:var(--lime); padding:6px }
+.undo-notice button:hover:not(:disabled) { background:#ffffff20 }
+.undo-notice button:last-child { color:white; font-size:18px }
+@container board (max-width:520px) {
+  .page .inline .fields { grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)) }
+  .page .inline .fields>label:last-child { grid-column:1/-1 }
+  .page .inline .note-tools { gap:4px }
+}
+@media(max-width:680px) {
+  .todo .slot-fields .picker-value { padding-inline:5px; justify-content:center; font-size:12px }
+  .slot-fields .picker-value svg { display:none }
+  .todo dialog .editor { padding:12px }
+}
+.dashboard { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,31%,345px); align-items:start; gap:clamp(18px,3cqi,40px) }
+.todo .capture,.paper,.habit-panel .habit { background:white; border:1px solid var(--border); border-radius:13px; box-shadow:0 2px 4px #25302503 }
+.todo .capture { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:9px 13px 12px; color:var(--green) }
+.capture:focus-within { border-color:#70a58f; box-shadow:0 0 0 3px #40885610 }
+.entry-line,.capture-options,.between,.habit-name,.review-summary { display:flex; align-items:center; gap:8px }
+.entry-line input { flex:1; border:0; padding:6px 0; color:var(--ink); font-size:15px }
+.entry-line input:focus { outline:none }
+.entry-line>button { background:#e8f2eb; padding-inline:10px; flex:none; font-size:12px }
+.capture-options { margin-top:4px; flex-wrap:wrap; color:var(--muted); gap:5px; font-size:12px }
+.capture-options label { display:flex; min-width:0 }
+.capture-options label>span { display:none }
+.capture-options :is(select,input:not([type=checkbox])),.day-row select { border:0; padding:5px 6px; border-radius:6px; color:#315b4a; background:#eff4ee; max-width:min(190px,45cqi); font-size:12px; cursor:pointer; min-height:29px }
+.daily-slip { position:sticky; top:16px; max-height:calc(100dvh - 32px); scrollbar-width:thin; overflow:auto; min-width:0; padding:2px 5px }
+.todo dialog.ticket-modal { width:min(392px,96vw); max-height:94dvh; padding:0 14px 4px; background:#f2f4ee; scrollbar-width:thin }
+.ticket-modal .close-ticket { position:sticky; top:0; margin-left:auto; display:flex; z-index:1; background:#f2f4ee; font-size:21px; padding-block:0 }
+.ticket-button i { border-radius:50%; background:#22916a; width:7px; height:7px }
+@container board (max-width:440px) {
+  .ticket-button span { display:none }
+  .ticket-button { padding:6px }
+}
+.between { justify-content:space-between }
+.between strong { font-size:16px }
+.between small,.habit-name span { font:12px/1.5 Consolas,monospace; color:var(--muted) }
+.habit-panel .habit { padding:14px 20px 20px; margin:12px 0 }
+.habit-name .check { width:22px }
+.habit-name button { flex:1; justify-content:flex-start; padding:6px 0; overflow-wrap:anywhere; text-align:left; font-size:15px }
+.habit-name .met { color:var(--green); font-weight:600 }
+.habit-name span { flex:none }
+.week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:10px }
+.week button { display:grid; background:#f3f6f2; padding:9px 0; gap:4px; color:#4d675c }
+.week button span { font-size:12px }
+.week button.live { box-shadow:0 0 0 1px var(--green) }
+.week button[aria-pressed=true] { background:var(--green); color:white }
+.week button[aria-pressed=true]:hover:not(:disabled) { background:var(--pine) }
+.review-summary { padding:14px 18px; background:#e7f1e8; color:var(--pine); border-radius:12px; flex-wrap:wrap; justify-content:space-between }
+.paper { padding:0 12px }
+.paper .day-row:last-child { border:0 }
+.todo .soft { background:#e3f0e8; padding:5px 9px; min-height:29px; font-size:12px; color:#24614f }
+.outline { border:1px solid var(--border); background:white }
+@container board (max-width:790px) {
+  .dashboard { grid-template-columns:minmax(0,1fr) }
+  .daily-slip { position:static; max-height:none; width:min(395px,100%); margin:auto }
+}
+@container board (max-width:520px) {
+  .todo .capture { padding:7px 9px 10px }
+  .entry-line { gap:4px }
+  .entry-line input { font-size:13px }
+  .week { gap:4px }
+  .habit-panel .habit { padding:10px 12px 14px }
+  .todo .paper .row-name { flex-basis:calc(100% - 40px) }
+  .todo .paper .day-row { justify-content:flex-end }
+  .paper :is(.fold,.check) { width:32px }
+}
+@container board (max-width:400px) {
+  .capture-options { display:flex }
+  .capture-options .capture-types { flex-basis:100%; margin:0 }
+  .capture-types button { flex:1 }
+  .capture-options label { min-width:0; white-space:nowrap }
+  .capture-options .picker-field { flex:1 0 auto }
+  .capture-options .picker-value { justify-content:center }
+  .capture-options>select { flex:1 0 auto }
+  .capture-options label :is(select,input:not([type=checkbox])) { width:100%; max-width:none }
+}

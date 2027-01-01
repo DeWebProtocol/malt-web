@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { fetchBranchCommit, pushBucketRoot } from '../src/lib/malt-client.mjs'
+import { createBranchCommitReader, fetchBranchCommit, prefetchBucketSigning, pushBucketRoot } from '../src/lib/malt-client.mjs'
 import { browserDeviceName, browserSigningKey, parseSigningKey, signPush, signingKeyID, verifyCommit } from '../src/lib/commit-signing.mjs'
 
 it('matches the Go Ed25519 vector, including non-ASCII text, and rejects altered fields', async () => {
@@ -71,6 +71,26 @@ function fastForward(body) {
   return new Response(JSON.stringify({ status: 'fast_forward', commit, candidate: commit, head }), { status: 201 })
 }
 
+it('only reuses the completed signing lookup for a single matching push', async () => {
+  const controller = new AbortController()
+  vi.stubGlobal('fetch', vi.fn(async (input, options) =>
+    new URL(input).pathname.endsWith('/signing-info')
+      ? json({ author: 'alice', merge_key: 'merge' }) : fastForward(options.body)))
+  const takeSigningInfo = prefetchBucketSigning(access, controller.signal)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const request = { ...access, takeSigningInfo, kms: { sign: signPush }, candidateRoot: ssh.root, baseRevision: 0 }
+  await pushBucketRoot({ ...request, pushID: 'first' })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await pushBucketRoot({ ...request, pushID: 'second' })
+  expect(fetch).toHaveBeenCalledTimes(4)
+  for (const change of [{ apiKey: 'other' }, { bucketID: 'other' }, { baseURL: 'https://other.test' }]) {
+    const take = prefetchBucketSigning(access, controller.signal)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(take({ ...access, ...change })).toBeUndefined()
+    expect(take(access)).toBeUndefined()
+  }
+})
+
 it('reuses the signed Push without prompting the KMS again after a lost response', async () => {
   const kms = { sign: vi.fn(signPush) }
   const pushes = []
@@ -90,13 +110,26 @@ it('reuses the signed Push without prompting the KMS again after a lost response
   expect(result.commit).toEqual(JSON.parse(pushes[0]).signed_commit)
 })
 
+it('starts signing info before the selected commit download completes', async () => {
+  const response = Promise.withResolvers()
+  vi.stubGlobal('fetch', vi.fn(async input => new URL(input).pathname.endsWith('/signing-info')
+    ? json({ author: 'alice', merge_key: 'merge' }) : response.promise))
+  const read = fetchBranchCommit(access, { commit_id: ssh.id, root: ssh.root })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  response.resolve(json(ssh))
+  await expect(read).resolves.toMatchObject(ssh)
+})
+
 it('compares the Gateway device fingerprint with the public key on the signed branch commit', async () => {
   const branch = { commit_id: ssh.id, root: ssh.root }
   const record = { ...ssh, signing_device: { method: 'api_key', key_id: await signingKeyID(ssh.format, ssh.public_key) } }
   vi.stubGlobal('fetch', vi.fn(async input => new URL(input).pathname.endsWith('/signing-info')
     ? json({ author: 'alice', merge_key: 'merge' }) : json(record)))
-  await expect(fetchBranchCommit(access, branch)).resolves.toMatchObject(record)
+  const read = createBranchCommitReader(access)
+  await expect(read(branch)).resolves.toMatchObject(record)
   record.signing_device.key_id = 'wrong'
+  await expect(read(branch)).rejects.toThrow('Signing device does not match')
+  expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/signing-info'))).toHaveLength(1)
   await expect(fetchBranchCommit(access, branch)).rejects.toThrow('Signing device does not match')
 })
 

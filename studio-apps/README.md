@@ -25,8 +25,8 @@ npm test
 npm run build
 ```
 
-This builds [Todo](todo/) and [Counter](examples/counter/) from the
-`studioApps` list in [package.json](package.json). The output in `dist/`
+This builds [Todo](todo/) from the `studioApps` list in [package.json](package.json).
+[Counter](examples/counter/) remains a development example. The output in `dist/`
 contains `catalog.json` and immutable `<root>.studio.json` files.
 Use `STUDIO_APPS_OUTPUT_DIR` to choose another catalog directory.
 Use a fresh development output directory for different builds of the
@@ -114,6 +114,27 @@ Native buttons, inputs, selects, text areas and links receive default
 styles. Override them in app CSS or set `data-studio-skin="custom"` on a
 control or container to opt out.
 
+## App icons
+
+Place **one** optional `icon.svg` or `icon.png` beside `manifest.json` in the
+source directory. Keep it outside `dist/`. No listing or manifest field is
+needed. See [Todo](todo/icon.svg) and [Counter](examples/counter/icon.svg).
+
+- Use a square SVG with a viewBox, up to 128 KiB. Use paths, shapes,
+  groups, local gradients and presentation attributes. Convert text to
+  outlines. Scripts, CSS, embedded images and external references are
+  unsupported.
+- For PNG, use a square image up to 2048 × 2048 and 1 MiB. We recommend
+  512 × 512 with transparency. Keep important details away from corners.
+
+The packager renders a static 256 × 256 PNG. The catalog records its
+`iconSha256` and serves `icons/<sha256>.png` relative to the catalog URL.
+The image stays outside the app directory Root and the user's Bucket.
+A standalone local preview contains only the release files. Studio uses
+the first character of the app name when artwork is unavailable.
+A release without an icon can receive its first reviewed icon without
+changing its package. Changing an existing icon requires a new version.
+
 ## Debug a build
 
 From the new `reading/` project, stop the dev server, then run the following.
@@ -136,7 +157,7 @@ The [packager](tools/pack.mjs) reads project metadata and the finished
   manifest and optional initial data. The JSON transport limit is 16 MiB.
 - In an empty writable test Bucket choose **Install app** and select the
   local file. For a Bucket containing only `data/` use **Local preview**.
-  For a store instance use **Versions** or the update button. The local
+  For a store instance use **View app data → App versions**. The local
   build must match its ID and data version.
 - Local preview starts read-only in this tab. **Enable edits** requires
   confirmation. **Initialize test data** is available on an empty Bucket
@@ -146,13 +167,23 @@ The [packager](tools/pack.mjs) reads project metadata and the finished
 
 ## Publish an update
 
-Include a separate `listing.json` for review. For example, use
+In a hosted Studio with submission support, choose **App Store → Submit app**.
+Paste the public GitHub repository URL. Studio reads the default branch once
+and pins the review to that commit. Put one app at the repository root, with
+a required `manifest.json` and an optional `listing.json`. The manifest sets
+the version. No commit ID or tag is required. Submitting a link does not
+prove ownership. Check **My submissions** for feedback and resubmit after
+pushing any requested changes.
+
+For listing metadata, use
 `{"tagIds":["productivity"],"releaseNotes":"Add reading goals."}`.
 The catalog accepts up to 12 distinct tag IDs per release. Users can
 search by app name, ID, description or tag and filter by tag.
 
-Third-party publishers supply a source directory and listing to the
-[operator review process](review/README.md). The operator records the
+An administrator reviews the pinned source in **Administration → Review apps**.
+Approval is separate from publication. The [operator review process](review/README.md)
+uses the same commit, with an empty tag list if the listing is absent.
+The operator records the
 verified publisher and terms, checks ownership and allowed tags, builds
 a candidate, reviews its exact bytes, then approves or rejects it.
 Static projects can be processed directly. npm projects require a
@@ -171,7 +202,7 @@ original binding.
 
 ### Upgrade stored data
 
-Use **Versions** to select a release with a new data format. Omitted
+Use **View app data → App versions** to select a release with a new data format. Omitted
 `dataVersion` in a source manifest defaults to 1. Ship self-contained
 classic scripts under `dist/migrations/`, for example `1-2.js`.
 
@@ -218,5 +249,7 @@ For first publication, pre-create `catalog.json` with
 `{"api":1,"apps":[]}` or allow `s3:ListBucket` for that prefix so a
 missing index is distinguishable from access denied. The
 [publisher](../scripts/studio-catalog.mjs) writes immutable releases
-before conditionally advancing the catalog. Keep the public destination
+and icons before conditionally advancing the catalog. Deploy Studio with
+support for the optional icon digest before publishing a catalog containing
+it. Earlier clients reject unknown catalog fields. Keep the public destination
 separate from private source and review storage.

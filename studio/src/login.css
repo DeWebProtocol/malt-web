@@ -1,3 +1,18 @@
+.malt-app__startup {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--malt-gh-muted);
+}
+
+.malt-app__startup button {
+  animation: studio-restore-action 0s 1s backwards;
+}
+
+@keyframes studio-restore-action {
+  from { visibility: hidden; }
+}
+
 .malt-app__login {
   --login-ink: #171a1d;
   --login-accent: #ceff62;
@@ -137,6 +152,33 @@
 .malt-app__login .malt-app__auth-form button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.google-access {
+  display: grid;
+  gap: 12px;
+}
+
+.malt-app__login .google-access {
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.malt-app .google-access button {
+  min-height: 48px;
+  padding: 10px 12px;
+  gap: 10px;
+  border: 1px solid #747775;
+  border-radius: 9px;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.malt-app .google-access button:hover:not(:disabled) {
+  background: #f7f8fa;
+  border-color: #1f1f1f;
 }
 
 .malt-app__login-divider {

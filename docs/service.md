@@ -5,31 +5,29 @@ query. The optional Gateway supplies storage, execution and managed service
 access. The local runtime and browser clients verify the evidence and returned
 payload bytes.
 
-## Website and Console
+## Website and Studio
 
-This VitePress site provides public explanations, tutorials and browser proof
-tools. Its source is `malt-web/docs`.
-
-The [Gateway Console](https://gateway.deweb.world) is maintained in
-`gateway/console`, alongside the Gateway service. It is built independently
-from the Go service binary and uses same-origin `/api` routes. The supported
-browser authentication SDK and WASM assets come from
-[malt-ts](https://github.com/DeWebProtocol/malt-ts).
+The [MALT Web repository](https://github.com/DeWebProtocol/malt-web)
+contains the React site in `site/`, the guides in `docs/` and
+[MALT Studio](https://gateway.deweb.world) in `studio/`. The website
+publishes to GitHub Pages. Gateway selects a reviewed Studio build and
+serves it on the same origin as `/api`. The website and Studio independently
+select their [browser SDK](https://github.com/DeWebProtocol/malt-ts) versions.
 
 Use the built-in signer for ordinary UnixFS Buckets, or install
 [MALT Extension](/extension) to keep signing keys in the extension.
-The extension also creates and opens encrypted Buckets. Console can
+The extension also creates and opens encrypted Buckets. Studio can
 display their metadata and launch the file manager. Only the extension
 handles the recovery key and decrypted files.
 
 For an application integration, see the [JavaScript SDK](/docs/sdk).
 The local [MALT runtime](https://github.com/DeWebProtocol/malt) is another
 client: it owns the CLI/daemon, local trust state, UnixFS behavior and
-verification. There is no separate managed Console repository.
+verification.
 
 ## Managed Access
 
-The managed Console provides account sign-in, Bucket selection, file browsing
+Studio provides account sign-in, Bucket selection, file browsing
 and uploads. Gateway owns identity, authorization, quotas, service administration
 and branch publication. Bucket permissions and service-administrator access
 are separate authorities.
@@ -47,10 +45,11 @@ branch; the application must check the result bound to its original request.
 
 ## Snapshot Reads and Payloads
 
-The Console keeps its selected browsing snapshot separate from a newly
-observed head. A head notification prompts an explicit refresh. Proofs are
-checked against the selected Root and exact query; payload blocks are checked
-against authenticated CIDs. Browser HTTP cache hits alone do not establish
+Studio keeps its selected browsing snapshot separate from a newly
+observed head. When the workspace is idle and has no local edits, Studio
+can verify and follow a newer head automatically. If verification fails,
+the current snapshot stays open. Studio checks proofs against the selected
+Root and exact query and checks blocks against authenticated CIDs. Browser HTTP cache hits alone do not establish
 verification.
 
 Managed Bucket proof queries require authorization. In the current managed
@@ -73,7 +72,8 @@ deployment runs.
 | Browser API, Workers and distributed WASM | malt-ts |
 | Extension signing and encrypted file manager | malt-extension |
 | Public website, explanations and proof tools | malt-web |
-| Managed service and account/Bucket Console | Gateway |
+| Studio interface and app tools | malt-web |
+| Managed service, account and Bucket policy | Gateway |
 | Local accepted roots, CLI/daemon and UnixFS | MALT runtime |
 | Reproducible experiments and result provenance | malt-evaluation |
 

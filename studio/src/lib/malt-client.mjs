@@ -2,6 +2,7 @@ import { watchHead, readHeadEvents } from '@dewebprotocol/malt/sync'
 import { browserDeviceName, signingKeyID, signPush, verifyCommit } from './commit-signing.mjs'
 import { authenticationBatchShape, writerTransactionID } from './authentication-batch.mjs'
 import { authenticationLocation, readAuthenticatedContent } from './authenticated-unixfs.mjs'
+import { resolveWriterBinding } from './writer-lookup.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { createCASBlockStager, maxCASPutBatchBlocks, maxCASPutBatchDecodedBytes } from './cas-upload.mjs'
@@ -98,6 +99,13 @@ export async function fetchGatewayIdentity({ baseURL, apiKey, signal }) {
 	const url = buildGatewayURL(baseURL, ['v1', 'me'])
 	const response = await fetch(url, gatewayRequestOptions(url, apiKey, { signal }))
 	return validateGatewayIdentity(await readJSONResponse(response))
+}
+
+export async function fetchGoogleAccess({ baseURL, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'auth', 'google'])
+  assertSecureCredentialURL(url)
+  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  return readJSONResponse(response)
 }
 
 export async function registerAccount({ baseURL, email, username, password, displayName, signal }) {
@@ -199,6 +207,29 @@ async function profileRequest(baseURL, segments, options) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile', ...segments])
   const response = await fetch(url, gatewayRequestOptions(url, '', options))
   return readJSONResponse(response)
+}
+
+export async function listAppSubmissions({ baseURL, queue, before, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', queue ? 'admin' : 'profile', 'app-submissions'])
+  if (queue) url.searchParams.set('queue', queue)
+  if (before) url.searchParams.set('before', before)
+  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { signal })))
+  if (!Array.isArray(page.submissions)) throw new Error('Submission list unavailable.')
+  return page
+}
+
+export async function submitApp({ baseURL, repository, signal }) {
+  return profileRequest(baseURL, ['app-submissions'], {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository }), signal
+  })
+}
+
+export async function reviewSubmission({ baseURL, id, status, feedback, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'admin', 'app-submissions', id])
+  return readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, feedback }), signal
+  })))
 }
 
 async function checkedSigningKey(key) {
@@ -316,6 +347,19 @@ export async function fetchAdminUsers({ baseURL, signal }) {
   return values.map(validateAccountUser)
 }
 
+export async function updatePlanCapacity({ baseURL, plan, quotaBytes, signal }) {
+  const url = buildGatewayURL(baseURL, ['v1', 'admin', 'tiers', plan.id])
+  const response = await fetch(url, gatewayRequestOptions(url, '', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_quota_bytes: plan.quota_bytes, quota_bytes: quotaBytes }),
+    signal
+  }))
+  const { tier } = await readJSONResponse(response)
+  if (tier?.id !== plan.id || tier.quota_bytes !== quotaBytes) throw new Error('Invalid plan response')
+  return tier
+}
+
 export async function updateAdminUserTier({ baseURL, userID, tier, signal }) {
   const selectedUserID = String(userID || '').trim()
   if (!selectedUserID) throw new Error('user ID is required')
@@ -346,7 +390,7 @@ export async function createBucket({
 	apiKey,
 	name,
 	quotaBytes = 0,
-	layout = unixFSLayoutFlatV1,
+	layout = unixFSLayoutRootedV1,
 	signal
 }) {
 	const selectedName = String(name || '').trim()
@@ -367,16 +411,23 @@ export async function createBucket({
 	return validateBucketView(await readJSONResponse(response))
 }
 
-export async function updateBucketQuota({ baseURL, apiKey, bucketID, quotaBytes, signal }) {
-	const selectedQuota = normalizeBucketQuota(quotaBytes)
-	const url = buildBucketURL(baseURL, bucketID, ['quota'])
+export async function updateBucketSettings({ baseURL, apiKey, bucketID, quotaBytes, layout, signal }) {
+	const changeLayout = layout !== undefined
+	const body = {}
+	if (changeLayout) body.layout = normalizeUnixFSLayout(layout)
+	if (!changeLayout || quotaBytes !== undefined) body.quota_bytes = normalizeBucketQuota(quotaBytes)
+	const url = buildBucketURL(baseURL, bucketID, [changeLayout ? 'layout' : 'quota'])
 	const response = await fetch(url, gatewayRequestOptions(url, apiKey, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ quota_bytes: selectedQuota }),
+		body: JSON.stringify(body),
 		signal
 	}))
-	return validateBucketView(await readJSONResponse(response))
+	const updated = validateBucketView(await readJSONResponse(response))
+	if (updated.id !== bucketID || (changeLayout && updated.layout !== body.layout)) {
+		throw new Error('Gateway returned inconsistent Bucket settings')
+	}
+	return updated
 }
 
 export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
@@ -392,6 +443,39 @@ export async function deleteBucket({ baseURL, apiKey, bucketID, signal }) {
 		throw new Error('gateway returned an inconsistent deleted Bucket')
 	}
 	return deleted
+}
+
+export async function fetchBucketGraph({ baseURL, bucketID, apiKey, signal, root, select, blocks, require, open }) {
+  const url = buildBucketURL(baseURL, bucketID, ['snapshot'])
+  const options = gatewayRequestOptions(url, apiKey, {
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ root, select, blocks, require, open })
+  })
+  const response = await fetch(url, options).catch(error => {
+    signal?.throwIfAborted()
+    // Only a transport failure before headers can select the ordinary
+    // verified opening path. Never downgrade a rejected or invalid snapshot.
+    if (open && error instanceof TypeError) {
+      throw Object.assign(new Error('Bucket snapshot connection failed', { cause: error }), { code: 'snapshot_transport' })
+    }
+    throw error
+  })
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Empty snapshot response')
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let text = '', size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 10 * 1024 * 1024) throw new Error('Bucket snapshot too large')
+      text += decoder.decode(value, { stream: true })
+    }
+    return parseJSONResponse(response, text + decoder.decode())
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
 }
 
 export async function fetchBucketRefs({ baseURL, bucketID, apiKey, signal, since }) {
@@ -453,14 +537,57 @@ async function signingInfo(baseURL, bucketID, apiKey, signal) {
 	return info
 }
 
-export async function fetchBranchCommit({ baseURL, bucketID, apiKey, signal }, branch) {
-	const url = buildBucketURL(baseURL, bucketID, ['commits', branch.commit_id])
-	const result = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, apiKey, { signal })))
+// An in-flight write can overlap identity lookup with uploading its data.
+// Only consume a completed lookup once, for the same access and a fresh push.
+export function prefetchBucketSigning({ baseURL, bucketID, apiKey }, signal) {
+	const start = performance.now()
+	let ready
+	let consumed = false
+	void signingInfo(baseURL, bucketID, apiKey, signal).then(info => { ready = info }, () => {})
+	return access => {
+		if (consumed) return
+		consumed = true
+		if (!signal.aborted && performance.now() - start < 3000 &&
+			access.baseURL === baseURL && access.bucketID === bucketID && access.apiKey === apiKey) return ready
+	}
+}
+
+export function fetchBranchCommit(access, branch) {
+	return createBranchCommitReader(access)(branch)
+}
+
+// One signing identity per history page. Never share it across access scopes.
+export function createBranchCommitReader({ baseURL, bucketID, apiKey, signal }) {
+	let identity
+	return async branch => {
+		const url = buildBucketURL(baseURL, bucketID, ['commits', branch.commit_id])
+		const [result, info] = await Promise.all([
+			fetch(url, gatewayRequestOptions(url, apiKey, { signal })).then(readJSONResponse),
+			identity ??= signingInfo(baseURL, bucketID, apiKey, signal)
+		])
+		return checkedBranch(result, bucketID, branch, info)
+	}
+}
+
+function checkedBranch(result, bucketID, branch, info) {
+	if (!info?.author || !info.merge_key) throw new Error('Missing Gateway signing identity')
 	const commit = validateBucketCommit(result, bucketID, 'branch commit')
 	if (commit.id !== branch.commit_id || !sameCID(commit.root, branch.root)) {
 		throw new Error('Commit does not match selected branch')
 	}
-	const info = await signingInfo(baseURL, bucketID, apiKey, signal)
+	return verifyBranchCommit(commit, info)
+}
+
+export async function fetchBucketOpening(request) {
+	const result = await fetchBucketGraph({ ...request, open: true })
+	const refs = validateBucketRefs(result.refs, request.bucketID)
+	const main = refs.branches[0]
+	if (main.commit_id) await checkedBranch(result.commit, request.bucketID, main, result.signing)
+	if (result.graph && result.graph.root !== main.root) throw new Error('Snapshot differs from main')
+	return { refs, main, graph: result.graph }
+}
+
+async function verifyBranchCommit(commit, info) {
 	await verifyCommit(commit, info.merge_key)
 	// The Gateway can supply a friendly label, but only the public key
 	// fingerprint can be derived from the signed bytes.
@@ -603,6 +730,9 @@ function validateBucketView(value) {
 	if (value.encryption !== undefined && !['','e2ee'].includes(value.encryption)) throw new Error('Unknown Bucket encryption mode')
 	const bucket = {
 		...(value.encryption ? {encryption:value.encryption} : {}),
+		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
+		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true,
+			...(value.open_snapshot === true ? { open_snapshot: true } : {}) } : {}),
 		id: String(value.id || '').trim(),
 		tenant_id: String(value.tenant_id || '').trim(),
 		name: String(value.name || '').trim(),
@@ -610,6 +740,7 @@ function validateBucketView(value) {
 		role: String(value.role || '').trim(),
 		created_by: String(value.created_by || '').trim(),
 		layout: normalizeUnixFSLayout(value.layout),
+		layout_editable: value.layout_editable === true && !value.encryption,
 		quota_bytes: normalizeNonNegativeNumber(value.quota_bytes),
 		used_bytes: normalizeNonNegativeNumber(value.used_bytes),
 		reserved_bytes: normalizeNonNegativeNumber(value.reserved_bytes),
@@ -639,16 +770,23 @@ function normalizeBucketQuota(value) {
 // losing the response after a successful commit reuses the exact signed bytes.
 async function sendIdempotentWrite(url, options) {
 	const { signal } = options
+	const small = options.body.length <= 64 * 1024
+	const transient = [408, 502, 503, 504]
 	for (let attempt = 0; ; attempt++) {
 		signal?.throwIfAborted()
+		// Don't spend the entire file-upload budget on a stalled small delta
+		// or push. A timeout is not a rejection: replay the exact same ID.
+		const deadline = small ? AbortSignal.timeout(attempt ? 15000 : 6000) : null
+		const live = deadline && signal ? AbortSignal.any([signal, deadline]) : deadline || signal
 		let response
 		try {
-			response = await fetch(url, options)
+			response = await fetch(url, { ...options, signal: live })
 			const text = await response.text()
-			if (attempt || ![502, 503, 504].includes(response.status)) return { response, text }
+			if (attempt || !transient.includes(response.status)) return { response, text }
 		} catch (error) {
-			if (attempt || signal?.aborted || !(error instanceof TypeError) ||
-				(response && !response.ok && ![502, 503, 504].includes(response.status))) throw error
+			if (signal?.aborted || (response && !response.ok && !transient.includes(response.status))) throw error
+			if (attempt && deadline?.aborted) throw new Error('Save not confirmed. Check your connection and retry.')
+			if (attempt || (!deadline?.aborted && !(error instanceof TypeError))) throw error
 		}
 		signal?.throwIfAborted()
 		await new Promise(resolve => {
@@ -664,7 +802,10 @@ async function sendIdempotentWrite(url, options) {
 }
 
 export async function pushBucketRoot({
+	transaction,
+	transactionAuthor,
 	kms,
+	takeSigningInfo,
 	retryState,
 	baseURL,
 	bucketID,
@@ -697,8 +838,17 @@ export async function pushBucketRoot({
 	const emptyBase = !selectedBaseCommit && !selectedBaseRoot && selectedBaseRevision === 0
 	const populatedBase = Boolean(selectedBaseCommit && selectedBaseRoot && selectedBaseRevision >= 1)
 	if (!emptyBase && !populatedBase) throw new Error('Bucket base commit, root, and revision must describe one observation')
-	const url = buildBucketURL(baseURL, bucketID, ['push'])
-	const info = await signingInfo(baseURL, selectedBucket, apiKey, signal)
+	const url = buildBucketURL(baseURL, bucketID, [transaction ? 'transactions' : 'push'])
+	if (transaction && (!transactionAuthor || mergePolicy !== 'preserve' ||
+		transaction.update.delta.transaction_id !== selectedPushID || transaction.update.r1 !== selectedCandidateRoot ||
+		(selectedBaseRoot && transaction.update.r0 !== selectedBaseRoot))) {
+		throw new Error('Transaction does not match the signed Bucket version')
+	}
+	// A preserved edit only accepts a client commit. The authenticated session
+	// already identifies its author and no Gateway merge key is needed.
+	const info = transaction ? { author: transactionAuthor } :
+		(!retryState?.signed && takeSigningInfo?.({ baseURL, bucketID: selectedBucket, apiKey })) ||
+		await signingInfo(baseURL, selectedBucket, apiKey, signal)
 	// The policy must be identical on the wire, in the signature and on retry.
 	// Leave it absent for ordinary Files pushes, which allow automatic merges.
 	const request = Object.freeze({
@@ -719,9 +869,14 @@ export async function pushBucketRoot({
 		throw new Error('The signing provider did not sign the requested merge policy.')
 	}
 	if (retryState) Object.assign(retryState, { binding, signed })
+	const push = { ...request, signed_commit: signed }
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
-		method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Malt-Device-Name': browserDeviceName() },
-		body: JSON.stringify({ ...request, signed_commit: signed }), signal
+		method: 'POST', headers: {
+			...writeHeaders('application/json', bucketID, transaction?.layout),
+			...(transaction ? { Prefer: 'return=minimal' } : {}),
+			'X-Malt-Device-Name': browserDeviceName()
+		},
+		body: JSON.stringify(transaction ? { cas: transaction.cas, update: transaction.update, push } : push), signal
 	}))
 	let payload
 	try {
@@ -735,7 +890,8 @@ export async function pushBucketRoot({
 	if (response.status === 409 && payload?.status !== 'branched') {
 		throw new Error(apiErrorMessage(response, payload, text))
 	}
-	const result = validateBucketPushResult(payload, response.status, {
+	const publication = transaction ? transactionPublication(payload, signed, transaction.update) : payload
+	const result = validateBucketPushResult(publication, response.status, {
 		bucketID: selectedBucket,
 		baseCommit: selectedBaseCommit,
 		baseRoot: selectedBaseRoot,
@@ -745,8 +901,11 @@ export async function pushBucketRoot({
 		mergePolicy,
 		message: selectedMessage
 	})
+	if (transaction && result.status === 'fast_forward' && result.head.revision !== selectedBaseRevision + 1) {
+		throw new Error('Transaction did not advance exactly one revision')
+	}
 	await verifyCommit(result.candidate, info.merge_key)
-	await verifyCommit(result.commit, info.merge_key)
+	if (result.commit !== result.candidate) await verifyCommit(result.commit, info.merge_key)
 	const candidate = result.candidate
 	if (candidate.signer !== 'client' || candidate.format !== signed.format || candidate.public_key !== signed.public_key ||
 			candidate.author !== info.author || candidate.push_id !== selectedPushID ||
@@ -757,6 +916,28 @@ export async function pushBucketRoot({
 		throw new Error('Signed commit does not match this push')
 	}
 	return result
+}
+
+// Transactions preserve the exact client signature, including on retry.
+// Only use the retained commit, never a replacement supplied by the server.
+function transactionPublication(value, signed, update) {
+	const { status, commit_id, refs_revision, revision, updated_at, receipt } = value ?? {}
+	if (commit_id !== signed.id || !Number.isSafeInteger(refs_revision) || refs_revision < 1 ||
+		receipt?.transaction_id !== signed.push_id || receipt.root !== signed.root || receipt.base !== update.r0) {
+		throw new Error('Transaction does not match the signed commit and batch')
+	}
+	const publication = { status, refs_revision, receipt, candidate: signed, commit: signed }
+	if (status === 'branched') {
+		const { head, branch, merge_base, conflicts } = value
+		return { ...publication, head, branch, merge_base, conflicts }
+	}
+	if (status !== 'fast_forward' || typeof updated_at !== 'string' || Number.isNaN(Date.parse(updated_at)) ||
+		refs_revision < revision || value.branch != null || value.merge_base || !hasNoConflicts(value.conflicts)) {
+		throw new Error('Invalid transaction publication')
+	}
+	const head = { bucket_id: signed.bucket_id, kind: 'main', name: 'main', state: 'open',
+		commit_id, revision, updated_at, root: receipt.root }
+	return { ...publication, head }
 }
 
 function validateBucketPushResult(value, statusCode, request) {
@@ -1302,8 +1483,11 @@ function sameBucketScope(left, right) {
 }
 
 export async function uploadUnixFSPayloads({
+	inline = false,
 	baseURL,
 	bucketID,
+	contentCache,
+	layout,
 	apiKey,
 	files,
 	signal,
@@ -1324,9 +1508,19 @@ export async function uploadUnixFSPayloads({
 	if (onPhase != null && typeof onPhase !== 'function') {
 		throw new Error('upload phase callback must be a function')
 	}
+	if (inline && selectedFiles.reduce((sum, item) => sum + item.file.size, 0) <= 1024 * 1024) {
+		return Promise.all(selectedFiles.map(async ({ path, file }) => {
+			signal?.throwIfAborted()
+			const inlineBytes = new Uint8Array(await file.arrayBuffer())
+			const payloadCID = CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
+			return Object.freeze({ path, payloadCID, inlineBytes })
+		}))
+	}
 	const uploaded = await uploadPayloadFiles({
 		baseURL,
 		bucketID,
+		remember: contentCache?.captureUploads({ baseURL, bucketID }),
+		layout,
 		apiKey,
 		selectedFiles,
 		signal,
@@ -1400,6 +1594,7 @@ export async function uploadUnixFSFiles({
 		const payloads = await uploadPayloadFiles({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			selectedFiles,
 			signal: operationController.signal,
@@ -1474,6 +1669,7 @@ export class UnixFSWriteConflict extends Error {
 }
 
 export async function materializeUnixFSWriteIntents({
+	commitTransaction,
 	baseURL,
 	root,
 	intents,
@@ -1538,7 +1734,13 @@ export async function materializeUnixFSWriteIntents({
 			throw new Error(`unsupported queued write intent ${JSON.stringify(intent.kind)}`)
 		}
 	}
+	const inlineBlocks = new Map()
+	for (const { payloadCID, inlineBytes } of selectedIntents) {
+		if (inlineBytes) inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
+	}
 	const materialized = await materializeUnixFSTree({
+		commitTransaction,
+		inlineBlocks,
 		baseURL,
 		bucketID,
 		apiKey,
@@ -1547,6 +1749,7 @@ export async function materializeUnixFSWriteIntents({
 		writer,
 		writerSession,
 		layout: selectedLayout,
+		remember: contentCache?.captureUploads({ baseURL, bucketID }),
 		signal,
 		onPhase
 	})
@@ -1592,7 +1795,8 @@ function normalizeUnixFSWriteIntent(value) {
 	if (kind === 'put-file') {
 		const payloadCID = String(value?.payloadCID || '').trim()
 		parseCID(payloadCID)
-		return Object.freeze({ id, kind, path, payloadCID })
+		const inline = value.inlineBytes instanceof Uint8Array ? { inlineBytes: value.inlineBytes } : {}
+		return Object.freeze({ id, kind, path, payloadCID, ...inline })
 	}
 	if (kind === 'delete-path') {
 		const expectedKind = value?.expectedKind === 'dir' ? 'directory' : String(value?.expectedKind || '').trim()
@@ -1621,10 +1825,10 @@ export async function readContent(options) {
 		: readContentUncached(options)
 }
 
-async function readContentUncached({ baseURL, root, path, layout = unixFSLayoutFlatV1, range, bucketID, apiKey, signal }, local) {
+async function readContentUncached({ baseURL, root, path, layout = unixFSLayoutFlatV1, range, bucketID, apiKey, signal, contentCache }, local) {
  return readAuthenticatedContent({ root, path, layout, range, local,
   query: (request) => authenticationRequest({ baseURL, bucketID, apiKey, signal, request }),
-  get: (cid) => readPayloadBlock({ baseURL, cid, signal }) })
+  get: (cid) => contentCache?.uploadedBlock({ baseURL, bucketID, cid }) ?? readPayloadBlock({ baseURL, cid, signal }) })
 }
 
 
@@ -1748,6 +1952,8 @@ export async function resolveUnixFSPathType({
 async function uploadPayloadFiles({
 	baseURL,
 	bucketID,
+	remember,
+	layout,
 	apiKey,
 	selectedFiles,
 	signal,
@@ -1786,11 +1992,13 @@ async function uploadPayloadFiles({
 		const cids = await putPayloadBlocks({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			blocks: batch,
 			signal
 		})
 		for (const [index, cid] of cids.entries()) {
+			remember?.(cid, batch[index].bytes)
 			uploaded.push({ path: batch[index].path, payloadCID: cid })
 		}
 	}
@@ -1841,21 +2049,28 @@ async function uploadPayloadFiles({
 	return uploaded
 }
 
-async function putPayloadBlocks({ baseURL, blocks, bucketID, apiKey, signal }) {
+function writeHeaders(contentType, bucketID, layout) {
+	const headers = { 'Content-Type': contentType }
+	if (bucketID && layout) headers['X-Malt-Bucket-Layout'] = normalizeUnixFSLayout(layout)
+	return headers
+}
+
+async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
 	if (blocks.length === 1) {
 		return [await putPayloadBlock({
 			baseURL,
 			bucketID,
+			layout,
 			apiKey,
 			bytes: blocks[0].bytes,
 			codec: blocks[0].codec,
 			signal
 		})]
 	}
-	return putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal })
+	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal })
 }
 
-async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey, signal }) {
+async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, signal }) {
   const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 	const url = buildCASURL(baseURL, '', bucketID)
   url.searchParams.set('codec', String(codec))
@@ -1865,7 +2080,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey,
   const [response, digest] = await Promise.all([
     fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
       method: 'POST',
-			headers: { 'Content-Type': 'application/octet-stream' },
+			headers: writeHeaders('application/octet-stream', bucketID, layout),
       body,
       signal
     })),
@@ -1879,7 +2094,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, apiKey,
   return expected
 }
 
-async function putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal }) {
+async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
 	if (blocks.length < 2 || blocks.length > maxCASPutBatchBlocks) {
 		throw new Error('CAS put batch must contain 2 to 4096 blocks')
 	}
@@ -1899,7 +2114,7 @@ async function putPayloadBlockBatch({ baseURL, blocks, bucketID, apiKey, signal 
 	const [response, digests] = await Promise.all([
 		fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: writeHeaders('application/json', bucketID, layout),
 			body,
 			signal
 		})),
@@ -2251,8 +2466,7 @@ function removeTreePath(root, segments, expectedKind, intentID) {
   return targetKind === 'dir' ? 'directory' : 'file'
 }
 
-export async function submitAuthenticationBatch({ baseURL, bucketID, apiKey, result, changes, digest, signal }) {
- const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
+function authenticationUpdate(result, changes, digest) {
  authenticationBatchShape(result)
  if (changes?.length !== result.candidates.length) throw new Error('missing authentication changes')
  // Keep the complete Core batch local for WASM receipt verification. Only
@@ -2261,9 +2475,14 @@ export async function submitAuthenticationBatch({ baseURL, bucketID, apiKey, res
    r0: candidate.previous || '', r1: candidate.root,
    delta: { profile: 'malt.authentication-delta/2', changes: changes[i].map(({ label, before, after }) => ({ label, before, after })) }
  }))
- const request = { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
+ return { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
+}
+
+export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
+ const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
+ const request = authenticationUpdate(result, changes, digest)
  const { response, text } = await sendIdempotentWrite(endpoint, gatewayRequestOptions(endpoint, apiKey, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal
+  method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
  }))
  return { endpoint, status: response.status, receipt: parseJSONResponse(response, text) }
 }
@@ -2301,7 +2520,24 @@ function directoryFetcher(candidateURL, bucketID, apiKey, signal) {
   }
 }
 
+// Only descend through prefix CIDs reached from the locally verified Root.
+// An absent child is never selected by a path supplied by Gateway.
+export async function loadWriterBinding({ writer, writerSession, ...request }) {
+	const { baseURL, bucketID, apiKey, root, signal } = request
+	const candidateURL = cid => buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'updates', cid]).toString()
+	if (writerSession.updateEndpoint !== candidateURL(root)) return
+	const fetchCandidate = directoryFetcher(candidateURL, bucketID, apiKey, signal)
+	for (;;) {
+		signal?.throwIfAborted()
+		let child
+		const local = resolveWriterBinding(writerSession, request, cid => { child = cid })
+		if (!child || child === root || !writerSession.lazy) return local
+		await loadUnixFSWriterDirectory({ writer, writerSession, root, child, signal, fetchCandidate })
+	}
+}
+
 export async function preloadUnixFSWriterSession({
+	verifiedGraph,
 	baseURL,
 	root,
 	bucketID,
@@ -2326,15 +2562,19 @@ export async function preloadUnixFSWriterSession({
 		layout,
 		candidateURL,
 		signal,
-		fetchCandidate: directoryFetcher(candidateURL, bucketID, apiKey, signal),
+		fetchCandidate: (cid, previous) => verifiedGraph?.objects.get(cid)?.candidate ??
+			directoryFetcher(candidateURL, bucketID, apiKey, signal)(cid, previous),
 		onPhase
 	})
 }
 
 async function materializeUnixFSTree({
+	commitTransaction,
+	inlineBlocks = new Map(),
 	baseURL,
 	oldRoot,
 	node,
+	remember,
 	bucketID,
 	apiKey,
 	writer,
@@ -2347,9 +2587,15 @@ async function materializeUnixFSTree({
 
 	const manifests = createCASBlockStager({
 		signal,
-		putBlocks: (blocks) => {
+		putBlocks: async (blocks) => {
+			if (commitTransaction) {
+				for (const block of blocks) inlineBlocks.set(block.cid, block)
+				return blocks.map(block => block.cid)
+			}
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
-			return putPayloadBlocks({ baseURL, bucketID, apiKey, blocks, signal })
+			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
+			confirmed.forEach((cid, i) => remember?.(cid, blocks[i].bytes))
+			return confirmed
 		}
 	})
 	const candidateURL = (selectedRoot) =>
@@ -2365,7 +2611,36 @@ async function materializeUnixFSTree({
 		stageManifest: (entries) => manifests.stage(encodeDirectoryManifest(entries), maltManifestCodecV2),
 		persistManifests: () => manifests.flush(),
 		fetchCandidate: directoryFetcher(candidateURL, bucketID, apiKey, signal),
-		submitBatch: (result, changes, digest) => submitAuthenticationBatch({ baseURL, bucketID, apiKey, result, changes, digest, signal }),
+		submitBatch: async (result, changes, digest) => {
+			const blocks = [...inlineBlocks.values()]
+			// Leave room for the signed commit in the 4 MiB JSON envelope.
+			if (commitTransaction && blocks.length <= maxCASPutBatchBlocks &&
+				blocks.reduce((sum, block) => sum + block.bytes.length, 0) <= 2 * 1024 * 1024) {
+				const update = authenticationUpdate(result, changes, digest)
+				const cas = blocks.length ? { profile: casPutBatchProfile,
+					blocks: blocks.map(({ bytes, codec }) => ({ codec, data: encodeBase64(bytes) })) } : undefined
+				if (new TextEncoder().encode(JSON.stringify({ cas, update })).length <= 3 * 1024 * 1024) {
+					const published = await commitTransaction({ cas, update, batch: result, layout })
+					for (const { cid, bytes } of blocks) remember?.(cid, bytes)
+					return { receipt: published.receipt, status: published.status === 'branched' ? 409 : 201,
+						endpoint: buildBucketURL(baseURL, bucketID, ['transactions']).toString() }
+				}
+			}
+			// Only fall back before sending a transaction, never on an uncertain response.
+			for (let start = 0; start < blocks.length;) {
+				let end = start, size = 0
+				while (end < blocks.length && end - start < maxCASPutBatchBlocks &&
+					size + blocks[end].bytes.length <= maxCASPutBatchDecodedBytes) {
+					size += blocks[end++].bytes.length
+				}
+				if (end === start) throw new Error('CAS block exceeds 64 MiB')
+				const group = blocks.slice(start, end)
+				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks: group, signal })
+				for (const { cid, bytes } of group) remember?.(cid, bytes)
+				start = end
+			}
+			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal })
+		},
 		onPhase
 	})
 }

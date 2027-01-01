@@ -1,6 +1,6 @@
-import { mount } from '@vue/test-utils'
+import { mount } from './render.mjs'
 import { afterEach, expect, it, vi } from 'vitest'
-import SigningDevices from '../src/components/SigningDevices.vue'
+import SigningDevices from '../src/components/SigningDevices.jsx'
 import { fetchLoginDevices, fetchSigningKeys } from '../src/lib/malt-client.mjs'
 
 const props = { baseURL: 'https://example.org/api', tenant: 'org', author: 'alice' }

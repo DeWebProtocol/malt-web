@@ -92,6 +92,15 @@ console.log(records)
 
 Studio 默认给原生按钮、输入框、下拉框、文本域和链接提供样式。可直接用 CSS 覆盖，或在元素及容器上设置 `data-studio-skin="custom"` 退出默认样式。主题订阅、分页与批量提交示例见 [SDK 指南](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) 和[类型声明](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)。
 
+## 应用图标
+
+在应用源码根目录、与 `manifest.json` 同级的位置放置一个可选的 `icon.svg` 或 `icon.png`。两者只能选一个。无需修改清单或上架信息，构建时请将图标留在 `dist/` 外。示例见 [Todo](../todo/icon.svg) 和 [Counter](../examples/counter/icon.svg)。
+
+- SVG 使用正方形画布和 viewBox，最大 128 KiB。支持路径、形状、分组、本地渐变和外观属性。文字请转为路径。请勿使用脚本、CSS、嵌入图片或外部引用。
+- PNG 使用正方形图片，最大 2048 × 2048、1 MiB。推荐 512 × 512，支持透明背景。请为圆角预留空间。
+
+打包工具将图标转换成 256 × 256 的静态 PNG。商店目录记录 `iconSha256`，图标发布在目录文件旁的 `icons/<sha256>.png`。图标独立于应用发布 Root 和用户 Bucket。单独的本地预览包不含商店图标。图标缺失或加载失败时，Studio 显示应用名的首字符。已发布且没有图标的版本可以补充首次审核通过的图标。更换已有图标时请发布新版本。
+
 ## 调试
 
 停止开发服务，在刚才的 `reading/` 下构建，再回到 `studio-apps/` 打包。
@@ -106,14 +115,16 @@ node tools/pack.mjs reading reading.studio.json
 
 1. 构建输出只支持单一 `dist/index.html` 入口和 UTF-8 的 `.js`、`.mjs`、`.css` 文件。Vite 设置 `base: './'`，使用带引号的相对路径引用脚本和样式。将依赖、媒体与 CSS 导入打入成品，避免代码分块、远程资源、额外 HTML 页面和源映射文件。
 2. 含清单和初始数据在内，发布目录最多 128 个文件，总计 8 MiB。传输包上限为 16 MiB。
-3. 在可写的空测试 Bucket 点击 **Install app** 并选择本地文件。如果根目录仅有 `data/`，点击 **Local preview**。已安装商店应用时，从 **Versions** 或更新按钮进入，选择 ID 与数据版本匹配的本地包。
+3. 在可写的空测试 Bucket 点击 **Install app** 并选择本地文件。如果根目录仅有 `data/`，点击 **Local preview**。已安装商店应用时，从 **查看应用数据 → App versions** 进入，选择 ID 与数据版本匹配的本地包。
 4. 本地预览只在当前标签页生效，默认只读。确认 **Enable edits** 后才可以写入。如果空 Bucket 尚无 Root 且应用提供了初始数据，可以显式点击 **Initialize test data**。本地预览不会安装代码或修改版本绑定。写入会同步到其他设备，关闭预览不会撤销这些写入。
 
 ## 发布和升级
 
-准备独立的 `listing.json` 作为送审资料，例如 `{"tagIds":["productivity"],"releaseNotes":"增加阅读目标"}`。每个版本最多 12 个不同的标签 ID。商店可以按名称、ID、描述或标签搜索，也可按标签过滤。
+在支持送审的托管 Studio 中进入 **App Store → Submit app**，粘贴公开 GitHub 仓库地址。每个仓库的根目录放一个应用，必须包含 `manifest.json`，版本以清单为准。系统会自动记录默认分支当前的提交，后续推送不会改变送审内容。无需手填 commit ID 或 tag。在 **My submissions** 查看进度和反馈。收到修改意见后，推送修改并重新提交仓库地址。
 
-第三方开发者将稳定的源码目录和上架资料交给平台。管理员核对发布者身份、条款、应用归属和标签，使用[审核 CLI](../review/README.md) 构建候选版本，核对源码和成品后批准或驳回。静态应用可直接生成候选。npm 工程需要锁文件、产出 `dist/` 的 `npm run build` 脚本以及平台配置的离线 Docker 构建环境。发布命令再次核对已批准的字节，不会重新构建。当前通过管理员操作 CLI 送审与发布。
+可在根目录提供 `listing.json`，例如 `{"tagIds":["productivity"],"releaseNotes":"增加阅读目标"}`。每个版本最多 12 个不同的标签 ID。商店可以按名称、ID、描述或标签搜索，也可按标签过滤。
+
+管理员在 **Administration → Review apps** 核对提交时的源码和配置，留下反馈并通过或要求修改。提交公开地址不能证明应用归属。通过后仍需对同一提交进行发布检查。管理员核对发布者身份、条款、应用归属和标签，使用[审核 CLI](../review/README.md) 构建候选版本，核对源码和成品后批准或驳回。静态应用可直接生成候选。npm 工程需要锁文件、产出 `dist/` 的 `npm run build` 脚本以及平台配置的离线 Docker 构建环境。发布命令再次核对已批准的字节，不会重新构建。
 
 同一应用 ID 的各版本归属同一发布者。发布新版本时递增 `version`。用户打开应用时，Studio 检查是否有更高且兼容的版本。同一发布者、应用 ID 和 `dataVersion` 下切换版本只更新 `app.json`。源清单省略 `dataVersion` 时默认为 1。
 
@@ -131,7 +142,7 @@ function migrate(draft, from, to) {
 }
 ```
 
-通过 **Versions** 选择目标版本，点击 **Review migration** 后脚本在独立 Worker 中直接修改数据副本。脚本不使用模块导入、导出、SDK、网络或外部副作用。每步最多 10 秒，合计最多修改 512 个路径。格式 1 升到 3 时优先执行 `1-3.js`，没有直达脚本则必须同时提供 `1-2.js` 和 `2-3.js`。每一步都校验记录，业务约束由开发者验证。请为所有支持的来源版本测试样例，并保留未知字段。
+通过 **查看应用数据 → App versions** 选择目标版本，点击 **Review migration** 后脚本在独立 Worker 中直接修改数据副本。脚本不使用模块导入、导出、SDK、网络或外部副作用。每步最多 10 秒，合计最多修改 512 个路径。格式 1 升到 3 时优先执行 `1-3.js`，没有直达脚本则必须同时提供 `1-2.js` 和 `2-3.js`。每一步都校验记录，业务约束由开发者验证。请为所有支持的来源版本测试样例，并保留未知字段。
 
 用户确认后，宿主将变更和新绑定一起提交。失败的临时转换可能重跑，已成功升级的实例下次启动跳过迁移。新建实例直接用目标版本的初始数据。本地预览和格式降级不执行迁移。升级前请另存备份。
 

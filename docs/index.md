@@ -1,77 +1,33 @@
 ---
 layout: home
-
 hero:
-  name: MALT
-  text: A user-controlled local data runtime
-  tagline: Keep keys and accepted roots on the user's device, authenticate structured relationships with malt-core, and treat gateways or peers as replaceable untrusted data sources.
+  title: Build apps where
+  emphasis: users own their data.
+  tagline: MALT provides open infrastructure for apps. Users decide where their data lives, who can access it, and how it’s shared.
   actions:
-    - theme: brand
-      text: Research narrative
-      link: /narrative/problem
-    - theme: alt
-      text: Technical docs
-      link: /docs/runtime
-    - theme: alt
-      text: JavaScript SDK
-      link: /docs/sdk
-    - theme: alt
-      text: MALT Extension
-      link: /extension
-    - theme: alt
-      text: MALT Core source
-      link: https://github.com/DeWebProtocol/malt-core
-
-features:
-  - title: Local runtime
-    details: The malt CLI and daemon own local trust, keys, UnixFS application behavior, backup/sync orchestration, and verified payload exposure.
-  - title: MALT Core
-    details: The application-neutral malt-core SDK defines canonical relations, roots, commitments, ProofLists, and local verification.
-  - title: Optional Gateway
-    details: Gateways provide Bucket, CAS, proof generation, and managed execution, but cannot promote an observed head or bypass local verification.
+    - text: Build an app
+      link: /developers
+      icon: arrow
+    - text: Explore Studio
+      link: /studio
+      icon: arrow
+closing: A thousand sparks can light the sky.
+comparison:
+  title: From client/server to client/storage
+  question: You use three apps. Where does your data go?
+  traditional: When you check off a task, the client calls an API on the app server. The server reads the task from its database, marks it complete and saves it.
+  malt: The app marks the task complete on your device. It writes the updated record directly to your data pool through a common storage API. You choose who hosts the pool.
+  lookup: The root selects a version of your data. The path locates the task within that version.
 ---
 
-<script setup>
-import { withBase } from 'vitepress'
-</script>
+## Run apps in your own workspace
 
-<section class="malt-band">
-  <div class="malt-band-inner">
-    <div>
-      <p class="malt-kicker">Product boundary</p>
-      <h2>Keep user data control local, and make storage and transport replaceable.</h2>
-      <p>
-        MALT is a local data runtime that runs on the user's device. Its daemon
-        is the primary long-running process, while CLI, future GUI, foreground
-        mode, and local APIs share the same application and trust boundaries.
-      </p>
-      <p>
-        MALT Core authenticates graph-shaped relationships through opaque labels,
-        Prefix and Positional trees, and Root-bound proofs. Payloads may live on local
-        disk, in CAS, behind a Gateway, or in future peer transports; every
-        remote proof and payload CID is checked locally before use.
-      </p>
-      <p>
-        A Gateway can accelerate execution and provide Bucket/CAS services. It
-        is optional and untrusted: observed heads remain observations,
-        candidate roots remain separate, and only local policy promotes an
-        accepted root.
-      </p>
-    </div>
-    <img class="malt-diagram" :src="withBase('/visuals/root-proof-flow.svg')" alt="Root-centric read and ProofList verification flow">
-  </div>
-  <div class="malt-strips">
-    <div class="malt-strip">
-      <strong>Current runtime</strong>
-      <span>The current implementation provides the malt CLI/daemon, local trust state, Gateway/local/hybrid CAS, backup/sync flows, and authenticated UnixFS mounts.</span>
-    </div>
-    <div class="malt-strip">
-      <strong>Current pre-v1 contracts</strong>
-      <span>Use explicit opaque labels with malt.authentication/5 and verify each result against the intended root and query.</span>
-    </div>
-    <div class="malt-strip">
-      <strong>Filesystem boundary</strong>
-      <span>Linux supports daemon-managed authenticated Bucket mounts with read-only default and explicit write-back; peer networking and non-Linux mount adapters remain future work.</span>
-    </div>
-  </div>
-</section>
+MALT Studio is a workspace for running apps in your browser. You can
+keep your trip notes, packing list and photos in your own data pool.
+Each app has access to its own records.
+
+When you check off an item on your packing list, Studio checks the task
+app’s permissions and saves the change. The developer can distribute
+the app without running a database of everyone’s packing lists.
+
+[Explore the Studio SDK](/docs/studio-sdk) · [Storage options](/storage)

@@ -1,6 +1,6 @@
-import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { readFile } from 'node:fs/promises'
+import { staticEntryPlugin } from './scripts/static-entry.mjs'
 import {
   maltWasmAssetsDirectory,
   versionedWasmAssetsPlugin
@@ -9,7 +9,6 @@ import {
 export default defineConfig({
   publicDir: maltWasmAssetsDirectory(),
   plugins: [
-    vue(),
     {
       // Serve independently built developer packages without including
       // their code or a catalog in the production Console bundle.
@@ -28,7 +27,8 @@ export default defineConfig({
         })
       }
     },
-    versionedWasmAssetsPlugin()
+    versionedWasmAssetsPlugin(),
+    staticEntryPlugin()
   ],
   server: {
     fs: { allow: ['.', '../studio-apps/dev', '../studio-apps/format.mjs', '../studio-apps/release.mjs'] },

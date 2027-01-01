@@ -15,24 +15,26 @@ function lookup(session, root, name) {
   return index.get(name)
 }
 
-export function resolveWriterBinding(session, { root, layout, path = '' }) {
+export function resolveWriterBinding(session, { root, layout, path = '' }, missing) {
   if (!root || session?.root !== root || session.layout !== layout || session.busy || !session.objects) return
   const parts = path ? path.split('/') : []
-  if (parts.some(p => !p || p === '.' || p === '..' || p.startsWith('@') || p.includes('\0'))) return
+  if (parts.length > 128 || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('@') || p.includes('\0'))) return
   if (layout !== unixFSLayoutFlatV1 && layout !== unixFSLayoutRootedV1) return
   let target = { cid: root, kind: 'prefix' }
   for (const name of layout === unixFSLayoutFlatV1 && path ? [path] : parts) {
     if (target.kind !== 'prefix') return
+    if (!session.objects.has(target.cid)) return missing?.(target.cid)
     target = lookup(session, target.cid, name)
     if (!target) return
   }
   const directory = target.kind === 'prefix'
+  if (directory && !session.objects.has(target.cid)) return missing?.(target.cid)
   const payload = directory ? lookup(session, target.cid, '@payload') : target
-  // List range proofs and unloaded child ArcSets use the normal Reader.
-  if (payload?.kind !== 'cas') return
+  if (payload?.kind !== 'cas' && payload?.kind !== 'positional') return
+  const payloadKind = payload.kind === 'cas' ? 'raw' : 'positional'
+  const targetKind = directory ? 'prefix' : payloadKind
   return Object.freeze({
     root, layout, path, key: target.cid, payload: payload.cid,
-    targetKind: directory ? 'prefix' : 'raw', payloadKind: 'raw',
-    storageKind: directory ? 'prefix' : 'raw'
+    targetKind, payloadKind, storageKind: targetKind
   })
 }

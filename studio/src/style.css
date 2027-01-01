@@ -988,7 +988,7 @@
   overflow: visible;
 }
 
-.malt-app__file-list-content {
+.malt-app__file-list-content:not([hidden]) {
   display: grid;
 }
 
@@ -1415,9 +1415,22 @@
 
 .malt-app__proof-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
   align-items: center;
+}
+
+.malt-app__proof-sidebar p {
+  margin: 0;
+  color: var(--malt-gh-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.malt-app__proof-sidebar [role="alert"] {
+  color: var(--malt-gh-danger, #9c2826);
 }
 
 .malt-app__proof-head h2 {

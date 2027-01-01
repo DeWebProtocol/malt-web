@@ -31,6 +31,12 @@ const targetKind = (value) => {
 }
 const literalRef = (cid) => Object.freeze({ type: 'literal', cid: cidText(cid), kind: targetKind(cid) })
 
+export async function verifyWriterReceipt(writer, backend, result, receipt) {
+  const checked = await writer.validateAuthenticationReceipt(backend, jsonBytes(result), jsonBytes(receipt))
+  authenticationReceiptShape(result, receipt)
+  if (!sameCID(checked, result.root)) throw new Error('writer validated an unexpected receipt Root')
+}
+
 export function writerBackendForRoot(root) {
   if (!String(root || '').trim()) return 'kzg'
   const descriptor = maltRootLayoutFromCID(CID.parse(root))
@@ -114,8 +120,8 @@ function countCandidate(candidate, totals) {
   if (totals.bytes > maxBytes || totals.entries > maxEntries) throw new Error('directory candidate state exceeds limit')
 }
 
-// Only called for a child CID already bound by the loaded parent and selected
-// by its verified manifest. Keep the previously verified state on any failure.
+// Only called for a child CID already bound by the loaded parent.
+// Keep the previously verified state on any failure.
 export async function loadUnixFSWriterDirectory({ writer, writerSession: session, root, child, fetchCandidate, signal }) {
   if (session.busy) throw new Error('writer transaction is active')
   if (!session.lazy || !sameCID(root, session.root)) throw new Error('writer session changed during directory traversal')
@@ -452,9 +458,7 @@ export async function materializeUnixFSWithWriter({ oldRoot, node, layout = unix
     onPhase?.({ phase: 'submitting-root', backend: state.backend, candidate })
     const digest = await writer.validateAuthenticationBatch(state.backend, jsonBytes(result))
     const submitted = await submitBatch(result, changes, digest)
-    const checked = await writer.validateAuthenticationReceipt(state.backend, jsonBytes(result), jsonBytes(submitted.receipt))
-    authenticationReceiptShape(result, submitted.receipt)
-    if (!sameCID(checked, candidate)) throw new Error('writer validated an unexpected receipt Root')
+    await verifyWriterReceipt(writer, state.backend, result, submitted.receipt)
     Object.assign(session, { root: candidate, bootstrap: false, updateEndpoint: candidateURL(candidate) })
     return { cid: candidate, arcCount: state.arcCount, endpoint: submitted.endpoint, status: submitted.status, receipt: submitted.receipt, transactionID, timing: Object.freeze({ totalMs: elapsed(started) }) }
   } finally {

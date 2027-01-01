@@ -54,7 +54,7 @@ it('keeps a leading BOM distinct from plain labels and reserved names', () => {
   expect(resolve('a')).toMatchObject({ key: payload })
 })
 
-it('falls back to proofs for other snapshots, missing ArcSets and list ranges', () => {
+it('rejects other snapshots and missing ArcSets and binds a list root separately from its range', () => {
   const writer = session('rooted-v1')
   const request = { layout: writer.layout, root, path: 'docs' }
   expect(resolveWriterBinding(writer, request)).toMatchObject({ key: child, payload })
@@ -64,5 +64,5 @@ it('falls back to proofs for other snapshots, missing ArcSets and list ranges', 
   expect(resolveWriterBinding(writer, request)).toBeUndefined()
   const flat = session('flat-v1')
   flat.objects.set(root,{candidate:candidateShape(root,[arc('file',typedRoot(1,1,2,2))])})
-  expect(resolveWriterBinding(flat,{layout:flat.layout,root,path:'file'})).toBeUndefined()
+  expect(resolveWriterBinding(flat,{layout:flat.layout,root,path:'file'})).toMatchObject({payloadKind:'positional'})
 })

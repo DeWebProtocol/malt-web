@@ -5,11 +5,39 @@ import { normalizeUnixFSLayout, unixFSLayoutFlatV1 } from './unixfs-layout.mjs'
 // verifier version gets a new cache; account/Bucket changes clear the instance.
 export function createVerifiedContentCache({ version, resolveBinding, maxBytes = 64 * 1024 * 1024, maxEntries = 256 } = {}) {
   const records = new Map()
+  // Newly uploaded files and manifests may be needed immediately under a
+  // different root. These are only byte sources. checkedBlock rehashes them
+  // against the current binding before any path can be verified.
+  const uploads = new Map()
+  const uploadLimit = Math.min(maxBytes, 5 * 1024 * 1024)
+  const uploadKey = ({ baseURL, bucketID }, cid) => JSON.stringify([baseURL, bucketID, cid])
+  let uploadBytes = 0
   let bindings = new WeakMap(), used = 0, generation = 0
   const keyFor = (q, layout) => JSON.stringify([version || 'development', q.baseURL, q.bucketID || '', q.root, layout, q.path || '', q.range || ''])
   const remove = (key) => { const value = records.get(key); if (value) used -= value.size; records.delete(key) }
   return {
-    clear() { generation++; records.clear(); bindings = new WeakMap(); used = 0 },
+    clear() {
+      generation++; records.clear(); bindings = new WeakMap(); used = 0
+      uploads.clear(); uploadBytes = 0
+    },
+    captureUploads(scope) {
+      const epoch = generation
+      return (cid, bytes) => {
+        if (epoch !== generation || bytes.byteLength > uploadLimit || maxEntries <= 0) return
+        const key = uploadKey(scope, cid)
+        if (uploads.has(key)) return
+        while (uploads.size && (uploads.size >= maxEntries || uploadBytes + bytes.byteLength > uploadLimit)) {
+          const oldest = uploads.keys().next().value
+          uploadBytes -= uploads.get(oldest).byteLength
+          uploads.delete(oldest)
+        }
+        uploads.set(key, new Uint8Array(bytes))
+        uploadBytes += bytes.byteLength
+      }
+    },
+    uploadedBlock(scope) {
+      return uploads.get(uploadKey(scope, scope.cid))?.slice()
+    },
     async load({ layout = unixFSLayoutFlatV1, ...request }, fetchContent) {
       request.signal?.throwIfAborted()
       layout = normalizeUnixFSLayout(layout)
@@ -21,7 +49,9 @@ export function createVerifiedContentCache({ version, resolveBinding, maxBytes =
         payload = copy(record.payload)
         local = record.local
       } else {
-        local = resolveBinding?.({ ...request, layout })
+        local = await resolveBinding?.({ ...request, layout })
+        request.signal?.throwIfAborted()
+        if (epoch !== generation) throw new Error('content scope changed during binding lookup')
         payload = await fetchContent(local)
       }
       request.signal?.throwIfAborted()
