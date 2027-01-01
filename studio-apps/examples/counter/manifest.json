@@ -1,7 +1,7 @@
 {
   "id": "example.counter",
   "name": "Counter",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "A minimal Studio app that stores a counter in your Bucket.",
   "api": 1,
   "entry": "index.html",

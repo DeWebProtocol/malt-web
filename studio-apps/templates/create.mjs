@@ -11,7 +11,7 @@ const json = (name, value) => write(name, JSON.stringify(value, null, 2) + '\n')
 
 // Until publication, copy only the package files into the new project. This
 // keeps local links reproducible without access to the malt-web checkout.
-const sdk = 'dewebprotocol-studio-sdk-0.0.4.tgz'
+const sdk = 'dewebprotocol-studio-sdk-0.0.5.tgz'
 await mkdir(join(directory, 'vendor'))
 await copyFile(new URL('../vendor/' + sdk, import.meta.url), join(directory, 'vendor', sdk))
 const dev = JSON.parse(await readFile(new URL('../dev/package.json', import.meta.url)))
@@ -85,12 +85,13 @@ function show(label${annotate('string')}, locked${annotate('boolean')}) {
 await write(entry, `import { studio } from '@dewebprotocol/studio-sdk'
 ${render}
 
-let pages = 0
+let pages = 0, expectedRoot = ''
 show('Connecting…', true)
-const stop = studio.subscribe(({ busy, writable }) => {
+const stop = studio.subscribe(({ busy, writable, root }) => {
   const current = studio.data.getCached('pages.json')
   if (typeof current !== 'number' || !Number.isSafeInteger(current)) return show('Invalid counter', true)
   pages = current
+  expectedRoot = root
   show(pages + ' pages · Add one', busy || !writable)
 })
 window.addEventListener('pagehide', event => { if (!event.persisted) stop() })
@@ -98,7 +99,7 @@ window.addEventListener('pagehide', event => { if (!event.persisted) stop() })
 async function add() {
   const alert = document.querySelector('[role=alert]')
   if (alert) alert.textContent = ''
-  try { await studio.data.put('pages.json', pages + 1) }
+  try { await studio.data.put('pages.json', pages + 1, { expectedRoot }) }
   catch (error) { if (alert) alert.textContent = String(error) }
 }
 `)
