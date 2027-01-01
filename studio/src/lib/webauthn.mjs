@@ -29,9 +29,9 @@ export async function loginWithPasskey({ baseURL, signal }) {
   })
 }
 
-export async function createPasskey({ baseURL, name, signal }) {
+export async function createPasskey({ baseURL, expectedAccount, name, signal }) {
   requirePasskeys()
-  const options = await beginPasskeyRegistration({ baseURL, signal })
+  const options = await beginPasskeyRegistration({ baseURL, expectedAccount, signal })
   const credential = await navigator.credentials.create({
     publicKey: creationOptionsFromJSON(options.publicKey),
     signal
@@ -39,6 +39,7 @@ export async function createPasskey({ baseURL, name, signal }) {
   if (!credential) throw new Error('Passkey creation was cancelled')
   return finishPasskeyRegistration({
     baseURL,
+    expectedAccount,
     ceremonyID: options.ceremonyID,
     name,
     credential: attestationToJSON(credential),

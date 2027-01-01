@@ -31,9 +31,9 @@ export default function GoogleAccess({ disabled, account, link = false }) {
         setUnlink('busy')
         try {
           const signal = AbortSignal.timeout(20000)
-          if (!account || (await accountRequest(['profile'], signal))?.user?.id !== account)
+          if (!account || (await accountRequest(['profile'], signal, 'GET', undefined, account))?.user?.id !== account)
             throw new Error('Account changed.')
-          await accountRequest(['profile','google'], signal, 'DELETE')
+          await accountRequest(['profile','google'], signal, 'DELETE', undefined, account)
           setAvailable({...available, linked:false})
         } catch { setUnlink('error') }
       }}>{unlink ? tr('Confirm unlink') : tr('Unlink Google')}</button>

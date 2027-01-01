@@ -6,11 +6,15 @@ export function resource(value) {
 
 // Account operations always use the browser session, never an app credential.
 // Drop error bodies. Even a malformed response may contain a one-time token.
-export async function accountRequest(parts, signal, method = 'GET', body) {
+export async function accountRequest(parts, signal, method = 'GET', body, expectedAccount) {
   const path = '/api/v1/' + parts.map(resource).join('/')
   const response = await fetch(path, {
     method, signal, cache:'no-store', redirect:'error', credentials:'same-origin',
-    ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    headers: {
+      ...(expectedAccount === undefined ? {} : {'X-Malt-Expected-Account':resource(expectedAccount)}),
+      ...(body === undefined ? {} : {'Content-Type':'application/json'})
+    },
+    ...(body === undefined ? {} : {body:JSON.stringify(body)})
   })
   if (!response.ok) throw Object.assign(new Error('Request failed.'), {status:response.status})
   return response.status === 204 ? null : response.json()

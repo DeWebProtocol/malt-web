@@ -42,6 +42,8 @@ it('issues one scoped credential, never renders the secret and confirms revocati
   await settle()
   expect(panel.text()).toContain('Download JSON')
   expect(panel.element.innerHTML).not.toContain(secret)
+  for (const [,options] of requests.mock.calls)
+    expect(options.headers['X-Malt-Expected-Account']).toBe(account)
   expect(requests.mock.calls.find(([,options]) => options.method === 'POST')[1].body)
     .toBe(JSON.stringify({name:'Status',bucket_id:'bk_a',ttl_seconds:3600}))
   await button(panel,'Dismiss').trigger('click')

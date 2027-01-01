@@ -26,13 +26,13 @@ export function useRequest(account, reset) {
     setBusy(true)
     try {
       const check = async () => {
-        if (!account || (await accountRequest(['profile'], signal))?.user?.id !== account)
+        if (!account || (await accountRequest(['profile'], signal, 'GET', undefined, account))?.user?.id !== account)
           throw Object.assign(new Error('Session changed'), {status:401})
         signal.throwIfAborted()
       }
       await check()
       await action(async (path, method, body) => {
-        const data = await accountRequest(path, signal, method, body)
+        const data = await accountRequest(path, signal, method, body, account)
         // A different tab can change cookies while this request is in flight.
         await check()
         return data

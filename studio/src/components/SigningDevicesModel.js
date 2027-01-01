@@ -24,12 +24,12 @@ export function createSigningDevicesModel(props, effects) {
     if (busy.value) return
     busy.value = true
     failure.value = ''
-    const { baseURL, author, tenant } = props
+    const { baseURL, expectedAccount, author, tenant } = props
     const controller = new AbortController()
     pending = controller
     const timeout = setTimeout(() => controller.abort(), 20000)
     try {
-      await operation({ baseURL, author, tenant, signal: controller.signal })
+      await operation({ baseURL, expectedAccount, author, tenant, signal: controller.signal })
     } catch (error) {
       failure.value = controller.signal.aborted ? 'Device request timed out.' : error.message || String(error)
     } finally {

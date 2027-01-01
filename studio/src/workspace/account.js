@@ -406,8 +406,8 @@ export function createAccount(state, actions, lifetime) {
     accountPanel.value = 'profile'
     bucketPickerOpen.value = false
     actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
-    await withProfile('load profile', async ({ baseURL, signal, profile }) => {
-      const nextPasskeys = await fetchPasskeys({ baseURL, signal })
+    await withProfile('load profile', async ({ baseURL, expectedAccount, signal, profile }) => {
+      const nextPasskeys = await fetchPasskeys({ baseURL, expectedAccount, signal })
       const nextAccount = await profile()
       passkeys.value = nextPasskeys
       displayProfile(nextAccount)
@@ -439,11 +439,11 @@ export function createAccount(state, actions, lifetime) {
           assertSessionAccount(identity.value, user, buckets.value)
         }
         const profile = async () => {
-          const user = await fetchAccountProfile({ baseURL: base, signal })
+          const user = await fetchAccountProfile({ baseURL: base, expectedAccount: expected, signal })
           check(user)
           return user
         }
-        await run({ baseURL: base, signal, profile, check })
+        await run({ baseURL: base, expectedAccount: expected, signal, profile, check })
       })
     } catch (err) {
       if (!current()) return
@@ -460,10 +460,10 @@ export function createAccount(state, actions, lifetime) {
   }
 
   async function addPasskey() {
-    await withProfile('create passkey', async ({ baseURL, signal, profile }) => {
+    await withProfile('create passkey', async ({ baseURL, expectedAccount, signal, profile }) => {
       await profile()
-      await createPasskey({ baseURL, name: passkeyName.value || 'Passkey', signal })
-      const refreshed = await fetchPasskeys({ baseURL, signal })
+      await createPasskey({ baseURL, expectedAccount, name: passkeyName.value || 'Passkey', signal })
+      const refreshed = await fetchPasskeys({ baseURL, expectedAccount, signal })
       await profile()
       passkeyName.value = ''
       passkeys.value = refreshed
@@ -472,9 +472,9 @@ export function createAccount(state, actions, lifetime) {
 
   async function removePasskey(passkey) {
     if (!passkey?.id) return
-    await withProfile('delete passkey', async ({ baseURL, signal, profile }) => {
+    await withProfile('delete passkey', async ({ baseURL, expectedAccount, signal, profile }) => {
       await profile()
-      await deletePasskey({ baseURL, passkeyID: passkey.id, signal })
+      await deletePasskey({ baseURL, expectedAccount, passkeyID: passkey.id, signal })
       await profile()
       passkeys.value = passkeys.value.filter(candidate => candidate.id !== passkey.id)
     })
@@ -482,9 +482,9 @@ export function createAccount(state, actions, lifetime) {
 
   async function saveProfile() {
     const displayName = profileDraft.value.display_name
-    await withProfile('update profile', async ({ baseURL, signal, profile, check }) => {
+    await withProfile('update profile', async ({ baseURL, expectedAccount, signal, profile, check }) => {
       await profile()
-      const updated = await updateAccountProfile({ baseURL, displayName, signal })
+      const updated = await updateAccountProfile({ baseURL, expectedAccount, displayName, signal })
       check(updated)
       displayProfile(updated)
     })

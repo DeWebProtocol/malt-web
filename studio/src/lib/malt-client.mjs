@@ -161,15 +161,16 @@ export async function finishPasskeyLogin({ baseURL, ceremonyID, credential, sign
   return validateAuthSession(await readJSONResponse(response))
 }
 
-export async function beginPasskeyRegistration({ baseURL, signal }) {
+export async function beginPasskeyRegistration({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'auth', 'passkeys', 'register', 'options'])
   assertSecureCredentialURL(url)
-  const response = await fetch(url, gatewayRequestOptions(url, '', { method: 'POST', signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'POST', signal }))
   return validatePasskeyOptions(await readJSONResponse(response))
 }
 
 export async function finishPasskeyRegistration({
   baseURL,
+  expectedAccount,
   ceremonyID,
   name,
   credential,
@@ -178,6 +179,7 @@ export async function finishPasskeyRegistration({
   const url = buildGatewayURL(baseURL, ['v1', 'auth', 'passkeys', 'register'])
   assertSecureCredentialURL(url)
   const response = await fetch(url, gatewayRequestOptions(url, '', {
+    expectedAccount,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -194,9 +196,9 @@ export async function finishPasskeyRegistration({
   return value.passkey
 }
 
-export async function fetchPasskeys({ baseURL, signal }) {
+export async function fetchPasskeys({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'passkeys'])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal }))
   const value = await readJSONResponse(response)
   if (!Array.isArray(value?.passkeys)) throw new Error('gateway returned an invalid passkey list')
   return value.passkeys.map((passkey) => {
@@ -211,17 +213,18 @@ async function profileRequest(baseURL, segments, options) {
   return readJSONResponse(response)
 }
 
-export async function listAppSubmissions({ baseURL, queue, before, signal }) {
+export async function listAppSubmissions({ baseURL, expectedAccount, queue, before, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', queue ? 'admin' : 'profile', 'app-submissions'])
   if (queue) url.searchParams.set('queue', queue)
   if (before) url.searchParams.set('before', before)
-  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { signal })))
+  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal })))
   if (!Array.isArray(page.submissions)) throw new Error('Submission list unavailable.')
   return page
 }
 
-export async function submitApp({ baseURL, repository, signal }) {
+export async function submitApp({ baseURL, expectedAccount, repository, signal }) {
   return profileRequest(baseURL, ['app-submissions'], {
+    expectedAccount,
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository }), signal
   })
 }
@@ -242,17 +245,18 @@ async function checkedSigningKey(key) {
   return key
 }
 
-export async function fetchSigningKeys({ baseURL, author, signal }) {
-  const data = await profileRequest(baseURL, ['signing-keys'], { signal })
+export async function fetchSigningKeys({ baseURL, expectedAccount, author, signal }) {
+  const data = await profileRequest(baseURL, ['signing-keys'], { expectedAccount, signal })
   if (!author || data.author !== author || !Array.isArray(data.keys)) throw new Error('Unexpected signing key list')
   return Promise.all(data.keys.map(checkedSigningKey))
 }
 
-export async function labelSigningKey({ baseURL, author, signal, name, format, public_key }) {
+export async function labelSigningKey({ baseURL, expectedAccount, author, signal, name, format, public_key }) {
   const id = await signingKeyID(format, public_key)
   const label = name.trim()
   if (!author || !label) throw new Error('A device name is required')
   const key = await checkedSigningKey(await profileRequest(baseURL, ['signing-keys'], {
+    expectedAccount,
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
     body: JSON.stringify({ author, format, public_key, name: label })
   }))
@@ -260,16 +264,16 @@ export async function labelSigningKey({ baseURL, author, signal, name, format, p
   return key
 }
 
-export async function unlabelSigningKey({ baseURL, author, id, signal }) {
+export async function unlabelSigningKey({ baseURL, expectedAccount, author, id, signal }) {
   if (!/^key_[a-zA-Z0-9_-]{43}$/.test(id)) throw new Error('Invalid signing key ID')
   if (!author) throw new Error('Missing signing key owner')
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'signing-keys', id])
   url.searchParams.set('author', author)
-  await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { method: 'DELETE', signal })))
+  await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'DELETE', signal })))
 }
 
-export async function fetchLoginDevices({ baseURL, author, tenant, signal }) {
-  const { devices } = await profileRequest(baseURL, ['devices'], { signal })
+export async function fetchLoginDevices({ baseURL, expectedAccount, author, tenant, signal }) {
+  const { devices } = await profileRequest(baseURL, ['devices'], { expectedAccount, signal })
   if (devices === null) return []
   if (!Array.isArray(devices)) throw new Error('Unexpected login device list')
   return Promise.all(devices.map(async device => {
@@ -280,16 +284,16 @@ export async function fetchLoginDevices({ baseURL, author, tenant, signal }) {
   }))
 }
 
-export async function revokeLoginDevice({ baseURL, id, signal }) {
+export async function revokeLoginDevice({ baseURL, expectedAccount, id, signal }) {
   if (!id) throw new Error('Device ID is required')
-  await profileRequest(baseURL, ['devices', id], { method: 'DELETE', signal })
+  await profileRequest(baseURL, ['devices', id], { expectedAccount, method: 'DELETE', signal })
 }
 
-export async function deletePasskey({ baseURL, passkeyID, signal }) {
+export async function deletePasskey({ baseURL, expectedAccount, passkeyID, signal }) {
   const selected = String(passkeyID || '').trim()
   if (!selected) throw new Error('passkey ID is required')
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'passkeys', selected])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { method: 'DELETE', signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'DELETE', signal }))
   await readJSONResponse(response)
 }
 
@@ -313,15 +317,16 @@ function validatePasskeyOptions(value) {
   return { ceremonyID: value.ceremony_id, publicKey: value.publicKey }
 }
 
-export async function fetchAccountProfile({ baseURL, signal }) {
+export async function fetchAccountProfile({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile'])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal }))
   return validateAccountUser((await readJSONResponse(response)).user)
 }
 
-export async function updateAccountProfile({ baseURL, displayName, signal }) {
+export async function updateAccountProfile({ baseURL, expectedAccount, displayName, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile'])
   const response = await fetch(url, gatewayRequestOptions(url, '', {
+    expectedAccount,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ display_name: String(displayName || '').trim() }),
@@ -2896,11 +2901,17 @@ function gatewayHeaders(apiKey, values = {}) {
 
 function gatewayRequestOptions(url, apiKey, options = {}) {
 	const token = String(apiKey || '').trim()
-	const { headers = {}, ...rest } = options
-	if (token) assertSecureCredentialURL(url)
+	const { headers = {}, expectedAccount, ...rest } = options
+  const boundHeaders = gatewayHeaders(token, headers)
+  if (expectedAccount !== undefined) {
+    if (token || typeof expectedAccount !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(expectedAccount))
+      throw new Error('Invalid account binding')
+    boundHeaders['X-Malt-Expected-Account'] = expectedAccount
+  }
+  if (token) assertSecureCredentialURL(url)
   return {
 		...rest,
-		headers: gatewayHeaders(token, headers),
+		headers: boundHeaders,
     credentials: token ? 'omit' : 'include',
     redirect: 'error',
     cache: 'no-store'

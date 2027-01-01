@@ -106,7 +106,7 @@ export default function Submissions({ baseURL, account, admin = false, onClose }
   }
 
   function load(before) {
-    return run('loading', signal => listAppSubmissions({ baseURL, queue, before, signal }),
+    return run('loading', signal => listAppSubmissions({ baseURL, expectedAccount: queue ? undefined : account.id, queue, before, signal }),
       result => setPage(previous => before
         ? { ...result, submissions: [...previous.submissions, ...result.submissions] } : result))
   }
@@ -120,7 +120,7 @@ export default function Submissions({ baseURL, account, admin = false, onClose }
   function submit(event) {
     event.preventDefault()
     if (busy || !repository.trim()) return
-    run('submitting', signal => submitApp({ baseURL, repository: repository.trim(), signal }), ({ submission }) => {
+    run('submitting', signal => submitApp({ baseURL, expectedAccount: account.id, repository: repository.trim(), signal }), ({ submission }) => {
       setRepository('')
       setPage(previous => ({ next: previous?.next, submissions: [submission, ...(previous?.submissions ?? [])] }))
       setMessage(submission.proposal.manifest.name + ' submitted for review.')

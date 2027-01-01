@@ -2969,6 +2969,10 @@ describe('managed MALT app Bucket login', () => {
     await wrapper.get('.malt-app__profile-form input[autocomplete="name"]').setValue('Another name')
     await wrapper.model.saveProfile()
     expect(wrapper.model.account.display_name).toBe('Another name')
+    for (const {url, options} of requests) {
+      if (url.pathname === '/api/v1/profile/passkeys' || options.method === 'PATCH')
+        expect(options.headers['X-Malt-Expected-Account']).toBe('user-1')
+    }
     expect(requests.filter(r => r.options.method === 'PATCH')).toHaveLength(1)
   })
 

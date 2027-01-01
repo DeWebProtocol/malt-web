@@ -120,6 +120,7 @@ export default observer(function AccountSettings({ model }) {
               key={model.activeProfile + '-' + model.providerChoice}
               publicKey={model.selectedPublicKey}
               baseURL={model.baseURL}
+              expectedAccount={model.account?.id}
               author={model.identity.principal_id}
               tenant={model.identity.tenant_id}
               disabled={model.interactionBusy}
