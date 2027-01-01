@@ -62,6 +62,9 @@ jobs:
       - run: npm run setup
       - run: npm test
       - run: npm run build
+      - name: Review Agent proposals in the packaged Todo sandbox
+        working-directory: studio
+        run: node --test tests/browser/todo-agent.mjs
       - name: Recompute directory Roots and stage only verified catalog entries
         run: node ../scripts/studio-catalog.mjs dist "$RUNNER_TEMP/verified-apps"
       - uses: actions/upload-artifact@v4

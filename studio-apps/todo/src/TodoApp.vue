@@ -539,7 +539,7 @@ function pathLabel(t) {
             <small>{{ tree.leaves.filter(t => !t.done && t.listId === list.id).length }}</small>
           </button>
           <AgentReview v-if="props.root && baseId && writable && !editor && !dirty && !busy && !failure"
-            :state="state" :root="props.root" :base-id="baseId" @open="openTask" />
+            :state="state" :locale="text.lang" :root="props.root" :base-id="baseId" @open="openTask" />
         </nav>
         <section class="board" ref="board">
           <div class="sync" role="status">{{ failure ? text.failed : dirty ? (returnAfterSave ? text.returning : text.saving) : status || (!writable ? text.readOnly : '') }}</div>

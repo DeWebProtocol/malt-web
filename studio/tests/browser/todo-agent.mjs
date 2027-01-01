@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { chromium } from 'playwright-core'
+import { build } from 'vite'
+import { parseRelease } from '../../../studio-apps/release.mjs'
+
+// Run after studio-apps builds its catalog. Exercise the actual packaged app,
+// opaque origin, bootstrap, CSP, SDK and review controls together.
+test('a proposal locates a task without writing through the sandbox', { timeout: 60000 }, async t => {
+  const dir = '../studio-apps/dist/'
+  const catalog = JSON.parse(await readFile(dir + 'catalog.json', 'utf8'))
+  const entry = catalog.apps.find(item => item.manifest.id === 'studio.todo')
+  const { pkg } = parseRelease(await readFile(dir + entry.file))
+  const result = await build({
+    configFile: false, logLevel: 'error',
+    build: { write: false, lib: { entry: 'src/apps/sandbox.js', formats: ['iife'], name: 'Sandbox' } }
+  })
+  const { output } = Array.isArray(result) ? result[0] : result
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' })
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(6000)
+  const failures = []
+  page.on('pageerror', e => failures.push(e.message))
+  await page.route('**/*', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><style>iframe{width:100%;height:680px}</style>'
+  }))
+  await page.goto('https://studio.example.test/')
+  await page.addScriptTag({ content: output[0].code })
+  const task = { id: 'project', title: 'Project', listId: 'demo', parentId: null,
+    description: '', priority: 2, completed: false, dueDate: null, order: 0 }
+  const snapshot = {
+    type: 'sync', name: 'Fixture', root: entry.root, baseId: 'one', writable: true, locale: 'en',
+    records: {
+      'lists.json': [{ id: 'inbox', name: 'Inbox' }, { id: 'demo', name: 'Demo' }],
+      'tasks/project.json': task,
+      'tasks/a.json': { ...task, id: 'a', title: 'Review me', parentId: task.id, order: 1 }
+    }
+  }
+  await page.evaluate(({ pkg, snapshot }) => {
+    const frame = document.createElement('iframe')
+    frame.sandbox = 'allow-scripts'
+    const { documentSource, nonce } = window.Sandbox.sandboxDocument({ pkg })
+    window.commits = []
+    window.addEventListener('message', event => {
+      if (event.source !== frame.contentWindow || event.data !== nonce) return
+      window.port = event.ports[0]
+      window.port.onmessage = ({ data }) => {
+        if (data.type === 'commit') window.commits.push(data)
+      }
+      window.port.postMessage(snapshot)
+    })
+    frame.srcdoc = documentSource
+    document.body.append(frame)
+  }, { pkg, snapshot })
+  const app = page.frameLocator('iframe')
+  const button = name => app.getByRole('button', { name, exact: true })
+  const dialog = app.getByRole('dialog', { name: 'Check completion proposal' })
+  const proposal = { action: 'complete', app: 'studio.todo', bucket_id: 'bucket_demo', expected: false,
+    project: 'project', request: '22334455-0000-0000-0000-000000000000', root: entry.root, task: 'a' }
+  await button('Review Agent proposal').click()
+  assert.ok(await button('Check').isDisabled())
+  await dialog.getByRole('textbox').fill(JSON.stringify({ ...proposal, root: 'stale' }))
+  await button('Check').click()
+  await dialog.getByRole('alert').waitFor()
+  await dialog.getByRole('textbox').fill(JSON.stringify(proposal))
+  await button('Check').click()
+  await dialog.getByText('bucket_demo').waitFor()
+  assert.equal(await dialog.getByRole('alert').count(), 0)
+  await page.evaluate(data => window.port.postMessage(data), { ...snapshot, baseId: 'two' })
+  await dialog.waitFor({ state: 'hidden' })
+  await button('Review Agent proposal').click()
+  await dialog.getByRole('textbox').fill(JSON.stringify(proposal))
+  await button('Check').click()
+  await button('Open task').click()
+  await app.getByRole('heading', { name: 'Review me', exact: true }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.commits), [])
+  await button('标记完成').click()
+  await page.waitForFunction(() => window.commits.length > 0)
+  const [commit] = await page.evaluate(() => window.commits)
+  assert.equal(commit.baseId, 'two')
+  assert.equal(commit.root, entry.root)
+  assert.deepEqual(commit.changes.filter(change => change.path.startsWith('tasks/')).map(c => c.path), ['tasks/a.json'])
+  assert.equal(commit.changes.find(change => change.path === 'tasks/a.json').value.completed, true)
+  assert.deepEqual(failures, [])
+})
