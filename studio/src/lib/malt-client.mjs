@@ -2,6 +2,7 @@ import { watchHead, readHeadEvents } from '@dewebprotocol/malt/sync'
 import { browserDeviceName, signingKeyID, signPush, verifyCommit } from './commit-signing.mjs'
 import { authenticationBatchShape, writerTransactionID } from './authentication-batch.mjs'
 import { authenticationLocation, readAuthenticatedContent } from './authenticated-unixfs.mjs'
+import { inlineRawBytes, inlineRawTarget } from './inline-raw.mjs'
 import { resolveWriterBinding } from './writer-lookup.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
@@ -730,6 +731,7 @@ function validateBucketView(value) {
 	if (value.encryption !== undefined && !['','e2ee'].includes(value.encryption)) throw new Error('Unknown Bucket encryption mode')
 	const bucket = {
 		...(value.encryption ? {encryption:value.encryption} : {}),
+		...(value.inline_raw === true && !value.encryption ? { inline_raw: true } : {}),
 		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
 		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true,
 			...(value.open_snapshot === true ? { open_snapshot: true } : {}) } : {}),
@@ -1484,6 +1486,7 @@ function sameBucketScope(left, right) {
 
 export async function uploadUnixFSPayloads({
 	inline = false,
+	inlineRaw = false,
 	baseURL,
 	bucketID,
 	contentCache,
@@ -1512,11 +1515,13 @@ export async function uploadUnixFSPayloads({
 		return Promise.all(selectedFiles.map(async ({ path, file }) => {
 			signal?.throwIfAborted()
 			const inlineBytes = new Uint8Array(await file.arrayBuffer())
-			const payloadCID = CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
+			const payloadCID = inlineRawTarget(inlineBytes, inlineRaw) ??
+				CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
 			return Object.freeze({ path, payloadCID, inlineBytes })
 		}))
 	}
 	const uploaded = await uploadPayloadFiles({
+		inlineRaw,
 		baseURL,
 		bucketID,
 		remember: contentCache?.captureUploads({ baseURL, bucketID }),
@@ -1531,6 +1536,7 @@ export async function uploadUnixFSPayloads({
 }
 
 export async function uploadUnixFSFiles({
+	inlineRaw = false,
 	baseURL,
 	root,
 	files,
@@ -1592,6 +1598,7 @@ export async function uploadUnixFSFiles({
 	)
 	const payloadsPromise = stopOnFailure((async () => {
 		const payloads = await uploadPayloadFiles({
+			inlineRaw,
 			baseURL,
 			bucketID,
 			layout,
@@ -1669,6 +1676,7 @@ export class UnixFSWriteConflict extends Error {
 }
 
 export async function materializeUnixFSWriteIntents({
+	inlineRaw = false,
 	commitTransaction,
 	baseURL,
 	root,
@@ -1686,6 +1694,19 @@ export async function materializeUnixFSWriteIntents({
 }) {
 	const selectedLayout = normalizeUnixFSLayout(layout)
 	const selectedIntents = Array.from(intents || []).map(normalizeUnixFSWriteIntent)
+	// Recheck live support at the queue boundary. Atomic inlineBytes are
+	// transaction staging buffers, independent of the Map representation.
+	const inlineBlocks = new Map()
+	for (const { payloadCID, inlineBytes } of selectedIntents) {
+		if (!payloadCID) continue
+		if (inlineRawBytes(payloadCID)) {
+			if (inlineRaw !== true) throw new Error('Bucket does not support inline files')
+			if (inlineBytes && inlineRawTarget(inlineBytes, true) !== payloadCID)
+				throw new Error('Inline file changed after queueing')
+		} else if (inlineBytes) {
+			inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
+		}
+	}
 	if (selectedIntents.length === 0) throw new Error('at least one queued write intent is required')
 	const incremental = String(root || '').trim()
 		? await loadIncrementalTree({
@@ -1733,10 +1754,6 @@ export async function materializeUnixFSWriteIntents({
 		default:
 			throw new Error(`unsupported queued write intent ${JSON.stringify(intent.kind)}`)
 		}
-	}
-	const inlineBlocks = new Map()
-	for (const { payloadCID, inlineBytes } of selectedIntents) {
-		if (inlineBytes) inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
 	}
 	const materialized = await materializeUnixFSTree({
 		commitTransaction,
@@ -1950,6 +1967,7 @@ export async function resolveUnixFSPathType({
 
 
 async function uploadPayloadFiles({
+	inlineRaw,
 	baseURL,
 	bucketID,
 	remember,
@@ -1999,7 +2017,7 @@ async function uploadPayloadFiles({
 		})
 		for (const [index, cid] of cids.entries()) {
 			remember?.(cid, batch[index].bytes)
-			uploaded.push({ path: batch[index].path, payloadCID: cid })
+			uploaded[batch[index].index] = { path: batch[index].path, payloadCID: cid }
 		}
 	}
 
@@ -2024,6 +2042,11 @@ async function uploadPayloadFiles({
 		onPhase?.({ phase: 'reading-file', kind: 'file', ...progress })
 		const bytes = new Uint8Array(await item.file.arrayBuffer())
 		onProgress?.(progress)
+		const target = inlineRawTarget(bytes, inlineRaw)
+		if (target) {
+			uploaded[index] = { path: item.path, payloadCID: target }
+			continue
+		}
 		if (bytes.byteLength > maxCASPutBatchDecodedBytes) {
 			throw new Error(`upload file ${JSON.stringify(item.path)} exceeds 64 MiB`)
 		}

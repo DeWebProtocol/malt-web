@@ -1,3 +1,4 @@
+import { inlineRawBytes } from '../lib/inline-raw.mjs'
 import { validateLock } from '../../../studio-apps/format.mjs'
 import { bucketCanOpen, fetchBranchCommit, fetchBucketOpening, fetchBucketRefs, readContentBlob } from '../lib/malt-client.mjs'
 import { verifyAuthenticatedContent } from '../lib/authenticated-unixfs.mjs'
@@ -35,7 +36,7 @@ async function readBinding(bucket, access, withVerifier) {
     const verified = await verifyGraph(graph, request, createReleaseWriter, access.signal)
     const binding = verified.resolve(request)
     if (binding?.targetKind !== 'raw') return
-    const bytes = verified.blocks.get(binding.payload)
+    const bytes = inlineRawBytes(binding.payload) ?? verified.blocks.get(binding.payload)
     if (!bytes) throw new Error('Missing app binding block')
     return bytes
   }
