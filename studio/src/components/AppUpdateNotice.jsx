@@ -48,6 +48,10 @@ const Update = observer(function Update({ model }) {
   return (
     <aside className="app-update" role="status">
       <strong><AppIcon app={update} />{name} {version} {zh ? '可以升级了' : 'is available'}</strong>
+      <p className="release-scope">
+        <bdi>{model.selectedBucket.name}</bdi> · {current.publisherId} · {current.pkg.manifest.version} → {version}
+        {' · '}{zh ? '数据版本' : 'Data version'} {update.manifest.dataVersion}
+      </p>
       {update.releaseNotes ? <p className="release-notes">{update.releaseNotes}</p> : null}
       <p>{zh ? '更新对整个 Bucket 生效。应用将重新打开并保留现有数据。'
         : 'This updates the app for everyone using this Bucket. Your data stays in place.'}</p>

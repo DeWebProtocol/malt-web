@@ -4941,6 +4941,8 @@ describe('managed MALT app Bucket login', () => {
     const update = await storeWithUpdate()
     const app = wrapper.model
     expect(wrapper.get('.app-update').text()).toContain('Tally 0.0.10')
+    expect(wrapper.get('.release-scope').text()).toContain(app.selectedBucket.name)
+    expect(wrapper.get('.release-scope').text()).toContain('studio · 0.0.9 → 0.0.10 · Data version 1')
     app.appEditing = true
     await flushPromises()
     expect(wrapper.find('.app-update').exists()).toBe(false)
@@ -4959,6 +4961,7 @@ describe('managed MALT app Bucket login', () => {
     expect(JSON.parse(await files[0].file.text())).toEqual({
       id: update.manifest.id, version: '0.0.10', root: update.root
     })
+    expect(Object.keys(localStorage).some(key => key.startsWith('studio.app:') && key.includes(update.root))).toBe(false)
     gatewayState.files['app.json'] = await files[0].file.text()
     push.resolve({ status: 'fast_forward', head: {
       ...populatedHead('bkt_store-update'), revision: 4, commit_id: 'commit-4', root: candidateCID
@@ -4967,6 +4970,17 @@ describe('managed MALT app Bucket login', () => {
     expect(app.appSession.approved).toBe(true)
     expect(app.appSession.records['count.json']).toBe(7)
     expect(wrapper.find('.app-update').exists()).toBe(false)
+  })
+
+  it('does not pre-approve a release after an interrupted publication', async () => {
+    const update = await storeWithUpdate()
+    const current = wrapper.model.appSession
+    gatewayState.pushResult = () => { throw new Error('Connection lost') }
+    await wrapper.get('.app-update .primary').trigger('click')
+    await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.model.appInstalling).toBe(false))
+    expect(wrapper.model.appSession).toBe(current)
+    expect(Object.keys(localStorage).some(key => key.startsWith('studio.app:') && key.includes(update.root))).toBe(false)
   })
 
   it('keeps the installed app when a suggested release is revoked, and allows deferring the notice', async () => {

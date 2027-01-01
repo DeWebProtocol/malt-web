@@ -358,7 +358,6 @@ export function createApplications(state, actions, lifetime, effects) {
         throw new Error('Bucket changed')
       if (update && (appEditing.value || !appWritable.value || state.newerHeadAvailable.value))
         throw new Error('Finish editing at the current Bucket head before updating.')
-      if (release) approvals.grant(context.scope, approvalIdentity(verified))
       // Uploads and a second session prompt may yield before queue admission.
       // A newly observed remote head is handled by the normal conflict path.
       const guard = () => {
@@ -374,8 +373,22 @@ export function createApplications(state, actions, lifetime, effects) {
         }
       }
       guard()
+      const priorResult = state.uploadResult.value
       await actions.uploadWriteIntents({ ...context, atomic: true, guard }, files, deletions)
-      if (release) await lifetime.writeIntentDrainPromise
+      if (release) {
+        await lifetime.writeIntentDrainPromise
+        const published = state.uploadResult.value
+        if (epoch !== lifetime.workspaceEpoch || !actions.bucketScopeIsCurrent(context.scope) ||
+            published === priorResult || !published?.selected || !published.gatewayPush || published.baseRoot !== context.root ||
+            published.mainRoot !== root.value || published.gatewayPush.status === 'branched') return
+        // Only the exact verified release gets launch consent. An interrupted
+        // or conflicting update must not pre-authorize a later installation.
+        const digest = approvalIdentity(verified)
+        approvals.grant(context.scope, digest)
+        const opened = appSession.value
+        if (opened?.root === published.mainRoot && approvalIdentity(opened) === digest && !opened.approved)
+          appSession.value = { ...opened, approved: true }
+      }
     } catch (err) {
       if (epoch === lifetime.workspaceEpoch && !release) error.value = 'Could not save app data. ' + err.message
       throw err
