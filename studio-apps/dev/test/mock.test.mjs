@@ -60,3 +60,26 @@ test('the development plugin only runs in serve mode on a loopback host', async 
   assert.match(tags[0].children, /@layer studio/)
   assert.match(tags[1].children, /studio-mock-ready/)
 })
+
+test('the mock requires an explicit, revocable foreground grant and excludes previews', async t => {
+  const store = { read: () => initialState() }
+  for (const writable of [true, false]) {
+    const messages = []
+    const port = { postMessage: m => messages.push(m), close() {} }
+    let enabled = false
+    const host = attachMock(port, {
+      store, writable, remindersEnabled: () => enabled, notify: text => text === 'Hi'
+    })
+    t.after(() => host.close())
+    await host.refresh()
+    assert.equal(messages.at(-1).foregroundNotifications, false)
+    enabled = true
+    host.sync()
+    assert.equal(messages.at(-1).foregroundNotifications, writable)
+    port.onmessage({ data: { type: 'notify', id: 'n', text: 'Hi' } })
+    assert.equal(messages.at(-1).shown, writable)
+    enabled = false
+    host.sync()
+    assert.equal(messages.at(-1).foregroundNotifications, false)
+  }
+})

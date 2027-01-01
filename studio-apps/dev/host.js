@@ -42,6 +42,21 @@ async function start() {
   const store = await openStore(id)
   const changes = new BroadcastChannel('studio-mock:' + id)
   let client
+  const reminders = document.querySelector('input')
+  const output = document.querySelector('output')
+  reminders.disabled = preview
+  let timer
+  function clearReminder() {
+    clearTimeout(timer)
+    output.textContent = ''
+  }
+  reminders.onchange = () => {
+    clearReminder()
+    client?.sync()
+  }
+  document.addEventListener('visibilitychange', clearReminder)
+  document.addEventListener('focusin', clearReminder)
+  window.addEventListener('blur', clearReminder)
   let editing = false
   let queued = false
   function notify() {
@@ -55,9 +70,19 @@ async function start() {
     if (event.origin !== location.origin || event.source !== frame.contentWindow ||
         event.data !== 'studio-mock-ready' || !event.ports[0]) return
     client?.close()
+    clearReminder()
+    reminders.checked = false
     editing = queued = false
     client = attachMock(event.ports[0], {
       name, store, initial, writable: !preview,
+      remindersEnabled: () => reminders.checked,
+      notify(text) {
+        if (document.visibilityState !== 'visible' || !document.hasFocus() || document.activeElement !== frame) return false
+        clearReminder()
+        output.textContent = name + ' · ' + text
+        timer = setTimeout(clearReminder, 6000)
+        return true
+      },
       onCommit: () => changes.postMessage('change'),
       onEditing(value) {
         editing = value

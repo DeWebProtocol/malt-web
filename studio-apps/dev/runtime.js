@@ -23,7 +23,8 @@ export function capabilities(state, adapter) {
     'data.read': readable,
     'data.write': readable && state.writable === true && typeof adapter.commit === 'function',
     'session.editing': readable && typeof adapter.editing === 'function',
-    'links.confirm': readable && typeof adapter.confirmLink === 'function'
+    'links.confirm': readable && typeof adapter.confirmLink === 'function',
+    'notifications.foreground': readable && state.foregroundNotifications === true && typeof adapter.notify === 'function'
   }
 }
 
@@ -68,7 +69,8 @@ export function attachRuntime(port, adapter) {
       status,
       busy: Boolean(state.busy || saving),
       writable: grants['data.write'],
-      externalLinks: grants['links.confirm']
+      externalLinks: grants['links.confirm'],
+      foregroundNotifications: grants['notifications.foreground']
     }
     if (root !== lastRoot) message.records = records
     send(message)
@@ -134,7 +136,29 @@ export function attachRuntime(port, adapter) {
     adapter.editing(data.value && grants['data.write'])
   }
 
+  let previousNotice = ''
+  let deliveredAt = -Infinity
+  function notify(data, state, grants) {
+    if (!validId(data.id)) return
+    const reply = (shown) => send({ type: 'notificationResult', id: data.id, shown })
+    if (!grants['notifications.foreground'] || !hasFields(data, ['id', 'type', 'text']) ||
+        typeof data.text !== 'string' || data.text.length > 180 || !data.text.trim() ||
+        /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u.test(data.text)) return reply(false)
+    const text = data.text.trim()
+    const now = performance.now()
+    if (now - deliveredAt < (previousNotice === text ? 60000 : 10000)) return reply(false)
+    try {
+      if (adapter.notify(text) !== true) return reply(false)
+      previousNotice = text
+      deliveredAt = now
+      reply(true)
+    } catch {
+      reply(false)
+    }
+  }
+
   const commands = new Map([
+    ['notify', notify],
     ['commit', commit],
     ['editing', editing],
     ['openExternal', openExternal]

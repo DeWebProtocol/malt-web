@@ -159,3 +159,42 @@ describe('Studio capabilities', () => {
     expect(messages).toHaveLength(count)
   })
 })
+
+it('bounds plain text reminders, rechecks grants and coalesces duplicates', () => {
+  const { adapter, state, messages, sync, send } = launch()
+  const request = { type: 'notify', id: '1', text: ' Due soon ' }
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+  try {
+    adapter.notify = vi.fn(() => true)
+    send(request)
+    expect(messages.at(-1)).toEqual({ type: 'notificationResult', id: '1', shown: false })
+    state.foregroundNotifications = true
+    sync()
+    expect(messages.at(-1).foregroundNotifications).toBe(true)
+    for (const malformed of [{ text: ' ' }, { text: 'a'.repeat(181) }, { text: '\na' }, { href: 'https://example.org' }]) {
+      send({ ...request, ...malformed })
+      expect(messages.at(-1).shown).toBe(false)
+    }
+    expect(adapter.notify).not.toHaveBeenCalled()
+    adapter.notify.mockReturnValueOnce(false)
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    send(request)
+    expect(adapter.notify).toHaveBeenLastCalledWith('Due soon')
+    expect(messages.at(-1).shown).toBe(true)
+    send({ ...request, text: 'Other' })
+    expect(messages.at(-1).shown).toBe(false)
+    now.mockReturnValue(11000)
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    now.mockReturnValue(60000)
+    state.foregroundNotifications = false
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    state.foregroundNotifications = true
+    send(request)
+    expect(messages.at(-1).shown).toBe(true)
+  } finally {
+    now.mockRestore()
+  }
+})

@@ -1,4 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import ConsoleIcon from './ConsoleIcon.jsx'
 import { attachRuntime } from '../../../studio-apps/dev/runtime.js'
 import { bindSandbox, externalDestination, sandboxDocument } from '../apps/sandbox.js'
 import { appSnapshot, canLaunch } from '../apps/access.js'
@@ -45,15 +47,46 @@ function ApplicationFrame({ host, onBlocked }) {
   const current = useRef(host)
   const [source] = useState(() => sandboxDocument(host.session))
   const [link, setLink] = useState(null)
+  const [toolbar, setToolbar] = useState(null)
+  const [enabled, setEnabled] = useState(false)
+  const allowed = useRef(false)
+  const [reminder, setReminder] = useState('')
+
+  useLayoutEffect(() => {
+    setToolbar(document.getElementById('app-reminders'))
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!reminder) return
+    const clear = () => setReminder('')
+    const timer = setTimeout(clear, 6000)
+    document.addEventListener('visibilitychange', clear)
+    document.addEventListener('focusin', clear)
+    window.addEventListener('blur', clear)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', clear)
+      document.removeEventListener('focusin', clear)
+      window.removeEventListener('blur', clear)
+    }
+  }, [reminder])
 
   useLayoutEffect(() => {
     current.current = host
+    allowed.current = enabled && host.session.source === 'store'
+    if (!allowed.current) setReminder('')
     binding.current?.sync()
-  }, [host])
+  }, [host, enabled])
 
   useLayoutEffect(() => {
     const adapter = {
-      snapshot: () => appSnapshot(current.current),
+      snapshot: () => ({ ...appSnapshot(current.current), foregroundNotifications: allowed.current }),
+      notify(text) {
+        if (!allowed.current || document.visibilityState !== 'visible' ||
+            !document.hasFocus() || document.activeElement !== frame.current) return false
+        setReminder(text)
+        return true
+      },
       editing: (value) => current.current.onEditing?.(value),
       commit: (message, { session }, signal) => current.current.commit({ ...message, root: session.root }, session, signal),
       confirmLink(destination, signal) {
@@ -85,6 +118,20 @@ function ApplicationFrame({ host, onBlocked }) {
 
   return (
     <>
+      {toolbar && createPortal(
+        <button className="icon-tool" type="button" aria-pressed={enabled}
+          aria-label="Foreground reminders for this session"
+          title={enabled ? 'Turn off foreground reminders' : 'Allow reminders while this app is in focus'}
+          onClick={() => setEnabled(!enabled)}>
+          <ConsoleIcon name="bell" size={19} />
+        </button>, toolbar
+      )}
+      {reminder && (
+        <aside className="app-reminder" role="status">
+          <strong>{host.session.pkg.manifest.name}</strong>
+          <bdi>{reminder}</bdi>
+        </aside>
+      )}
       <iframe
         ref={frame}
         className="studio-app-frame"

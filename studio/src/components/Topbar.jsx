@@ -37,6 +37,7 @@ export default observer(function Topbar({ model }) {
         ) : null}
       </div>
       <div className="user-tools">
+        {app?.approved && app.source === 'store' ? <span id="app-reminders" /> : null}
         {app && app.source !== 'local' ? (
           <button
             type="button"
