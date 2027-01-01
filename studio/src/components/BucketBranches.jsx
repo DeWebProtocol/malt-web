@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
@@ -6,6 +7,7 @@ import { useModel } from '../state/store.js'
 import { createBucketBranchesModel } from './BucketBranchesModel.js'
 
 export default observer(function BucketBranches(props) {
+  const tr = useText()
   const model = useModel(createBucketBranchesModel, props)
   return (
     <>
@@ -251,7 +253,7 @@ export default observer(function BucketBranches(props) {
             ) : null}
             {model.commit ? (
               <div data-bucketbranches="" className="changes-heading">
-                <h4 data-bucketbranches="">{model.latest ? 'Latest version' : 'Version history'}</h4>
+                <h4 data-bucketbranches="">{model.latest ? tr('Latest version') : tr('Version history')}</h4>
                 {model.selected?.kind !== 'main' && model.main && props.writable ? (
                   <label data-bucketbranches="">
                     <input
@@ -305,7 +307,7 @@ export default observer(function BucketBranches(props) {
                       <div data-bucketbranches="" className="delta-progress">
                         <span data-bucketbranches="" role="status">{model.progress}</span>
                         <button data-bucketbranches="" type="button"
-                          onClick={() => model.toggleVersion(version, model.compareMain)}>Cancel</button>
+                          onClick={() => model.toggleVersion(version, model.compareMain)}>{tr('Cancel')}</button>
                       </div>
                     ) : model.changes ? (
                       <Fragment>
@@ -372,7 +374,7 @@ export default observer(function BucketBranches(props) {
             {model.hasPrevious ? (
               <button type="button" data-bucketbranches="" className="more previous-version"
                 disabled={model.busy} onClick={model.previous}>
-                {model.busy && !model.progress ? 'Loading versions…' : model.latest ? 'Show history' : `Load up to ${model.versionsPerPage} older versions`}
+                {model.busy && !model.progress ? 'Loading versions…' : model.latest ? tr('Show history') : `Load up to ${model.versionsPerPage} older versions`}
               </button>
             ) : null}
           </section>

@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { accountRequest, canDelegate, readerFile, resource } from '../lib/account-access.mjs'
 import './Access.css'
@@ -55,6 +56,7 @@ function download(file) {
 
 const tokens = ['profile','access-tokens']
 export function AccessTokens({account, buckets}) {
+  const tr = useText()
   const {run, busy, message} = useRequest(account)
   const [items, setItems] = useState(null)
   const [file, setFile] = useState('')
@@ -77,29 +79,29 @@ export function AccessTokens({account, buckets}) {
     }, true)
   }
   return <section className="malt-app__passkeys access-panel" aria-label="Read access">
-    <header><h3>Read access</h3>
-      <button type="button" disabled={busy} onClick={() => run(refresh)}>{items ? 'Refresh' : 'Manage tokens'}</button>
+    <header><h3>{tr('Read access')}</h3>
+      <button type="button" disabled={busy} onClick={() => run(refresh)}>{items ? tr('Refresh') : tr('Manage tokens')}</button>
     </header>
-    <p>Give a tool read access to one Bucket, including its history. Revoking a token stops future requests. Copies already downloaded stay with the reader.</p>
+    <p>{tr('Give a tool read access to one Bucket, including its history. Revoking a token stops future requests. Copies already downloaded stay with the reader.')}</p>
     {message && <p role="alert">{message}</p>}
     {file && <div className="access-notice">
-      <strong>Save this credential now</strong>
-      <p>The file contains a secret. Keep it private and move it out of Downloads. It cannot be shown again.</p>
-      <button type="button" onClick={() => download(file)}>Download JSON</button>
-      <button type="button" onClick={() => setFile('')}>Dismiss</button>
+      <strong>{tr('Save this credential now')}</strong>
+      <p>{tr('The file contains a secret. Keep it private and move it out of Downloads. It cannot be shown again.')}</p>
+      <button type="button" onClick={() => download(file)}>{tr('Download JSON')}</button>
+      <button type="button" onClick={() => setFile('')}>{tr('Dismiss')}</button>
     </div>}
     {items && !file && (owners.length ? <form onSubmit={issue}>
       <label>Bucket<select name="bucket" required>{owners.map(b => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}</select></label>
-      <label>Label<input required name="label" maxLength={80} placeholder="Weekly status report" /></label>
-      <label>Expires in<select name="ttl">
-        <option value="3600">1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option>
+      <label>{tr('Label')}<input required name="label" maxLength={80} placeholder="Weekly status report" /></label>
+      <label>{tr('Expires in')}<select name="ttl">
+        <option value="3600">{tr('1 hour')}</option><option value="86400">{tr('1 day')}</option><option value="604800">{tr('7 days')}</option>
       </select></label>
-      <button type="submit" disabled={busy}>Create read token</button>
-    </form> : <p>Create an unencrypted Bucket you own to issue tokens.</p>)}
-    {items?.length === 0 && <p>No active tokens.</p>}
+      <button type="submit" disabled={busy}>{tr('Create read token')}</button>
+    </form> : <p>{tr('Create an unencrypted Bucket you own to issue tokens.')}</p>)}
+    {items?.length === 0 && <p>{tr('No active tokens.')}</p>}
     {items?.map(t => <div className="access-row" key={t.id}>
       <span><strong>{t.name}</strong><small>{t.bucket} · Expires {t.expires}</small></span>
-      {confirm === t.id && <button type="button" onClick={() => setConfirm('')}>Cancel</button>}
+      {confirm === t.id && <button type="button" onClick={() => setConfirm('')}>{tr('Cancel')}</button>}
       <button type="button" disabled={busy} onClick={() => {
         if (confirm !== t.id) return setConfirm(t.id)
         run(async request => {
@@ -108,7 +110,7 @@ export function AccessTokens({account, buckets}) {
           setConfirm('')
           await refresh(request)
         }, true)
-      }}>{confirm === t.id ? 'Revoke now' : 'Revoke'}</button>
+      }}>{confirm === t.id ? tr('Revoke now') : tr('Revoke')}</button>
     </div>)}
   </section>
 }

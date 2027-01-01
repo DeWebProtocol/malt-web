@@ -1,8 +1,10 @@
+import { useText } from '../i18n.js'
 import React, { useState } from 'react'
 import { validName } from '../lib/account-access.mjs'
 import { useRequest } from './Access.jsx'
 
 export default function BucketPreferences({account, bucket}) {
+  const tr = useText()
   const {run, busy, message} = useRequest(account)
   const [confirmName,setConfirmName] = useState(null)
   const [settings,setSettings] = useState(null)
@@ -19,8 +21,8 @@ export default function BucketPreferences({account, bucket}) {
   }
   return <section className="access-panel">
     <header>
-      <strong>Version history</strong>
-      <button type="button" disabled={busy} onClick={() => load('GET')}>{settings ? 'Refresh' : 'Preferences'}</button>
+      <strong>{tr('Version history')}</strong>
+      <button type="button" disabled={busy} onClick={() => load('GET')}>{settings ? tr('Refresh') : tr('Preferences')}</button>
     </header>
     {message && <p role="alert">{message}</p>}
     {settings && <form key={settings.revision} onSubmit={event => {
@@ -31,18 +33,18 @@ export default function BucketPreferences({account, bucket}) {
       if (name !== settings.name && confirmName !== name) return setConfirmName(name)
       load('PATCH',{revision:settings.revision, history:form.get('history'), name})
     }}>
-      <label>Show by default<select name="history" defaultValue={settings.history}>
-        <option value="full">Full history</option><option value="latest">Latest version</option>
+      <label>{tr('Show by default')}<select name="history" defaultValue={settings.history}>
+        <option value="full">{tr('Full history')}</option><option value="latest">{tr('Latest version')}</option>
       </select></label>
-      <label>Gateway name<input name="name" placeholder="team/reports" defaultValue={settings.name}
+      <label>{tr('Gateway name')}<input name="name" placeholder="team/reports" defaultValue={settings.name}
         maxLength={127} onChange={event => {
           setConfirmName(null)
           const value = event.currentTarget.value.trim()
           event.currentTarget.setCustomValidity(!value || validName(value) ? '' : 'Use handle/slug with lowercase letters, digits and interior hyphens.')
         }} /></label>
       {confirmName !== null && <p role="status">A new handle belongs to your tenant. Retiring a name permanently prevents reuse. Confirm this change for {bucket}.</p>}
-      <button type="submit" disabled={busy}>{confirmName !== null ? 'Confirm change' : 'Save preferences'}</button>
-      <small>Latest hides older commits by default. History, conflicts and storage usage are unchanged.</small>
+      <button type="submit" disabled={busy}>{confirmName !== null ? tr('Confirm change') : tr('Save preferences')}</button>
+      <small>{tr('Latest hides older commits by default. History, conflicts and storage usage are unchanged.')}</small>
     </form>}
   </section>
 }

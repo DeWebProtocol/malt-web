@@ -6,6 +6,7 @@ import { fetchGoogleAccess } from '../lib/malt-client.mjs'
 // The same Studio also ships with Gateways that do not offer Google login.
 export default function GoogleAccess({ disabled, account, link = false }) {
   const t = useText()
+  const tr = t
   const [unlink, setUnlink] = useState('')
   const [available, setAvailable] = useState(null)
   useEffect(() => {
@@ -22,8 +23,8 @@ export default function GoogleAccess({ disabled, account, link = false }) {
   if (!available) return null
   if (link && available.linked === true) return (
     <div className="google-access">
-      <p role="status">Google account linked</p>
-      {unlink && <p>Keep a working password or passkey. Existing sessions will stay signed in.</p>}
+      <p role="status">{tr('Google account linked')}</p>
+      {unlink && <p>{tr('Keep a working password or passkey. Existing sessions will stay signed in.')}</p>}
       {unlink === 'error' && <p role="alert">Unable to confirm removal. Check your other sign-in methods and refresh.</p>}
       <button type="button" disabled={disabled || unlink === 'busy'} onClick={async () => {
         if (!unlink) return setUnlink('confirm')
@@ -35,8 +36,8 @@ export default function GoogleAccess({ disabled, account, link = false }) {
           await accountRequest(['profile','google'], signal, 'DELETE')
           setAvailable({...available, linked:false})
         } catch { setUnlink('error') }
-      }}>{unlink ? 'Confirm unlink' : 'Unlink Google'}</button>
-      {unlink && <button type="button" disabled={unlink === 'busy'} onClick={() => setUnlink('')}>Cancel</button>}
+      }}>{unlink ? tr('Confirm unlink') : tr('Unlink Google')}</button>
+      {unlink && <button type="button" disabled={unlink === 'busy'} onClick={() => setUnlink('')}>{tr('Cancel')}</button>}
     </div>
   )
   return (
@@ -44,7 +45,7 @@ export default function GoogleAccess({ disabled, account, link = false }) {
       <button type="submit" disabled={disabled}>
         {/* Official Google Identity button artwork, served locally. */}
         <img src={new URL('../assets/google-g.png', import.meta.url).href} width="20" alt="" />
-        {link ? 'Link Google account' : t('Continue with Google')}
+        {link ? tr('Link Google account') : t('Continue with Google')}
       </button>
       {link ? <small>Choose the Google account with your MALT email address.</small> : (
         <div className="malt-app__login-divider">{t('or')}</div>
