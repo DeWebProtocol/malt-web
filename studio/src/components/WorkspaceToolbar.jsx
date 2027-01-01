@@ -34,21 +34,20 @@ export default observer(function WorkspaceToolbar({ model }) {
           {model.appSession.pkg.manifest.version}
         </span>
         <span className="local-label">
-          {'Local · '}
-          {model.localEditing && !model.previewNeedsData ? 'Editing' : 'Preview'}
+          {t(model.localEditing && !model.previewNeedsData ? 'Local · Editing' : 'Local · Preview')}
         </span>
         {model.appWritable && !model.localEditing ? (
           <button type="button" disabled={model.appBusy} onClick={model.enablePreviewEdits}>
-            Enable edits
+            {t('Enable edits')}
           </button>
         ) : null}
         {model.localEditing && model.previewNeedsData ? (
           <button type="button" disabled={model.appBusy} onClick={model.initializePreview}>
-            Initialize test data
+            {t('Initialize test data')}
           </button>
         ) : null}
         <button type="button" disabled={model.appBusy} onClick={model.stopPreview}>
-          Close preview
+          {t('Close preview')}
         </button>
       </div>
     )
