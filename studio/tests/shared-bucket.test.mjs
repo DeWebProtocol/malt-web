@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { sharedIdentity, signingScope } from '../src/lib/shared-bucket.mjs'
 
 test('only reader and writer can use the shared subject', () => {

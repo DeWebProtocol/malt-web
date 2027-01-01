@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, vi } from 'vitest'
 import { accountRequest, readerFile, canDelegate } from '../src/lib/account-access.mjs'
 
 test('restrict read credentials to a named active owned Bucket', () => {
@@ -14,8 +14,8 @@ test('restrict read credentials to a named active owned Bucket', () => {
   assert.throws(()=>readerFile({...grant,token:'maltro.other.secret'},'a',''))
 })
 
-test('reject ambiguous routing and suppress server-provided secrets', async t => {
-  t.mock.method(globalThis, 'fetch', async (path, options) => {
+test('reject ambiguous routing and suppress server-provided secrets', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, options) => {
     assert.equal(path, '/api/v1/profile/access-tokens/demo')
     assert.equal(options.redirect, 'error')
     assert.equal(options.credentials, 'same-origin')
