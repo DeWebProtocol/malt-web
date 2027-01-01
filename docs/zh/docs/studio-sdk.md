@@ -90,7 +90,7 @@ await studio.data.commit([
 
 | 错误码 | 建议操作 |
 | --- | --- |
-| `DISCONNECTED` | 会话已关闭。重新打开应用并从新快照恢复。 |
+| `DISCONNECTED` | 连接可能在首次同步前或会话期间关闭，包括读取同一页的两条记录之间。请重新打开应用并加载新快照。 |
 | `READ_ONLY` | 只读时禁用编辑。 |
 | `BUSY` | 等会话空闲后再提交。 |
 | `STALE_SNAPSHOT` | 重新读取最新值，再决定如何编辑或重新分页。 |
@@ -105,4 +105,4 @@ await studio.data.commit([
 - 使用 `studio.theme.current()` 和 `studio.theme.subscribe(listener)` 获取配色、界面密度与动画偏好。
 - 使用 React Router 的 HashRouter 时，可将 `studio.hashRouterWindow` 传给 `window` 属性。
 
-查看 [TypeScript 类型声明](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/index.d.ts)，或参照[清单应用教程](/docs/apps)动手试一试。
+查看 [TypeScript 类型声明](https://github.com/DeWebProtocol/malt-ts/blob/90f2e220d74d2cfee60f1a85090fe16bf9895fdc/studio-sdk/index.d.ts)，或参照[清单应用教程](/docs/apps)动手试一试。

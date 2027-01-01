@@ -109,7 +109,7 @@ Read `error.code` in your rejection handler.
 
 | Code | What to do |
 | --- | --- |
-| `DISCONNECTED` | Reopen the app and load a fresh snapshot. The port may close before the first sync. |
+| `DISCONNECTED` | The port closed before the first sync or during a session, even between items on the same page. Reopen the app and load a fresh snapshot. |
 | `READ_ONLY` | Disable editing while the snapshot is read-only. |
 | `BUSY` | Wait for an idle snapshot before submitting another change. |
 | `STALE_SNAPSHOT` | Read the latest values and reconsider the edit or restart pagination. |
@@ -124,5 +124,5 @@ Read `error.code` in your rejection handler.
 - Use `studio.theme.current()` and `studio.theme.subscribe(listener)` for color scheme, density and motion settings.
 - Pass `studio.hashRouterWindow` to the React Router HashRouter `window` prop for in-app navigation.
 
-See the [TypeScript declarations](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/index.d.ts)
+See the [TypeScript declarations](https://github.com/DeWebProtocol/malt-ts/blob/90f2e220d74d2cfee60f1a85090fe16bf9895fdc/studio-sdk/index.d.ts)
 or follow the [task app tutorial](/docs/apps).
