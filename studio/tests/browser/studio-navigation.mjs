@@ -164,9 +164,11 @@ test('Studio navigation in Chrome', { timeout: 90000 }, async t => {
     await dialog.waitFor({ state: 'hidden' })
     await result.filter({ hasText: /^false$/ }).waitFor()
     assert.deepEqual(requests, [])
-    // The SDK asks the parent asynchronously. Wait for the fresh prompt
-    // before starting the popup assertion, keeping the click a user gesture.
-    await help.click()
+    // Closing the host modal can leave focus in the parent document. Return
+    // to the reopened iframe before issuing a second, trusted user gesture.
+    await help.focus()
+    await page.waitForFunction(() => document.activeElement === document.querySelector('iframe'))
+    await help.press('Enter')
     const approve = dialog.getByRole('button', { name: 'Open link' })
     await approve.waitFor()
     const [tab] = await Promise.all([
