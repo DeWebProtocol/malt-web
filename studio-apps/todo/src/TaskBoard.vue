@@ -1,10 +1,12 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { computed, onUnmounted, ref } from 'vue'
 import { columns, boardTasks, checklist, columnOf, planBoardMove } from './board.mjs'
 import { summary } from './markdown.mjs'
 import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
+const tr = useTaskText()
 const props = defineProps({ tree: Object, today: String, writable: Boolean })
 const emit = defineEmits(['open', 'move'])
 const groups = computed(() => boardTasks(props.tree))
@@ -27,12 +29,12 @@ function toggle(id) {
   expanded.value = next
 }
 function open(id) { emit('open', id) }
-function dateLabel(day) { return day === props.today ? '今天' : day.slice(5) }
+function dateLabel(day) { return day === props.today ? tr('今天') : day.slice(5) }
 function protectedLabel(t) {
   if (t.done) return ''
-  if (t.blockers.length) return '等待前置任务'
-  if (t.stage === 'waiting') return '等待结果'
-  if (t.stage === 'review') return '待验收'
+  if (t.blockers.length) return tr('等待前置任务')
+  if (t.stage === 'waiting') return tr('等待结果')
+  if (t.stage === 'review') return tr('待验收')
   return ''
 }
 function plan(t, to) {
@@ -74,61 +76,61 @@ function stop() { over.value = ''; moving.value = null }
 
 <template>
   <div class="kanban">
-    <section v-for="c in columns" :key="c.id" :data-column="c.id" :aria-label="c.name" class="lane"
+    <section v-for="c in columns" :key="c.id" :data-column="c.id" :aria-label="tr(c.name)" class="lane"
       :class="{target: over===c.id}" @dragover="enter($event,c.id)"
       @dragleave="!$event.currentTarget.contains($event.relatedTarget) && over===c.id && (over='')"
       @drop.prevent="move(dragged,c.id)">
-      <h3><i></i>{{ c.name }}<span>{{ groups[c.id].length }}</span></h3>
+      <h3><i></i>{{ tr(c.name) }}<span>{{ groups[c.id].length }}</span></h3>
       <div v-if="dragged?.children.length && c.id!==moving.from" class="batch-preview">
-        {{ previews[c.id] ? (previews[c.id].skipped ? '保留 '+previews[c.id].skipped+' 项受限任务' : '整卡移动') : '请先处理前置、等待或验收任务' }}
+        {{ previews[c.id] ? (previews[c.id].skipped ? tr('保留 {n} 项受限任务',previews[c.id].skipped) : tr('整卡移动')) : tr('请先处理前置、等待或验收任务') }}
       </div>
       <article v-for="t in groups[c.id]" :key="t.id" :data-work="t.id" class="work-card" :class="{moving:moving?.id===t.id}"
         :draggable="!mobile && canMove(t)" @dragstart="drag($event,t)" @dragend="stop"
         @click="openBackground($event,open,t.id)">
         <div class="card-head">
-          <input v-if="c.id==='doing' && !t.children.length" type="checkbox" :aria-label="'完成'+t.title"
+          <input v-if="c.id==='doing' && !t.children.length" type="checkbox" :aria-label="tr('完成')+' '+t.title"
             :disabled="!plan(t,'done')" @change="check(t)">
           <button class="card-title" @click="open(t.id)">{{ t.title }}</button>
           <small v-if="protectedLabel(t)" class="check-state">{{ protectedLabel(t) }}</small>
           <div v-if="c.id==='doing' && t.children.length" class="card-progress">
-            <progress :value="t.finished" :max="t.total" :aria-label="t.title+'完成进度'"></progress>
+            <progress :value="t.finished" :max="t.total" :aria-label="t.title+' · '+tr('完成进度')"></progress>
             <span>{{ t.finished }}/{{ t.total }}</span>
           </div>
           <label v-if="mobile && writable" class="card-move">
             <TodoIcon name="down" :size="17" />
-            <select :aria-label="'移动'+t.title" :value="c.id" :disabled="!canMove(t)" @change="move(t,$event.target.value)">
+            <select :aria-label="tr('移动')+' '+t.title" :value="c.id" :disabled="!canMove(t)" @change="move(t,$event.target.value)">
               <option v-for="dest in columns" :key="dest.id" :value="dest.id"
-                :disabled="dest.id!==c.id && !plan(t,dest.id)">{{ dest.name }}</option>
+                :disabled="dest.id!==c.id && !plan(t,dest.id)">{{ tr(dest.name) }}</option>
             </select>
           </label>
           <template v-if="c.id==='doing'">
-            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' 截止'" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
+            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' · '+tr('截止')" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
             <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
           </template>
         </div>
         <p v-if="c.id==='todo' && t.description" class="card-desc">{{ summary(t.description) }}</p>
         <template v-if="c.id==='doing' && t.children.length">
-          <div class="card-checklist" :aria-label="t.title+'子任务'" role="group">
+          <div class="card-checklist" :aria-label="t.title+' · '+tr('子任务')" role="group">
             <div v-for="child in checklist(t,expanded)" :key="child.id" :data-work="child.id" class="check-item"
               :style="{ '--indent':child.path.length-t.path.length-1 }"
               @click.stop="openBackground($event,open,child.id)">
               <input type="checkbox" :checked="child.done" :indeterminate="!child.done && child.finished>0"
-                :disabled="!plan(child,child.done?'todo':'done')" :aria-label="(child.done?'重新打开':'完成')+child.title"
+                :disabled="!plan(child,child.done?'todo':'done')" :aria-label="(child.done?tr('重新打开'):tr('完成'))+' '+child.title"
                 @change="check(child)">
               <button class="check-name" :class="{done:child.done}" @click="open(child.id)">{{ child.title }}</button>
               <button v-if="child.children.length" class="check-fold" :aria-expanded="expanded.has(child.id)"
-                :aria-label="(expanded.has(child.id)?'折叠':'展开')+child.title" @click="toggle(child.id)">
+                :aria-label="(expanded.has(child.id)?tr('折叠'):tr('展开'))+' '+child.title" @click="toggle(child.id)">
                 {{ child.finished }}/{{ child.total }}<TodoIcon name="down" :size="13" />
               </button>
               <small v-if="protectedLabel(child)" class="check-state">{{ protectedLabel(child) }}</small>
-              <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' 截止'"
+              <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' · '+tr('截止')"
                 :class="{late:child.dueDate<today}">{{ dateLabel(child.dueDate) }}</time>
               <b v-if="child.effective && !child.done" :class="'rank p'+child.effective">P{{ child.effective }}</b>
             </div>
           </div>
         </template>
       </article>
-      <p v-if="!groups[c.id].length" class="lane-empty">{{ previews[c.id] ? '放到这里' : '暂无'+c.name+'任务' }}</p>
+      <p v-if="!groups[c.id].length" class="lane-empty">{{ previews[c.id] ? tr('放到这里') : tr('暂无{n}任务',c.name) }}</p>
     </section>
   </div>
 </template>

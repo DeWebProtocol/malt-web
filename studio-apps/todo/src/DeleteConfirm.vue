@@ -1,8 +1,10 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import TodoIcon from './TodoIcon.vue'
 
 defineProps({ kind:String, title:String, blocked:Boolean, references:{ type:Array, default:()=>[] } })
+const tr = useTaskText()
 const emit = defineEmits(['cancel','confirm'])
 const panel = ref()
 const id = useId()
@@ -16,11 +18,11 @@ onBeforeUnmount(()=>panel.value.close())
     <div class="delete-body">
       <span class="delete-icon"><TodoIcon name="trash" :size="21" /></span>
       <div>
-        <h2 :id="id">{{ references.length ? '暂时无法删除' : '删除'+kind+'？' }}</h2>
+        <h2 :id="id">{{ references.length ? tr('暂时无法删除') : tr('删除{n}？',tr(kind)) }}</h2>
         <div :id="id+'-text'">
           <p class="delete-title">{{ title }}</p>
           <template v-if="references.length">
-            <p>以下任务依赖这项任务或它的子任务，请先解除依赖。</p>
+            <p>{{ tr('以下任务依赖这项任务或它的子任务，请先解除依赖。') }}</p>
             <ul><li v-for="task in references" :key="task.id">{{ task.title }}</li></ul>
           </template>
           <slot v-else />
@@ -28,8 +30,8 @@ onBeforeUnmount(()=>panel.value.close())
       </div>
     </div>
     <div class="delete-actions">
-      <button autofocus @click="emit('cancel')">{{ references.length ? '返回编辑' : '取消' }}</button>
-      <button v-if="!references.length" :disabled="blocked" class="delete-accept" @click="emit('confirm')">确认删除</button>
+      <button autofocus @click="emit('cancel')">{{ references.length ? tr('返回编辑') : tr('取消') }}</button>
+      <button v-if="!references.length" :disabled="blocked" class="delete-accept" @click="emit('confirm')">{{ tr('确认删除') }}</button>
     </div>
   </dialog>
 </template>
