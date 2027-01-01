@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import AgentReview from './AgentReview.vue'
 import CaptureBar from './CaptureBar.vue'
 import CommandBox from './CommandBox.vue'
 import HabitView from './HabitView.vue'
@@ -32,6 +33,7 @@ import './todo.css'
 import './day.css'
 
 const props = defineProps({
+  root: String, baseId: String,
   treeHintSeen: Boolean,
   state: { type: Object, required: true }, writable: Boolean, busy: Boolean,
   name: String, status: String, preview: Boolean, save: { type: Function, required: true }
@@ -515,6 +517,8 @@ function pathLabel(t) {
             <i :style="{background:colors[i%colors.length]}"></i><span>{{ list.name }}</span>
             <small>{{ tree.leaves.filter(t => !t.done && t.listId === list.id).length }}</small>
           </button>
+          <AgentReview v-if="props.root && baseId && writable && !editor && !dirty && !busy && !failure"
+            :state="state" :root="props.root" :base-id="baseId" @open="openTask" />
         </nav>
         <section class="board" ref="board">
           <div class="sync" role="status">{{ failure ? '未保存' : dirty ? (returnAfterSave ? '正在保存，完成后返回…' : '正在保存…') : status || (!writable ? '只读' : '') }}</div>
