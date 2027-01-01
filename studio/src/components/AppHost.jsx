@@ -55,7 +55,7 @@ function ApplicationFrame({ host, onBlocked }) {
     const adapter = {
       snapshot: () => appSnapshot(current.current),
       editing: (value) => current.current.onEditing?.(value),
-      commit: (message, { session }) => current.current.commit({ ...message, root: session.root }, session),
+      commit: (message, { session }, signal) => current.current.commit({ ...message, root: session.root }, session, signal),
       confirmLink(destination, signal) {
         const url = externalDestination(destination)
         if (!url || document.activeElement !== frame.current || !navigator.userActivation?.isActive) return false

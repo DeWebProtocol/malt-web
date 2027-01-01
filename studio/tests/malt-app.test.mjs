@@ -4737,6 +4737,24 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
   })
 
+  it.each(['disconnect', 'replacement commit'])('cancels app admission after %s during upload', async reason => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    const lifetime = new AbortController()
+    gatewayState.payloadUploadGate = deferred()
+    const pending = app.commitApp({ type: 'commit', id: 'guard', root: rootCID,
+      changes: [{ path: 'count.json', value: 8 }] }, app.appSession, lifetime.signal)
+    await vi.waitFor(() => expect(gatewayState.uploadCalls).toHaveLength(1))
+    if (reason === 'disconnect') lifetime.abort()
+    else app.localHead = { ...app.localHead, commit_id: 'another-commit', revision: app.localHead.revision + 1 }
+    gatewayState.payloadUploadGate.resolve()
+    await expect(pending).rejects.toThrow()
+    expect(gatewayState.materializeCalls).toHaveLength(0)
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(app.queuedWriteIntentCount).toBe(0)
+  })
+
   it('keeps a provisional app root out of the UI until publication reports a conflict', async () => {
     const app = await installedApp('writer', null, (head, since) => jsonResponse(
       since ? { revision: since, unchanged: true } : refsSnapshot(4, head)

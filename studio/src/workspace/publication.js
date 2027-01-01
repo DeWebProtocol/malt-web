@@ -98,6 +98,7 @@ export function createPublication(state, actions, lifetime) {
     const scope = createBucketScope(uploadContext?.scope || {})
     await actions.requireSession('write', scope)
     assertBucketScope({ scope }, actions.currentBucketScope())
+    uploadContext.guard?.()
     const base = queuedIntentBase(uploadContext)
     const queued = Array.from(intents || [], (intent) => ({
       ...intent,

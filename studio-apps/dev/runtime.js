@@ -1,6 +1,6 @@
 import { hasFields, validateChanges } from './records.js'
 
-// SDK 0.0.4 wire boundary. Only this module sends data to an app.
+// Studio application API 1 boundary. Only this module sends data to an app.
 // The adapter owns session identity, persistence and user approval.
 const errors = Object.freeze({
   READ_ONLY: 'This session is read-only.',
@@ -45,6 +45,7 @@ export function attachRuntime(port, adapter) {
     closed = true
     lifetime.abort()
     port.onmessage = null
+    port.onmessageerror = null
     port.close()
     adapter.editing?.(false)
   }
@@ -132,6 +133,7 @@ export function attachRuntime(port, adapter) {
     ['editing', editing],
     ['openExternal', openExternal]
   ])
+  port.onmessageerror = close
   port.onmessage = ({ data }) => {
     if (closed || !data || typeof data !== 'object' || Array.isArray(data)) return
     const command = commands.get(data.type)

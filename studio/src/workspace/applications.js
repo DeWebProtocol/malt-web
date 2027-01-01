@@ -273,7 +273,8 @@ export function createApplications(state, actions, lifetime, effects) {
     }
   }
 
-  async function commitApp(message, source) {
+  async function commitApp(message, source, signal) {
+    signal?.throwIfAborted()
     if (
       !source?.approved ||
       source !== appSession.value ||
@@ -286,10 +287,10 @@ export function createApplications(state, actions, lifetime, effects) {
     ) {
       throw new Error('The application is not writable.')
     }
-    await writeApp({ message })
+    await writeApp({ message, signal })
   }
 
-  async function writeApp({ release, message, update }) {
+  async function writeApp({ release, message, update, signal }) {
     const epoch = lifetime.workspaceEpoch
     appInstalling.value = Boolean(release || update)
     writeIngressPendingCount.value++
@@ -358,7 +359,22 @@ export function createApplications(state, actions, lifetime, effects) {
       if (update && (appEditing.value || !appWritable.value || state.newerHeadAvailable.value))
         throw new Error('Finish editing at the current Bucket head before updating.')
       if (release) approvals.grant(context.scope, approvalIdentity(verified))
-      await actions.uploadWriteIntents({ ...context, atomic: true }, files, deletions)
+      // Uploads and a second session prompt may yield before queue admission.
+      // A newly observed remote head is handled by the normal conflict path.
+      const guard = () => {
+        signal?.throwIfAborted()
+        const selected = state.localHead.value
+        if (epoch !== lifetime.workspaceEpoch || current !== appSession.value ||
+            context.root !== root.value || !appWritable.value ||
+            context.base.commit_id !== (selected?.commit_id || '') ||
+            context.base.revision !== Number(selected?.revision || 0) ||
+            (message && !sessionWritable.value && !previewNeedsData.value) ||
+            (release && (appEditing.value || state.newerHeadAvailable.value))) {
+          throw Object.assign(new Error('The application or its write base changed.'), { code: 'STALE_SNAPSHOT' })
+        }
+      }
+      guard()
+      await actions.uploadWriteIntents({ ...context, atomic: true, guard }, files, deletions)
       if (release) await lifetime.writeIntentDrainPromise
     } catch (err) {
       if (epoch === lifetime.workspaceEpoch && !release) error.value = 'Could not save app data. ' + err.message
