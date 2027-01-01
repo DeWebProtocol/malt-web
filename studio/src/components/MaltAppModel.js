@@ -181,11 +181,15 @@ export function createMaltAppModel(props, effects) {
     kms?.disconnect()
     kms = null
   }
-  function leaveSharedBucket(scope) {
+  function leaveSharedBucket(scope, revoked) {
     if (!bucketScopeIsCurrent(scope) || !selectedBucket.value?.shared) return
-    const key = bucketWriteScopeKey(scope)
-    writeQueues.delete(key)
-    pendingPushes.delete(key)
+    // A timeout does not decide whether a signed push succeeded. Preserve
+    // the original queue for an exact membership recheck and retry.
+    if (revoked) {
+      const key = bucketWriteScopeKey(scope)
+      writeQueues.delete(key)
+      pendingPushes.delete(key)
+    }
     resetBucketWorkspace()
     buckets.value = buckets.value.filter(b => b.id !== scope.bucketID)
     bucketPickerOpen.value = true
@@ -197,10 +201,11 @@ export function createMaltAppModel(props, effects) {
     try {
       const timeout = AbortSignal.timeout(10000)
       const current = await accountRequest(['buckets',scope.bucketID], signal ? AbortSignal.any([timeout,signal]) : timeout)
-      if (!sameMembership(expected, current)) throw new Error('Membership changed.')
+      if (!sameMembership(expected, current))
+        throw Object.assign(new Error('Membership changed.'), {status:403})
       assertBucketScope({ scope }, currentBucketScope())
     } catch (error) {
-      if (!signal?.aborted) leaveSharedBucket(scope)
+      if (!signal?.aborted) leaveSharedBucket(scope, [403,404,410].includes(error.status))
       throw error
     }
   }
@@ -500,7 +505,7 @@ export function createMaltAppModel(props, effects) {
         },
         onError: (failure) => {
           if (!controller.signal.aborted && selectedBucket.value?.shared && [401,403,404,410].includes(failure?.status))
-            return leaveSharedBucket(scope)
+            return leaveSharedBucket(scope, failure.status !== 401)
           if (!controller.signal.aborted)
             headConnectionStatus.value = [401, 403, 410].includes(failure?.status)
               ? 'Live updates stopped. Check Bucket access and reopen it.'
