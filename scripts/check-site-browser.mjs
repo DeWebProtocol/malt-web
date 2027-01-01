@@ -89,6 +89,10 @@ try {
       await header.evaluate((el) => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1),
       'Navigation wrapped at ' + width + 'px'
     )
+    assert.ok(
+      await page.locator('.header-inner').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      'Header overflowed at ' + width + 'px'
+    )
   }
   const appNames = ['Notes', 'Tasks', 'Photos']
   assert.deepEqual(await page.locator('.ownership .examples span').allTextContents(), appNames)

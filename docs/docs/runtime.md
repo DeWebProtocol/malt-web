@@ -93,7 +93,7 @@ network transport and non-Linux mount adapters are future work. Every transport
 shares the same local verifier and cannot promote an observed remote head
 directly into an accepted root.
 
-MALT Studio is a browser client in [malt-web/studio](https://github.com/DeWebProtocol/malt-web/tree/react/studio).
+MALT Studio is a browser client in [malt-web/studio](https://github.com/DeWebProtocol/malt-web/tree/main/studio).
 It uses the same-origin `/api` for authenticated Bucket queries and immutable CID
 reads. Studio handles UnixFS previews and uploads. It pins its own version
 of the browser SDK and verifies results locally with WebAssembly.

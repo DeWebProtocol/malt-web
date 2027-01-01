@@ -4,7 +4,7 @@
 
 ## 创建项目 {#create-a-project}
 
-安装 Node.js 24 和 npm 后，在 [MALT Web](https://github.com/DeWebProtocol/malt-web/tree/react) 的 react 分支根目录执行以下命令。
+安装 Node.js 24 和 npm 后，在 [MALT Web](https://github.com/DeWebProtocol/malt-web/tree/main) 的 main 分支根目录执行以下命令。
 
 ```sh
 cd studio-apps
@@ -104,6 +104,6 @@ test('complete a task without changing the previous snapshot', () => {
 
 运行 `npm test`，再运行 `npm run build`。生成的静态文件在 `dist/` 中。发布前在 `manifest.json` 里设置自己的应用 ID 和名称，并更新 `listing.json`。
 
-- [打包和测试应用](https://github.com/DeWebProtocol/malt-web/tree/react/studio-apps)
-- [查看 Todo 示例](https://github.com/DeWebProtocol/malt-web/tree/react/studio-apps/todo)
+- [打包和测试应用](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps)
+- [查看 Todo 示例](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps/todo)
 - [使用底层 JavaScript SDK](/docs/sdk) 开发独立客户端。

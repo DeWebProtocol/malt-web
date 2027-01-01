@@ -7,7 +7,7 @@ interface and define the data it needs without running a database of your usersâ
 ## Create a project
 
 With Node 24 and npm installed, start from a checkout of
-[MALT Web](https://github.com/DeWebProtocol/malt-web/tree/react).
+[MALT Web](https://github.com/DeWebProtocol/malt-web/tree/main).
 In the repository root, run these commands.
 
 ```sh
@@ -127,6 +127,6 @@ Run `npm test` and then `npm run build`. The static files appear in `dist/`.
 Before distributing the app, choose your own ID and name in
 `manifest.json` and update `listing.json`.
 
-- [Package and test your app](https://github.com/DeWebProtocol/malt-web/tree/react/studio-apps)
-- [Explore the Todo example](https://github.com/DeWebProtocol/malt-web/tree/react/studio-apps/todo)
+- [Package and test your app](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps)
+- [Explore the Todo example](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps/todo)
 - [Use the lower-level JavaScript SDK](/docs/sdk) for clients outside Studio.

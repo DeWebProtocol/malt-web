@@ -100,7 +100,7 @@ export default {
       { text: 'GitHub', link: 'https://github.com/DeWebProtocol' }
     ],
     editLink: {
-      pattern: 'https://github.com/dewebprotocol/malt-web/edit/react/docs/:path',
+      pattern: 'https://github.com/dewebprotocol/malt-web/edit/main/docs/:path',
       text: 'Edit this page on GitHub'
     }
   }

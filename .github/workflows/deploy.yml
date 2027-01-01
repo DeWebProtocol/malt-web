@@ -2,7 +2,7 @@ name: Build and deploy React site
 
 on:
   push:
-    branches: [main, react]
+    branches: [main]
     paths-ignore:
       - 'studio/**'
       - 'studio-apps/**'

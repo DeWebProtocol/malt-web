@@ -30,7 +30,7 @@ Core `v0.0.13` 提供可选的 [sdk/object 接口](https://github.com/DeWebProto
 
 网关 HTTP 提供认证、批次回执、存储桶分支头和远程 CAS。CAS 也可选择有容量限制的本地持久存储，或以网关为主且核验 CID 的混合缓存。Linux 守护进程可通过 FUSE 挂载已接受的远程视图。默认只读，也可显式配置写回。本地暂存、fsync 日志、候选计算和根接受相互独立。点对点传输和其他平台挂载仍待实现。
 
-[MALT Studio](https://github.com/DeWebProtocol/malt-web/tree/react/studio) 通过同源 `/api` 访问存储桶和不可变内容，提供预览与上传。Studio 独立锁定浏览器 SDK，通过 WebAssembly 在本地验证结果。网关单独选择审核过的 Studio 构建。
+[MALT Studio](https://github.com/DeWebProtocol/malt-web/tree/main/studio) 通过同源 `/api` 访问存储桶和不可变内容，提供预览与上传。Studio 独立锁定浏览器 SDK，通过 WebAssembly 在本地验证结果。网关单独选择审核过的 Studio 构建。
 
 ## 软件包分工 {#package-map}
 

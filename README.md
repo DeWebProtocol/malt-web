@@ -8,7 +8,7 @@ MALT Web hosts three independently built frontend projects.
 | --- | --- | --- |
 | [site/](site/) and [docs/](docs/) | React website, Markdown documentation and public proof tools | GitHub Pages |
 | [studio/](studio/) | React application for accounts, Buckets, files and Studio apps | Gateway serves the bundle alongside `/api` |
-| [studio-apps/](studio-apps/) | App tools, templates, Todo and Counter | Verified catalog or standalone packages |
+| [studio-apps/](studio-apps/) | App tools, templates, Todo and the Counter development example | Verified catalog or standalone packages |
 
 Website: [dewebprotocol.github.io/malt-web](https://dewebprotocol.github.io/malt-web/).
 
@@ -36,12 +36,12 @@ and production build. The [app guide](studio-apps/README.md) covers local
 catalogs. Gateway pins a full malt-web commit for its own releases. A change
 to Studio alone does not publish the website or deploy a production service.
 
-## React migration
+## Website and Studio releases
 
-The `vue` branch retains the comparison build. The `react` branch contains the
-React website and Studio. Switching branches does not change Gateway's pinned
-release. Keep the Vue and React router fixtures for third-party app compatibility.
-See [Studio runtime](studio/RUNTIME.md) for the SDK contract and capability checks.
+The React website and Studio share `main`. GitHub Pages publishes the website.
+Each Gateway selects its own Studio revision. Keep the Vue and React router
+fixtures for third-party app compatibility. See [Studio runtime](studio/RUNTIME.md)
+for the SDK contract and capability checks.
 
 ## Website source and verifier pin
 
@@ -96,8 +96,8 @@ npm run preview
 
 ## Deployment
 
-GitHub Actions checks pull requests and pushes to `main` and `react`. Main
-builds publish the static artifact to
+GitHub Actions checks site changes in pull requests and on `main`. Successful
+site builds on `main` publish the static artifact to
 [GitHub Pages](https://dewebprotocol.github.io/malt-web/). Pages uses
 the Actions publishing source and the `github-pages` environment. The public
 site's base path is `/malt-web/`; local development defaults to `/`.

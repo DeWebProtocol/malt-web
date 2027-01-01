@@ -9,7 +9,13 @@ const base = process.env.BASE_PATH || '/'
 if (!/^\/(?:[\w.-]+\/)*$/.test(base)) throw new Error('Expected a site base path ending in /')
 await build()
 const template = await readFile('dist/index.html', 'utf8')
-const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' })
+const server = await createServer({
+  configFile: false,
+  // Only load site modules for static rendering. Studio apps install independently.
+  optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false, watch: null },
+  appType: 'custom'
+})
 try {
   const { default: Site } = await server.ssrLoadModule('/site/Site.jsx')
   for (const path of pages()) {

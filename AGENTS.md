@@ -5,9 +5,8 @@ Keep hosted service policy, credentials and deployment configuration in the
 owning service repository. Never publish private review inputs.
 
 - Use Node 24 and npm. Keep each project’s package lock independent.
-- Develop the React site and Studio on `react`. Keep `main` for the published
-  site and `vue` as the comparison and fallback branch until acceptance.
-  Publishing Pages and deploying Studio are separate operations.
+- Develop the React website and Studio on `main`. Only the website goes to
+  GitHub Pages. Gateway deployments select Studio separately.
 - The React site lives in `site/` and renders Markdown from `docs/`. From the root run `npm ci`, `npm test`
   and `BASE_PATH=/malt-web/ npm run build`, then run
   `BASE_PATH=/malt-web/ npm run test:site-browser`. Only main publishes to Pages.

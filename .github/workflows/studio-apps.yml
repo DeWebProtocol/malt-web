@@ -10,7 +10,7 @@ on:
       - 'scripts/studio-catalog*.mjs'
       - '.github/workflows/studio-apps.yml'
   push:
-    branches: [main, react]
+    branches: [main]
     paths:
       - 'studio-apps/**'
       - 'studio/**'

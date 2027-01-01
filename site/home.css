@@ -43,6 +43,11 @@
   gap: clamp(16px, 2vw, 34px);
   margin-right: auto;
 }
+.site-header nav a,
+.site-header .brand,
+.site-header .launch {
+  white-space: nowrap;
+}
 .language-picker {
   position: relative;
   display: inline-flex;
@@ -1239,7 +1244,7 @@
 }
 @media (min-width: 1081px) and (max-width: 1440px) {
   .header-inner {
-    width: 90%;
+    width: min(96%, 1240px);
     gap: 6px;
     font-size: clamp(14px, 1.2vw, 15px);
   }
@@ -1247,12 +1252,11 @@
     margin-right: clamp(15px, 10vw - 100px, 52px);
   }
   .site-header nav {
-    gap: clamp(15px, 4vw - 30px, 30px);
+    gap: clamp(12px, 5vw - 42px, 30px);
   }
 }
 @media (max-width: 1100px) {
-  .wrap,
-  .header-inner {
+  .wrap {
     width: 90%;
   }
   .split {
@@ -1276,6 +1280,7 @@
     margin-left: auto;
   }
   .header-inner {
+    width: 90%;
     height: 65px;
   }
   .sidebar {
