@@ -1,4 +1,5 @@
 import { translate } from '../i18n.js'
+import { migrationConfirmation, previewConfirmation } from '../apps/confirmations.js'
 import { appIdentity } from '../apps/instances.js'
 import { hasAppLayout, installation, readApplication, dataChanges } from '../apps/bucket.mjs'
 import { prepareMigration } from '../apps/migration.mjs'
@@ -205,11 +206,7 @@ export function createApplications(state, actions, lifetime, effects) {
 
   function enablePreviewEdits() {
     if (!appWritable.value || appBusy.value || appSession.value?.source !== 'local') return
-    localEditing.value = window.confirm(
-      'Allow this local build to change data in “' +
-        selectedBucket.value.name +
-        '”? Changes will sync to other devices. Closing the preview does not undo them.'
-    )
+    localEditing.value = window.confirm(previewConfirmation(selectedBucket.value.name))
   }
 
   async function initializePreview() {
@@ -334,33 +331,14 @@ export function createApplications(state, actions, lifetime, effects) {
         if (epoch !== lifetime.workspaceEpoch || current !== appSession.value || root.value !== context.root) {
           throw new Error('Bucket changed during migration.')
         }
-        const size = files.reduce((sum, item) => sum + item.file.size, 0)
-        const paths = migration.changes.slice(0, 8).map((item) => (item.delete ? 'Delete ' : 'Write ') + item.path)
-        if (
-          !window.confirm(
-            [
-              'Apply ' +
-                verified.pkg.manifest.name +
-                ' ' +
-                verified.pkg.manifest.version +
-                ' and upgrade your data?',
-              'Previous Bucket Root ' + context.root,
-              files.length -
-                1 +
-                ' records written, ' +
-                deletions.length +
-                ' deleted. Upload ' +
-                size +
-                ' bytes including the binding.',
-              ...paths,
-              migration.changes.length > 8 ? '…' : '',
-              'Older releases may no longer open this data. Cancel to keep the current version.'
-            ]
-              .filter(Boolean)
-              .join('\n')
-          )
-        )
-          return
+        const prompt = migrationConfirmation({
+          manifest: verified.pkg.manifest,
+          root: context.root,
+          files,
+          deletions,
+          changes: migration.changes
+        })
+        if (!window.confirm(prompt)) return
         await checkInstall(verified)
       }
       await actions.requireSession('write', context.scope)
