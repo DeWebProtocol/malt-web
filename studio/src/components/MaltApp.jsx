@@ -1,3 +1,4 @@
+import { useText, useLocale } from '../i18n.js'
 import React, { Fragment } from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
@@ -39,15 +40,18 @@ const ConnectionNotices = observer(function ConnectionNotices({ model }) {
 })
 
 export default observer(function MaltApp(props) {
+  const t = useText()
+  const language = useLocale()
+  React.useLayoutEffect(() => { document.documentElement.lang = language }, [language])
   const model = useModel(createMaltAppModel, props)
   const inApp = model.appMode && !model.accountPanel && !model.bucketPickerOpen
   if (model.restoringSession && !model.signedIn) {
     return (
       <main className="malt-app malt-app__startup" aria-label="MALT Studio">
         <img src={new URL('../assets/malt-mark.svg', import.meta.url).href} width="42" height="42" alt="" />
-        <span role="status">Opening Studio…</span>
+        <span role="status">{t('Opening Studio…')}</span>
         <button type="button" onClick={model.skipSessionRestore}>
-          {model.authView === 'register' ? 'Continue to registration' : 'Continue to sign in'}
+          {model.authView === 'register' ? t('Continue to registration') : t('Continue to sign in')}
         </button>
       </main>
     )
@@ -239,12 +243,14 @@ export default observer(function MaltApp(props) {
                   {model.appInstaller ? <InstallDialog model={model} /> : null}
                   {model.appSession?.approved ? (
                     <AppHost
-                      key={model.selectedBucket.id + model.approvalIdentity(model.appSession)}
+                      key={JSON.stringify([model.baseURL, model.account?.id, model.selectedBucket.id,
+                        model.approvalIdentity(model.appSession)])}
+                      revision={JSON.stringify([model.localHead?.commit_id, model.localHead?.revision])}
                       session={model.appSession}
                       name={model.selectedBucket.name}
                       busy={model.appBusy}
                       writable={model.sessionWritable}
-                      status={model.appStatus}
+                      status={t(model.appStatus)}
                       commit={model.commitApp}
                       onEditing={(event) => {
                         model.appEditing = event
@@ -252,16 +258,16 @@ export default observer(function MaltApp(props) {
                     />
                   ) : model.appSession ? (
                     <div className="app-consent">
-                      <h2>Review app access</h2>
-                      <p>This release has not been approved for this Bucket in this browser.</p>
+                      <h2>{t('Review app access')}</h2>
+                      <p>{t('This release has not been approved for this Bucket in this browser.')}</p>
                       <AppReview release={model.appSession} />
                       <button type="button" disabled={model.appBusy} onClick={model.trustApp} className="primary">
-                        Trust and open
+                        {t('Trust and open')}
                       </button>
                     </div>
                   ) : model.appMode ? (
                     <p role="status" className="malt-app__status-line">
-                      {model.appInstalling ? 'Installing application…' : 'Verifying application…'}
+                      {model.appInstalling ? t('Installing application…') : t('Verifying application…')}
                     </p>
                   ) : (
                     <Fragment>
@@ -352,7 +358,7 @@ export default observer(function MaltApp(props) {
                                 disabled={model.interactionBusy}
                                 onClick={model.cancelFolderCreate}
                               >
-                                {' Cancel '}
+                                {' ' + t('Cancel') + ' '}
                               </button>
                               <button
                                 type="submit"
@@ -426,7 +432,7 @@ export default observer(function MaltApp(props) {
                                 disabled={model.interactionBusy}
                                 onClick={model.cancelEntryDelete}
                               >
-                                Cancel
+                                {t('Cancel')}
                               </button>
                               <button
                                 type="submit"

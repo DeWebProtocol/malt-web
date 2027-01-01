@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import ResolveBucket from './ResolveBucket.jsx'
@@ -34,18 +35,19 @@ const LayoutField = observer(function LayoutField({ model, editing = false }) {
 })
 
 export default observer(function Buckets({ model }) {
+  const t = useText()
   return (
     <section aria-label="Buckets" className="malt-app__settings malt-app__bucket-picker">
       <div className="collection">
         <div className="collection-title">
           <h1>
-            {'Your Buckets '}
+            {t('Your Buckets')}{' '}
             <span>{model.buckets.length}</span>
           </h1>
           <div className="collection-actions">
             <button
               type="button"
-              title="Refresh list"
+              title={t('Refresh list')}
               disabled={model.interactionBusy}
               onClick={model.refreshBuckets}
               className="icon-tool"
@@ -59,13 +61,13 @@ export default observer(function Buckets({ model }) {
               onClick={model.beginBucketCreate}
             >
               <ConsoleIcon name="plus" />
-              Create Bucket
+              {t('Create Bucket')}
             </button>
             <button type="button" disabled={model.interactionBusy} onClick={model.openAppStore}
               className="primary"
             >
               <ConsoleIcon name="grid" />
-              App Store
+              {t('App Store')}
             </button>
           </div>
         </div>

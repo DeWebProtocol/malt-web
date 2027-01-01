@@ -1,0 +1,189 @@
+import { useSyncExternalStore } from 'react'
+
+export const languages = { en: 'English', 'zh-CN': '简体中文', ja: '日本語', ko: '한국어' }
+const columns = ['zh-CN', 'ja', 'ko']
+const preference = 'studio.language'
+const changed = 'studio-language'
+let temporary
+
+export function resolveLocale(selection, system = navigator.language) {
+  if (Object.hasOwn(languages, selection)) return selection
+  const primary = system?.toLowerCase().split('-')[0]
+  return ({ zh: 'zh-CN', ja: 'ja', ko: 'ko' })[primary] || 'en'
+}
+
+function readPreference() {
+  if (temporary !== undefined) return temporary
+  try {
+    const saved = localStorage.getItem(preference)
+    if (Object.hasOwn(languages, saved)) return saved
+  } catch { /* Browser storage is optional. */ }
+  return ''
+}
+
+export function setLanguage(value) {
+  if (value !== '' && !Object.hasOwn(languages, value)) return
+  try {
+    if (value) localStorage.setItem(preference, value)
+    else localStorage.removeItem(preference)
+    temporary = undefined
+  } catch { temporary = value }
+  window.dispatchEvent(new Event(changed))
+}
+
+function subscribe(listener) {
+  window.addEventListener(changed, listener)
+  window.addEventListener('storage', listener)
+  window.addEventListener('languagechange', listener)
+  return () => {
+    window.removeEventListener(changed, listener)
+    window.removeEventListener('storage', listener)
+    window.removeEventListener('languagechange', listener)
+  }
+}
+
+export function locale() {
+  return resolveLocale(readPreference())
+}
+
+export function usePreference() {
+  return useSyncExternalStore(subscribe, readPreference)
+}
+
+export function useLocale() {
+  return useSyncExternalStore(subscribe, locale)
+}
+
+export function translate(key, language = locale()) {
+  const index = columns.indexOf(language)
+  return index >= 0 && Object.hasOwn(messages, key) ? messages[key][index] || key : key
+}
+
+export function useText() {
+  const language = useLocale()
+  return (key) => translate(key, language)
+}
+
+// The English source string is the fallback. Columns follow the order above.
+const messages = {
+  "Open app": ["打开应用", "アプリを開く", "앱 열기"],
+  "Your Buckets": ["你的 Bucket", "自分の Bucket", "내 Bucket"],
+  "Search Buckets": ["搜索 Bucket", "Bucket を検索", "Bucket 검색"],
+  "Create Bucket": ["创建 Bucket", "Bucket を作成", "Bucket 만들기"],
+  "Refresh list": ["刷新列表", "一覧を更新", "목록 새로 고침"],
+  "Open in a new tab": ["在新标签页打开", "新しいタブで開く", "새 탭에서 열기"],
+  "Forget app approvals for this Bucket in this browser?": ["撤销此浏览器对当前 Bucket 的所有应用启动授权？", "このブラウザーで現在の Bucket に対するアプリの許可をすべて取り消しますか？", "현재 브라우저에서 이 Bucket의 모든 앱 승인을 취소할까요?"],
+  "Files and data stay in the Bucket. Other open tabs remain active.": ["文件和数据保留在 Bucket 中，其他已打开的标签页不受影响。", "ファイルとデータは Bucket に残ります。他のタブは開いたままです。", "파일과 데이터는 Bucket에 유지됩니다. 다른 열린 탭은 계속 실행됩니다."],
+  "Discard unsaved changes and leave this app?": ["放弃尚未保存的更改并离开应用？", "未保存の変更を破棄してアプリを閉じますか？", "저장하지 않은 변경 사항을 취소하고 앱을 닫을까요?"],
+  "Review data upgrade": ["检查数据升级", "データの移行を確認", "데이터 업그레이드 검토"],
+  "The release receives a temporary copy of these records. Confirm before saving.": ["新版本会收到记录的临时副本。保存前需确认。", "このリリースにレコードの一時コピーが渡ります。保存前に確認してください。", "해당 버전에 레코드의 임시 복사본이 전달됩니다. 저장하기 전에 확인하세요."],
+  "Language": ["语言", "言語", "언어"],
+  "System": ["跟随系统", "システム設定", "시스템 설정"],
+  "Account menu": ["账户菜单", "アカウントメニュー", "계정 메뉴"],
+  "Profile": ["个人资料", "プロフィール", "프로필"],
+  "Administration": ["管理", "管理", "관리"],
+  "App Store": ["应用商店", "アプリストア", "앱 스토어"],
+  "Gateway session": ["网关会话", "ゲートウェイセッション", "게이트웨이 세션"],
+  "View app data": ["查看应用数据", "アプリのデータを表示", "앱 데이터 보기"],
+  "Forget app approvals": ["撤销应用授权", "アプリの許可を取り消す", "앱 승인 취소"],
+  "Sign out": ["退出登录", "ログアウト", "로그아웃"],
+  "Account access": ["账户登录", "アカウントへのアクセス", "계정 액세스"],
+  "Sign in to MALT": ["登录 MALT", "MALT にログイン", "MALT 로그인"],
+  "Create account": ["创建账户", "アカウント作成", "계정 만들기"],
+  "Creating account…": ["正在创建账户…", "アカウントを作成中…", "계정을 만드는 중…"],
+  "Already have an account?": ["已有账户？", "すでにアカウントをお持ちですか？", "이미 계정이 있으신가요?"],
+  "New to MALT?": ["首次使用 MALT？", "MALT は初めてですか？", "MALT가 처음이신가요?"],
+  "Register": ["注册", "登録", "가입"],
+  "Sign in": ["登录", "ログイン", "로그인"],
+  "Signing in…": ["正在登录…", "ログイン中…", "로그인 중…"],
+  "Email or username": ["邮箱或用户名", "メールアドレスまたはユーザー名", "이메일 또는 사용자 이름"],
+  "Email": ["邮箱", "メールアドレス", "이메일"],
+  "Username": ["用户名", "ユーザー名", "사용자 이름"],
+  "Password": ["密码", "パスワード", "비밀번호"],
+  "Display name": ["显示名称", "表示名", "표시 이름"],
+  "(optional)": ["（可选）", "（任意）", "(선택 사항)"],
+  "(at least 10 characters)": ["（至少 10 个字符）", "（10 文字以上）", "(10자 이상)"],
+  "or": ["或", "または", "또는"],
+  "Continue with Google": ["使用 Google 继续", "Google で続行", "Google로 계속"],
+  "Sign in with a passkey": ["使用通行密钥登录", "パスキーでログイン", "패스키로 로그인"],
+  "Start with a letter or number. Use 3–64 letters, numbers, periods, underscores or hyphens.": ["使用 3–64 个英文字母、数字、点、下划线或连字符，以字母或数字开头。", "英数字で始まる 3～64 文字の英数字、ピリオド、下線、ハイフンを使用してください。", "영문 또는 숫자로 시작하는 3~64자의 영문, 숫자, 마침표, 밑줄 또는 하이픈을 사용하세요."],
+  "Opening Studio…": ["正在打开 Studio…", "Studio を開いています…", "Studio 여는 중…"],
+  "Continue to registration": ["前往注册", "登録に進む", "가입으로 이동"],
+  "Continue to sign in": ["前往登录", "ログインに進む", "로그인으로 이동"],
+  "Review app access": ["确认应用权限", "アプリのアクセスを確認", "앱 권한 검토"],
+  "This release has not been approved for this Bucket in this browser.": ["此浏览器尚未授权这个版本访问当前 Bucket。", "このブラウザーでは、このバージョンによる現在の Bucket へのアクセスは未承認です。", "이 브라우저에서 이 버전은 현재 Bucket에 대한 승인을 받지 않았습니다."],
+  "Trust and open": ["信任并打开", "信頼して開く", "신뢰하고 열기"],
+  "Installing application…": ["正在安装应用…", "アプリをインストール中…", "앱 설치 중…"],
+  "Verifying application…": ["正在验证应用…", "アプリを検証中…", "앱 확인 중…"],
+  "Local build": ["本地构建", "ローカルビルド", "로컬 빌드"],
+  "Embedded app": ["嵌入式应用", "埋め込みアプリ", "내장 앱"],
+  "Package digest and release Root match the catalog.": ["应用包摘要和版本 Root 与目录一致。", "パッケージのダイジェストとリリースの Root がカタログと一致します。", "패키지 다이제스트와 버전 Root가 카탈로그와 일치합니다."],
+  "Application access": ["应用权限", "アプリのアクセス権", "앱 권한"],
+  "Read this app’s JSON records in the selected Bucket.": ["读取所选 Bucket 中该应用的 JSON 记录。", "選択した Bucket 内のこのアプリの JSON レコードを読み取ります。", "선택한 Bucket에서 이 앱의 JSON 레코드를 읽습니다."],
+  "Preview starts read-only. You can enable edits for this session.": ["预览默认为只读，可单独为本次会话开启编辑。", "プレビューは読み取り専用です。このセッションのみ編集を許可できます。", "미리보기는 읽기 전용입니다. 이번 세션에만 편집을 허용할 수 있습니다."],
+  "Request changes to these records when you have write access.": ["有写入权限时，可请求修改这些记录。", "書き込み権限がある場合、レコードの変更を依頼できます。", "쓰기 권한이 있으면 레코드 변경을 요청할 수 있습니다."],
+  "Read only. This package cannot save edits.": ["只读。此应用无法保存修改。", "読み取り専用です。変更は保存できません。", "읽기 전용입니다. 변경 사항을 저장할 수 없습니다."],
+  "Ask to open an HTTPS link. You review each destination first.": ["请求打开 HTTPS 链接。每次打开前由你确认网址。", "HTTPS リンクを開く前に、毎回リンク先の確認を求めます。", "HTTPS 링크를 열기 전에 매번 대상 주소를 확인합니다."],
+  "Foreground reminders start off. Use the bell to allow them for this session.": ["前台提醒默认关闭。点击铃铛可为本次会话开启。", "通知は既定でオフです。ベルでこのセッションのみ有効にできます。", "기본적으로 알림이 꺼져 있습니다. 종을 눌러 이번 세션에만 허용하세요."],
+  "The app runs in an isolated frame without direct network access or account credentials.": ["应用在隔离环境中运行，无法直接访问网络或获取账户凭据。", "アプリは隔離環境で動作し、ネットワークや認証情報に直接アクセスできません。", "앱은 격리된 환경에서 실행되며 네트워크와 계정 인증 정보에 직접 접근할 수 없습니다."],
+  "Only open apps you trust. Data is unencrypted and readable by content CID.": ["请仅打开可信应用。数据未加密，持有内容 CID 的人可能读取数据。", "信頼するアプリのみ開いてください。データは暗号化されておらず、コンテンツ CID で読み取れます。", "신뢰하는 앱만 여세요. 데이터는 암호화되지 않으며 콘텐츠 CID로 읽을 수 있습니다."],
+  "App package": ["应用包", "アプリパッケージ", "앱 패키지"],
+  "Local preview": ["本地预览", "ローカルプレビュー", "로컬 미리보기"],
+  "Search apps": ["搜索应用", "アプリを検索", "앱 검색"],
+  "Filter by tag": ["按标签筛选", "タグで絞り込む", "태그로 필터링"],
+  "All tags": ["所有标签", "すべてのタグ", "모든 태그"],
+  "Development": ["开发", "開発", "개발"],
+  "Versions": ["版本", "バージョン", "버전"],
+  "Install here": ["安装到此处", "ここにインストール", "여기에 설치"],
+  "Checking package…": ["正在检查应用包…", "パッケージを確認中…", "패키지 확인 중…"],
+  "Loading catalog…": ["正在加载目录…", "カタログを読み込み中…", "카탈로그 로드 중…"],
+  "Checking installed apps…": ["正在检查已安装的应用…", "インストール済みアプリを確認中…", "설치된 앱 확인 중…"],
+  "No matching releases": ["没有匹配的版本", "該当するリリースはありません", "일치하는 버전이 없습니다"],
+  "Installed": ["已安装", "インストール済み", "설치됨"],
+  "No matching apps.": ["没有匹配的应用。", "該当するアプリはありません。", "일치하는 앱이 없습니다."],
+  "App submissions": ["应用提交", "アプリの提出", "앱 제출"],
+  "Submit app": ["提交应用", "アプリを提出", "앱 제출"],
+  "MALT apps": ["MALT 应用", "MALT アプリ", "MALT 앱"],
+  "Third-party apps": ["第三方应用", "サードパーティアプリ", "타사 앱"],
+  "No MALT apps available yet.": ["暂时没有 MALT 应用。", "MALT アプリはまだありません。", "아직 MALT 앱이 없습니다."],
+  "No third-party apps available yet.": ["暂时没有第三方应用。", "サードパーティアプリはまだありません。", "아직 타사 앱이 없습니다."],
+  "Some Buckets could not be checked. Refresh the list before installing to avoid duplicate instances.": ["部分 Bucket 检查失败，请先刷新列表，避免重复安装。", "一部の Bucket を確認できませんでした。重複を防ぐためインストール前に一覧を更新してください。", "일부 Bucket을 확인하지 못했습니다. 중복 설치를 피하려면 먼저 목록을 새로 고치세요."],
+  "Open": ["打开", "開く", "열기"],
+  "New instance": ["新建实例", "新しいインスタンス", "새 인스턴스"],
+  "Instance name": ["实例名称", "インスタンス名", "인스턴스 이름"],
+  "Read-only preview in this tab. No code is installed.": ["在当前标签页只读预览，不安装代码。", "このタブでの読み取り専用プレビューです。コードはインストールされません。", "현재 탭에서 읽기 전용으로 미리 봅니다. 코드는 설치되지 않습니다."],
+  "Create & preview": ["创建并预览", "作成してプレビュー", "만들고 미리 보기"],
+  "Create instance": ["创建实例", "インスタンスを作成", "인스턴스 만들기"],
+  "Install": ["安装", "インストール", "설치"],
+  "Cancel": ["取消", "キャンセル", "취소"],
+  "App installation": ["应用安装", "アプリのインストール", "앱 설치"],
+  "Preview local app": ["预览本地应用", "ローカルアプリをプレビュー", "로컬 앱 미리 보기"],
+  "App versions": ["应用版本", "アプリのバージョン", "앱 버전"],
+  "Install app": ["安装应用", "アプリをインストール", "앱 설치"],
+  "Open preview": ["打开预览", "プレビューを開く", "미리보기 열기"],
+  "Review migration": ["检查迁移", "移行を確認", "마이그레이션 검토"],
+  "Switch version": ["切换版本", "バージョンを切り替え", "버전 전환"],
+  "Only the release binding will change. Existing data stays in this Bucket.": ["仅更换应用版本，现有数据保留在当前 Bucket 中。", "リリースの関連付けのみ変更します。データはこの Bucket に残ります。", "앱 버전 연결만 변경됩니다. 데이터는 이 Bucket에 유지됩니다."],
+  "Read-only preview in this tab. Editing needs your confirmation. No code is installed.": ["在当前标签页只读预览。编辑需经你确认，不安装代码。", "このタブでの読み取り専用プレビューです。編集には確認が必要です。コードはインストールされません。", "이 탭에서 읽기 전용으로 미리 봅니다. 편집은 확인이 필요하며 코드가 설치되지 않습니다."],
+  "is available": ["可以升级了", "に更新できます", "업데이트 가능"],
+  "Data version": ["数据版本", "データバージョン", "데이터 버전"],
+  "This updates the app for everyone using this Bucket. Your data stays in place.": ["更新对整个 Bucket 生效，保留现有数据。", "この Bucket を使う全員のアプリが更新されます。データは保持されます。", "이 Bucket을 사용하는 모든 사용자의 앱이 업데이트됩니다. 기존 데이터는 유지됩니다."],
+  "Later": ["稍后", "後で", "나중에"],
+  "Updating…": ["升级中…", "更新中…", "업데이트 중…"],
+  "Update": ["升级", "更新", "업데이트"],
+  "Both versions are saved": ["发现冲突，两个版本均已保留", "両方のバージョンを保存しました", "두 버전이 모두 저장되었습니다"],
+  "Keep using main or compare the saved copies in Files. Opening a copy leaves main unchanged.": ["可以继续使用主版本，或在文件中比较冲突副本。打开副本不影响主版本。", "main を引き続き使用するか、ファイルでコピーを比較できます。コピーを開いても main は変更されません。", "main을 계속 사용하거나 파일에서 복사본을 비교하세요. 복사본을 열어도 main은 변경되지 않습니다."],
+  "Stay on main": ["继续使用主版本", "main を使い続ける", "main 유지"],
+  "Open conflict copy": ["只读打开冲突副本", "競合コピーを開く", "충돌 사본 열기"],
+  "View files": ["查看文件", "ファイルを表示", "파일 보기"],
+  "Open an external link?": ["打开外部链接？", "外部リンクを開きますか？", "외부 링크를 여시겠어요?"],
+  "The destination will receive the address below. Check it for private data before continuing.": ["目标网站将收到以下地址。请先确认其中没有隐私信息。", "以下のアドレスが送信されます。個人情報が含まれていないか確認してください。", "대상에 아래 주소가 전송됩니다. 개인 정보가 없는지 먼저 확인하세요."],
+  "Open link": ["打开链接", "リンクを開く", "링크 열기"],
+  "Foreground reminders for this session": ["本次会话的前台提醒", "このセッションの通知", "이번 세션의 알림"],
+  "Turn off foreground reminders": ["关闭前台提醒", "通知をオフにする", "알림 끄기"],
+  "Allow reminders while this app is in focus": ["允许此应用在前台获得焦点时提醒", "このアプリにフォーカスがある間だけ通知を許可", "이 앱에 포커스가 있을 때만 알림 허용"],
+  "Studio blocked a page change inside this app.": ["Studio 已拦截应用内的页面跳转。", "Studio がアプリ内のページ移動をブロックしました。", "Studio가 앱 내 페이지 이동을 차단했습니다."],
+  "Reopen app": ["重新打开应用", "アプリを再起動", "앱 다시 열기"],
+  "Saving…": ["正在保存…", "保存中…", "저장 중…"],
+  "Verifying…": ["正在验证…", "検証中…", "확인 중…"]
+}

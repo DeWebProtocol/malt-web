@@ -1,6 +1,6 @@
 import { hasFields, validateChanges } from './records.js'
 
-// SDK 0.0.4 wire boundary. Only this module sends data to an app.
+// Studio application API 1 boundary. Only this module sends data to an app.
 // The adapter owns session identity, persistence and user approval.
 const errors = Object.freeze({
   READ_ONLY: 'This session is read-only.',
@@ -23,7 +23,8 @@ export function capabilities(state, adapter) {
     'data.read': readable,
     'data.write': readable && state.writable === true && typeof adapter.commit === 'function',
     'session.editing': readable && typeof adapter.editing === 'function',
-    'links.confirm': readable && typeof adapter.confirmLink === 'function'
+    'links.confirm': readable && typeof adapter.confirmLink === 'function',
+    'notifications.foreground': readable && state.foregroundNotifications === true && typeof adapter.notify === 'function'
   }
 }
 
@@ -35,7 +36,7 @@ export function attachRuntime(port, adapter) {
   let closed = false
   let saving = false
   let confirming = false
-  let lastRoot
+  let lastRoot, lastRevision, baseId
   const lifetime = new AbortController()
   function send(message) {
     if (!closed) port.postMessage(message)
@@ -45,6 +46,7 @@ export function attachRuntime(port, adapter) {
     closed = true
     lifetime.abort()
     port.onmessage = null
+    port.onmessageerror = null
     port.close()
     adapter.editing?.(false)
   }
@@ -55,16 +57,21 @@ export function attachRuntime(port, adapter) {
     const grants = capabilities(state, adapter)
     if (!grants['data.read']) return close()
     const { root, records } = state
+    if (root !== lastRoot || state.revision !== lastRevision) baseId = crypto.randomUUID()
+    lastRevision = state.revision
     const name = typeof state.name === 'string' ? state.name : ''
     const status = typeof state.status === 'string' ? state.status : ''
     const message = {
       type: 'sync',
+      baseId,
       root,
       name,
+      locale: ['zh-CN', 'ja', 'ko'].includes(state.locale) ? state.locale : 'en',
       status,
       busy: Boolean(state.busy || saving),
       writable: grants['data.write'],
-      externalLinks: grants['links.confirm']
+      externalLinks: grants['links.confirm'],
+      foregroundNotifications: grants['notifications.foreground']
     }
     if (root !== lastRoot) message.records = records
     send(message)
@@ -77,8 +84,10 @@ export function attachRuntime(port, adapter) {
     const fail = (code) => send({ ...reply, code, error: errors[code] })
     if (!grants['data.write']) return fail('READ_ONLY')
     if (saving || state.busy) return fail('BUSY')
-    if (data.root !== state.root || data.root !== lastRoot) return fail('STALE_SNAPSHOT')
-    if (!hasFields(data, ['id', 'type', 'root', 'changes'])) return fail('INVALID_CHANGE')
+    const guarded = Object.hasOwn(data, 'baseId')
+    if (data.root !== state.root || data.root !== lastRoot || state.revision !== lastRevision ||
+        (guarded && data.baseId !== baseId)) return fail('STALE_SNAPSHOT')
+    if (!hasFields(data, ['id', 'type', 'root', 'changes', ...(guarded ? ['baseId'] : [])])) return fail('INVALID_CHANGE')
     try {
       validateChanges(data.changes)
     } catch (error) {
@@ -87,7 +96,8 @@ export function attachRuntime(port, adapter) {
     saving = true
     sync()
     try {
-      await adapter.commit(data, state, lifetime.signal)
+      const { type, id, root, changes } = data
+      await adapter.commit({ type, id, root, changes }, state, lifetime.signal)
       reply.ok = true
     } catch (error) {
       // Never reflect raw adapter messages, stack traces or arbitrary codes.
@@ -127,11 +137,34 @@ export function attachRuntime(port, adapter) {
     adapter.editing(data.value && grants['data.write'])
   }
 
+  let previousNotice = ''
+  let deliveredAt = -Infinity
+  function notify(data, state, grants) {
+    if (!validId(data.id)) return
+    const reply = (shown) => send({ type: 'notificationResult', id: data.id, shown })
+    if (!grants['notifications.foreground'] || !hasFields(data, ['id', 'type', 'text']) ||
+        typeof data.text !== 'string' || data.text.length > 180 || !data.text.trim() ||
+        /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u.test(data.text)) return reply(false)
+    const text = data.text.trim()
+    const now = performance.now()
+    if (now - deliveredAt < (previousNotice === text ? 60000 : 10000)) return reply(false)
+    try {
+      if (adapter.notify(text) !== true) return reply(false)
+      previousNotice = text
+      deliveredAt = now
+      reply(true)
+    } catch {
+      reply(false)
+    }
+  }
+
   const commands = new Map([
+    ['notify', notify],
     ['commit', commit],
     ['editing', editing],
     ['openExternal', openExternal]
   ])
+  port.onmessageerror = close
   port.onmessage = ({ data }) => {
     if (closed || !data || typeof data !== 'object' || Array.isArray(data)) return
     const command = commands.get(data.type)

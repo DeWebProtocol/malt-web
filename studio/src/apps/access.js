@@ -25,11 +25,12 @@ export function canEdit(session, atWritableHead, localEditing) {
   )
 }
 
-export function appSnapshot({ session, name, busy, writable, status }) {
+export function appSnapshot({ session, name, busy, writable, status, revision }) {
   const records = session.source === 'local' && !session.root ? session.pkg.initial : session.records
   return {
     approved: canLaunch(session),
     name,
+    revision,
     status,
     busy,
     records,

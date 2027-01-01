@@ -1,6 +1,7 @@
 import React from 'react'
 
 const paths = {
+  bell: 'M5 10a7 7 0 0 1 14 0q0 5 2 7H3q2-2 2-7ZM10 20q2 3 4 0',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M6 18 18 6',
   down: 'm6 9 6 6 6-6',

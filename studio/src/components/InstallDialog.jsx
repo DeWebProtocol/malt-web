@@ -1,11 +1,13 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import AppPicker from './AppPicker.jsx'
 export default observer(function InstallDialog({ model }) {
+  const t = useText()
   return (
     <dialog
       ref={model.appDialogRef}
-      aria-label="App installation"
+      aria-label={t('App installation')}
       className="bucket-dialog"
       onCancel={(event) => {
         event.preventDefault()
@@ -21,10 +23,10 @@ export default observer(function InstallDialog({ model }) {
       >
         <h3>
           {model.appInstaller.localOnly
-            ? 'Preview local app'
+            ? t('Preview local app')
             : model.appInstaller.current
-              ? 'App versions'
-              : 'Install app'}
+              ? t('App versions')
+              : t('Install app')}
         </h3>
         <AppPicker
           current={model.appInstaller.current}
@@ -38,14 +40,14 @@ export default observer(function InstallDialog({ model }) {
         <div className="malt-app__button-row">
           <button type="submit" disabled={model.appLocked || !model.appChoice}>
             {model.appChoice?.source === 'local'
-              ? 'Open preview'
+              ? t('Open preview')
               : model.appInstaller.current &&
                   model.appChoice &&
                   model.appInstaller.current.pkg.manifest.dataVersion !== model.appChoice.pkg.manifest.dataVersion
-                ? 'Review migration'
+                ? t('Review migration')
                 : model.appInstaller.current
-                  ? 'Switch version'
-                  : 'Install app'}
+                  ? t('Switch version')
+                  : t('Install app')}
           </button>
           <button
             type="button"
@@ -53,7 +55,7 @@ export default observer(function InstallDialog({ model }) {
               model.appInstaller = null
             }}
           >
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </form>

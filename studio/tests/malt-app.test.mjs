@@ -4737,6 +4737,24 @@ describe('managed MALT app Bucket login', () => {
     expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
   })
 
+  it.each(['disconnect', 'replacement commit'])('cancels app admission after %s during upload', async reason => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    const lifetime = new AbortController()
+    gatewayState.payloadUploadGate = deferred()
+    const pending = app.commitApp({ type: 'commit', id: 'guard', root: rootCID,
+      changes: [{ path: 'count.json', value: 8 }] }, app.appSession, lifetime.signal)
+    await vi.waitFor(() => expect(gatewayState.uploadCalls).toHaveLength(1))
+    if (reason === 'disconnect') lifetime.abort()
+    else app.localHead = { ...app.localHead, commit_id: 'another-commit', revision: app.localHead.revision + 1 }
+    gatewayState.payloadUploadGate.resolve()
+    await expect(pending).rejects.toThrow()
+    expect(gatewayState.materializeCalls).toHaveLength(0)
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(app.queuedWriteIntentCount).toBe(0)
+  })
+
   it('keeps a provisional app root out of the UI until publication reports a conflict', async () => {
     const app = await installedApp('writer', null, (head, since) => jsonResponse(
       since ? { revision: since, unchanged: true } : refsSnapshot(4, head)
@@ -4919,10 +4937,66 @@ describe('managed MALT app Bucket login', () => {
     await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
   })
 
+  it('localizes the app consent screen while keeping the same unapproved release', async () => {
+    const app = await installedApp()
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    const snapshot = app.appSession
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    for (const [locale, grant] of [['zh-CN', '信任并打开'], ['ko', '신뢰하고 열기'], ['ja', '信頼して開く'], ['en', 'Trust and open']]) {
+      await wrapper.get('.studio-language select').setValue(locale)
+      expect(wrapper.get('.app-consent .primary').text()).toBe(grant)
+      expect(app.appSession).toBe(snapshot)
+      expect(wrapper.find('.studio-app-frame').exists()).toBe(false)
+    }
+    expect(gatewayState.pushCalls).toHaveLength(0)
+  })
+
+  it('switches app update languages without writing or reloading the frame', async () => {
+    await storeWithUpdate()
+    const frame = wrapper.get('.studio-app-frame').element
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    for (const [locale, action] of [['zh-CN', '升级'], ['ko', '업데이트'], ['ja', '更新'], ['en', 'Update']]) {
+      await wrapper.get('.studio-language select').setValue(locale)
+      expect(document.documentElement.lang).toBe(locale)
+      expect(wrapper.get('.app-update .primary').text()).toBe(action)
+      expect(wrapper.get('.studio-app-frame').element).toBe(frame)
+    }
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+  })
+
+  it('forgets approvals for one instance and closes the app without touching its data', async () => {
+    await storeWithUpdate()
+    const app = wrapper.model
+    const snapshot = app.appSession
+    const confirmation = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirmation)
+    app.appEditing = true
+    app.revokeApp()
+    expect(confirmation).not.toHaveBeenCalled()
+    app.appEditing = false
+    await wrapper.get('#app-reminders button').trigger('click')
+    expect(wrapper.get('#app-reminders button').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    await buttonByText(wrapper, 'Forget app approvals').trigger('click')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.get('.app-consent').text()).toContain('Package digest and release Root match')
+    expect(app.appSession.root).toBe(snapshot.root)
+    expect(app.appSession.records).toEqual(snapshot.records)
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    await wrapper.get('.app-data').trigger('click')
+    await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    await buttonByText(wrapper, 'Trust and open').trigger('click')
+    expect(wrapper.get('#app-reminders button').attributes('aria-pressed')).toBe('false')
+  })
+
   it('updates the advertised version in one click without opening the picker or rewriting records', async () => {
     const update = await storeWithUpdate()
     const app = wrapper.model
     expect(wrapper.get('.app-update').text()).toContain('Tally 0.0.10')
+    expect(wrapper.get('.release-scope').text()).toContain(app.selectedBucket.name)
+    expect(wrapper.get('.release-scope').text()).toContain('studio · 0.0.9 → 0.0.10 · Data version 1')
     app.appEditing = true
     await flushPromises()
     expect(wrapper.find('.app-update').exists()).toBe(false)
@@ -4941,6 +5015,7 @@ describe('managed MALT app Bucket login', () => {
     expect(JSON.parse(await files[0].file.text())).toEqual({
       id: update.manifest.id, version: '0.0.10', root: update.root
     })
+    expect(Object.keys(localStorage).some(key => key.startsWith('studio.app:') && key.includes(update.root))).toBe(false)
     gatewayState.files['app.json'] = await files[0].file.text()
     push.resolve({ status: 'fast_forward', head: {
       ...populatedHead('bkt_store-update'), revision: 4, commit_id: 'commit-4', root: candidateCID
@@ -4949,6 +5024,17 @@ describe('managed MALT app Bucket login', () => {
     expect(app.appSession.approved).toBe(true)
     expect(app.appSession.records['count.json']).toBe(7)
     expect(wrapper.find('.app-update').exists()).toBe(false)
+  })
+
+  it('does not pre-approve a release after an interrupted publication', async () => {
+    const update = await storeWithUpdate()
+    const current = wrapper.model.appSession
+    gatewayState.pushResult = () => { throw new Error('Connection lost') }
+    await wrapper.get('.app-update .primary').trigger('click')
+    await vi.waitFor(() => expect(gatewayState.pushCalls).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.model.appInstalling).toBe(false))
+    expect(wrapper.model.appSession).toBe(current)
+    expect(Object.keys(localStorage).some(key => key.startsWith('studio.app:') && key.includes(update.root))).toBe(false)
   })
 
   it('keeps the installed app when a suggested release is revoked, and allows deferring the notice', async () => {

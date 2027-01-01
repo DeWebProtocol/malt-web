@@ -62,6 +62,31 @@ describe('Studio capabilities', () => {
     expect(messages[2].records).toEqual(state.records)
   })
 
+  it('expires draft bases across revisions even when the root is reused', async () => {
+    const { adapter, state, messages, sync, send } = launch({ revision: 'private:1' })
+    const first = messages[0].baseId
+    sync()
+    expect(messages.at(-1).baseId).toBe(first)
+    state.revision = 'private:2'
+    await send({ ...request, baseId: first })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+    sync()
+    const second = messages.at(-1).baseId
+    expect(second).not.toBe(first)
+    await send({ ...request, baseId: first })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+    expect(adapter.commit).not.toHaveBeenCalled()
+    await send({ ...request, baseId: second })
+    expect(adapter.commit.mock.calls[0][0]).toEqual(request)
+    expect(JSON.stringify(messages)).not.toContain('private')
+    state.root = 'B'
+    sync()
+    state.root = 'A'
+    sync()
+    await send({ ...request, baseId: second })
+    expect(messages.at(-1).code).toBe('STALE_SNAPSHOT')
+  })
+
   it('checks live permissions for every command, even after a writable sync', async () => {
     const { adapter, state, send, messages } = launch()
     state.writable = false
@@ -133,4 +158,56 @@ describe('Studio capabilities', () => {
     expect(adapter.commit).toHaveBeenCalledOnce()
     expect(messages).toHaveLength(count)
   })
+})
+
+it('bounds plain text reminders, rechecks grants and coalesces duplicates', () => {
+  const { adapter, state, messages, sync, send } = launch()
+  const request = { type: 'notify', id: '1', text: ' Due soon ' }
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+  try {
+    adapter.notify = vi.fn(() => true)
+    send(request)
+    expect(messages.at(-1)).toEqual({ type: 'notificationResult', id: '1', shown: false })
+    state.foregroundNotifications = true
+    sync()
+    expect(messages.at(-1).foregroundNotifications).toBe(true)
+    for (const malformed of [{ text: ' ' }, { text: 'a'.repeat(181) }, { text: '\na' }, { href: 'https://example.org' }]) {
+      send({ ...request, ...malformed })
+      expect(messages.at(-1).shown).toBe(false)
+    }
+    expect(adapter.notify).not.toHaveBeenCalled()
+    adapter.notify.mockReturnValueOnce(false)
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    send(request)
+    expect(adapter.notify).toHaveBeenLastCalledWith('Due soon')
+    expect(messages.at(-1).shown).toBe(true)
+    send({ ...request, text: 'Other' })
+    expect(messages.at(-1).shown).toBe(false)
+    now.mockReturnValue(11000)
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    now.mockReturnValue(60000)
+    state.foregroundNotifications = false
+    send(request)
+    expect(messages.at(-1).shown).toBe(false)
+    state.foregroundNotifications = true
+    send(request)
+    expect(messages.at(-1).shown).toBe(true)
+  } finally {
+    now.mockRestore()
+  }
+})
+
+it('syncs an allowlisted language without resending records or changing the write base', () => {
+  const { state, messages, sync, adapter } = launch({ locale: 'unsupported' })
+  const initial = messages[0]
+  expect(initial.locale).toBe('en')
+  for (const locale of ['zh-CN', 'ja', 'ko', 'en']) {
+    state.locale = locale
+    sync()
+    expect(messages.at(-1)).toMatchObject({ locale, root: initial.root, baseId: initial.baseId })
+    expect(messages.at(-1)).not.toHaveProperty('records')
+  }
+  expect(adapter.commit).not.toHaveBeenCalled()
 })

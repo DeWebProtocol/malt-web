@@ -1,10 +1,13 @@
+import { useText } from '../i18n.js'
+import Language from './Language.jsx'
 import React, { Fragment } from 'react'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import { observer } from 'mobx-react-lite'
 
 export default observer(function Topbar({ model }) {
+  const t = useText()
   const app = !model.accountPanel && !model.bucketPickerOpen && model.appSession
-  const dataLabel = navigator.language?.toLowerCase().startsWith('zh') ? '查看应用数据' : 'View app data'
+  const dataLabel = t('View app data')
   return (
     <header className="malt-app__topbar">
       <div className="malt-app__top-actions">
@@ -30,13 +33,14 @@ export default observer(function Topbar({ model }) {
             </span>
             <strong className="current-location">
               {model.accountPanel
-                ? { profile: 'Profile', console: 'Administration', 'app-store': 'App Store' }[model.accountPanel]
+                ? { profile: t('Profile'), console: t('Administration'), 'app-store': t('App Store') }[model.accountPanel]
                 : model.selectedBucket.name}
             </strong>
           </Fragment>
         ) : null}
       </div>
       <div className="user-tools">
+        {app?.approved && app.source === 'store' ? <span id="app-reminders" /> : null}
         {app && app.source !== 'local' ? (
           <button
             type="button"
@@ -54,7 +58,7 @@ export default observer(function Topbar({ model }) {
           <button
             type="button"
             disabled={model.navigationBusy}
-            aria-label="Account menu"
+            aria-label={t('Account menu')}
             aria-expanded={model.accountMenuOpen}
             className="malt-app__avatar"
             onClick={(event) => {
@@ -67,20 +71,30 @@ export default observer(function Topbar({ model }) {
             <div role="menu" className="malt-app__account-popover">
               <div className="malt-app__account-summary">
                 <strong>{model.identityLabel}</strong>
-                {model.account?.username ? <span>@{model.account.username}</span> : <span>Gateway session</span>}
+                {model.account?.username ? <span>@{model.account.username}</span> : <span>{t('Gateway session')}</span>}
               </div>
+              <Language />
+              {app?.approved && app.source !== 'local' ? (
+                <button type="button" role="menuitem" disabled={model.appBusy || model.appEditing}
+                  onClick={() => {
+                    model.accountMenuOpen = false
+                    model.revokeApp()
+                  }}>
+                  {t('Forget app approvals')}
+                </button>
+              ) : null}
               {model.sessionAuthenticated ? (
                 <button type="button" role="menuitem" disabled={model.interactionBusy} onClick={model.openProfile}>
-                  {' Profile '}
+                  {' ' + t('Profile') + ' '}
                 </button>
               ) : null}
               {model.sessionAuthenticated && model.isAdmin ? (
                 <button type="button" role="menuitem" disabled={model.interactionBusy} onClick={model.openConsole}>
-                  {' Administration '}
+                  {' ' + t('Administration') + ' '}
                 </button>
               ) : null}
               <button type="button" role="menuitem" disabled={model.navigationBusy} onClick={model.signOut}>
-                {' Sign out '}
+                {' ' + t('Sign out') + ' '}
               </button>
             </div>
           ) : null}

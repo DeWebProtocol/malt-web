@@ -1159,6 +1159,7 @@ export function createMaltAppModel(props, effects) {
   Object.assign(actions, createTiming(actions))
   const {
     trustApp,
+    revokeApp,
     stopPreview,
     enablePreviewEdits,
     initializePreview,
@@ -1412,6 +1413,7 @@ export function createMaltAppModel(props, effects) {
       openEncryptedFiles,
       appBuckets,
       trustApp,
+      revokeApp,
       stopPreview,
       enablePreviewEdits,
       initializePreview,

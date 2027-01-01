@@ -1,6 +1,6 @@
 {
   "name": "studio-todo",
-  "version": "0.0.26",
+  "version": "0.0.27",
   "type": "module",
   "private": true,
   "engines": {
@@ -12,7 +12,7 @@
     "dev": "vite --open /__studio/"
   },
   "dependencies": {
-    "@dewebprotocol/studio-sdk": "file:../vendor/dewebprotocol-studio-sdk-0.0.4.tgz",
+    "@dewebprotocol/studio-sdk": "file:../vendor/dewebprotocol-studio-sdk-0.0.5.tgz",
     "markdown-it": "14.3.0",
     "vue": "3.5.34"
   },

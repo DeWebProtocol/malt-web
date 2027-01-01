@@ -1,6 +1,6 @@
 # Studio 应用开发者指南
 
-[English](../README.md) · [项目模板](../templates/README.md) · [SDK](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) · [平台审核](../review/README.md)
+[English](../README.md) · [项目模板](../templates/README.md) · [SDK](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md) · [平台审核](../review/README.md)
 
 一个用户 Bucket 对应一个应用实例。同一个 Todo 版本可以服务多个 Bucket，各自保存独立的任务树。商店保存共享的应用代码。用户选择安装后，Studio 在空 Bucket 写入 `app.json`，其中的 `id`、`version` 和 `root` 指定应用版本及其发布目录。可选的初始记录保存在 `data/` 下。
 
@@ -9,14 +9,14 @@
 ## 页面路由与外部链接
 
 应用内部使用 Hash 路由（例如 `#tasks`）或内存路由。Vue Router 使用 `createWebHashHistory()`。
-React Router 7 使用 `<HashRouter window={studio.hashRouterWindow}>`。参见 [SDK 路由示例](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#route-between-views)。
+React Router 7 使用 `<HashRouter window={studio.hashRouterWindow}>`。参见 [SDK 路由示例](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md#route-between-views)。
 Studio 宿主页禁止 iframe 加载外部页面。
 直接跳转可能导致当前页面被关闭，未保存的输入会丢失。请在测试 Bucket 的 Local preview 中验证。
 
 在用户点击按钮时直接调用 `await studio.openExternal('https://example.org/help')`。
 Studio 每次都会展示目标网址，只有用户确认后才会尝试打开独立标签页。请勿把私有数据放入网址。
 返回 `true` 代表用户批准，浏览器仍可能拦截新标签页。取消、无效地址、重复请求或不支持此接口的宿主
-（包括本地 Vite Mock）返回 `false`。参见 [SDK 示例](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md#open-a-link-outside-studio)。
+（包括本地 Vite Mock）返回 `false`。参见 [SDK 示例](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md#open-a-link-outside-studio)。
 
 ## 快速开始
 
@@ -90,7 +90,11 @@ console.log(records)
 - `data.put`、`data.remove` 和 `data.commit` 成功返回表示请求已进入队列。通过后续快照确认数据是否已写入。编辑草稿时可用 `studio.setEditing(true)` 暂缓自动刷新，完成或取消后恢复。
 - 最多 512 条 JSON 记录，每条不超过 64 KiB，总计不超过 4 MiB。路径相对 `data/`，最多三层子目录。目录名和文件主名分别为 1 到 64 个小写字母、数字、下划线或连字符，文件扩展名为 `.json`。
 
-Studio 默认给原生按钮、输入框、下拉框、文本域和链接提供样式。可直接用 CSS 覆盖，或在元素及容器上设置 `data-studio-skin="custom"` 退出默认样式。主题订阅、分页与批量提交示例见 [SDK 指南](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/README.md) 和[类型声明](https://github.com/DeWebProtocol/malt-ts/blob/1f87e43f2db100a67a0e3b21e377f22b7047babf/studio-sdk/index.d.ts)。
+Studio 默认给原生按钮、输入框、下拉框、文本域和链接提供样式。可直接用 CSS 覆盖，或在元素及容器上设置 `data-studio-skin="custom"` 退出默认样式。主题订阅、分页与批量提交示例见 [SDK 指南](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/README.md) 和[类型声明](https://github.com/DeWebProtocol/malt-ts/blob/3ea151b3860b52c4c8b02c3369979545b6bf5b64/studio-sdk/index.d.ts)。
+
+### 查询和宿主能力
+
+使用随模板提供的 SDK 0.0.5 在本地查询记录。起草时保留 `root` 和 `baseId`，保存时同时核对。开发服务器的语言选择器和提醒复选框可模拟 `snapshot.locale` 和 `studio.notify`。只读预览禁止提醒。参阅[示例与限制](../../docs/zh/docs/studio-sdk.md)。
 
 ## 应用图标
 

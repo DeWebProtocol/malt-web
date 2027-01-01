@@ -22,7 +22,7 @@ export function applyCommit(state, request) {
   return { root: 'mock:' + crypto.randomUUID(), records: next }
 }
 
-export function attachMock(port, { name, initial, store, writable = true, onCommit, onEditing }) {
+export function attachMock(port, { name, initial, store, writable = true, onCommit, onEditing, locale, remindersEnabled, notify }) {
   let state
   let serial = 0
   async function read() {
@@ -31,7 +31,11 @@ export function attachMock(port, { name, initial, store, writable = true, onComm
     if (sequence === serial) state = next
   }
   const runtime = attachRuntime(port, {
-    snapshot: () => state && { ...state, approved: true, name, writable, status: 'Local mock' },
+    snapshot: () => state && {
+      ...state, approved: true, name, writable, status: 'Local mock', locale: locale?.(),
+      foregroundNotifications: writable && remindersEnabled?.() === true
+    },
+    notify,
     editing: onEditing,
     async commit(data, snapshot, signal) {
       ++serial
@@ -44,6 +48,7 @@ export function attachMock(port, { name, initial, store, writable = true, onComm
     }
   })
   return {
+    sync: runtime.sync,
     async refresh() {
       await read()
       runtime.sync()

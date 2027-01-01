@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { listAppSubmissions, reviewSubmission, submitApp } from '../lib/malt-client.mjs'
 import ConsoleIcon from './ConsoleIcon.jsx'
@@ -36,6 +37,7 @@ function Decision({ item, busy, onReview }) {
 }
 
 function Submission({ item, admin, account, busy, onReview, onReuse }) {
+  const language = useLocale()
   const { repository, commit, manifest, listing } = item.proposal
   const path = repository.replace('https://github.com/', '')
   const source = 'https://github.com/' + path + '/tree/' + commit
@@ -44,7 +46,7 @@ function Submission({ item, admin, account, busy, onReview, onReuse }) {
     <details className="submission-card">
       <summary>
         <span className="submission-name"><strong>{manifest.name}</strong> <small>v{manifest.version}</small>
-          <span>{path} · {admin ? '@' + item.username + ' · ' : ''}{new Date(item.submitted_at).toLocaleDateString()}</span>
+          <span>{path} · {admin ? '@' + item.username + ' · ' : ''}{new Date(item.submitted_at).toLocaleDateString(language)}</span>
         </span>
         <span className={'submission-status ' + item.status}>{labels[item.status]}</span>
         <ConsoleIcon name="down" size={16} />
@@ -60,7 +62,7 @@ function Submission({ item, admin, account, busy, onReview, onReuse }) {
           {admin && <><dt>Publisher ID</dt><dd><code>{item.publisher}</code></dd></>}
         </dl>
         {item.feedback && <div className="review-feedback">
-          <strong>Review feedback · {new Date(item.reviewed_at).toLocaleDateString()}</strong>
+          <strong>Review feedback · {new Date(item.reviewed_at).toLocaleDateString(language)}</strong>
           <p>{item.feedback}</p>
           {item.status === 'approved' && <small>Publication is a separate step. Approval alone does not list the app.</small>}
         </div>}

@@ -1,9 +1,11 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import AppIcon from './AppIcon.jsx'
 import { supportsWrites } from '../apps/access.js'
 
 import './AppReview.css'
 export default function AppReview({ release }) {
+  const t = useText()
   const manifest = release.pkg.manifest
   return (
     <>
@@ -16,24 +18,30 @@ export default function AppReview({ release }) {
         <small data-appreview="">
           {manifest.id}
           {' · '}
-          {release.source === 'local' ? 'Local build' : release.publisherId || 'Embedded app'}
+          {release.source === 'local' ? t('Local build') : release.publisherId || t('Embedded app')}
         </small>
+        {release.source === 'store' ? (
+          <p data-appreview="">{t('Package digest and release Root match the catalog.')} {t('Data version')} {manifest.dataVersion}</p>
+        ) : null}
         <p data-appreview="">{manifest.description}</p>
-        <section className="app-permissions" aria-label="Application access">
-          <strong data-appreview="">Application access</strong>
+        <section className="app-permissions" aria-label={t('Application access')}>
+          <strong data-appreview="">{t('Application access')}</strong>
           <ul>
-            <li>Read this app’s JSON records in the selected Bucket.</li>
+            <li>{t('Read this app’s JSON records in the selected Bucket.')}</li>
             <li>
               {release.source === 'local'
-                ? 'Preview starts read-only. You can enable edits for this session.'
+                ? t('Preview starts read-only. You can enable edits for this session.')
                 : supportsWrites(release)
-                  ? 'Request changes to these records when you have write access.'
-                  : 'Read only. This package cannot save edits.'}
+                  ? t('Request changes to these records when you have write access.')
+                  : t('Read only. This package cannot save edits.')}
             </li>
-            <li>Ask to open an HTTPS link. You review each destination first.</li>
+            <li>{t('Ask to open an HTTPS link. You review each destination first.')}</li>
+            {release.source === 'store' ? (
+              <li>{t('Foreground reminders start off. Use the bell to allow them for this session.')}</li>
+            ) : null}
           </ul>
           <p data-appreview="">
-            The app runs in an isolated frame without direct network access or account credentials.
+            {t('The app runs in an isolated frame without direct network access or account credentials.')}
           </p>
         </section>
         {release.releaseNotes ? <p data-appreview="">{release.releaseNotes}</p> : null}
@@ -44,6 +52,8 @@ export default function AppReview({ release }) {
               {release.release.slice(0, 15)}…
             </summary>
             <code data-appreview="">{release.release}</code>
+            <p data-appreview="">Package SHA-256</p>
+            <code data-appreview="">{release.sha256}</code>
           </details>
         ) : (
           <details data-appreview="">
@@ -54,7 +64,7 @@ export default function AppReview({ release }) {
             <code data-appreview="">{release.sha256}</code>
           </details>
         )}
-        <p data-appreview="">Only open apps you trust. Data is unencrypted and readable by content CID.</p>
+        <p data-appreview="">{t('Only open apps you trust. Data is unencrypted and readable by content CID.')}</p>
       </div>
     </>
   )

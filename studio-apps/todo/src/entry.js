@@ -2,12 +2,12 @@ import { createApp, h, shallowRef, ref } from 'vue'
 import { studio } from '@dewebprotocol/studio-sdk'
 import TodoApp from './TodoApp.vue'
 import { validateTodo } from './model.mjs'
-import { readTodo, todoChanges } from './records.mjs'
+import { readSnapshot, hintPath } from './snapshot.mjs'
+import { todoChanges } from './records.mjs'
 import { sampleTodo } from './sample.mjs'
 
 const preview = window.parent === window
 const storageKey = 'malt.todo.preview'
-const hintPath = 'ui/tree-drag.json'
 let hintSeen = false
 let hintStored = false
 function markTreeHintSeen() {
@@ -22,7 +22,15 @@ const busy = ref(false)
 const name = ref('产品发布')
 const status = ref('')
 const error = ref('')
-let loadedRoot
+const baseId = ref('')
+const locale = ref('zh-CN')
+const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
+const loadedRoot = ref('')
+let lastSnapshot, editingBase
+function editing(active) {
+  editingBase = active ? { root: loadedRoot.value, id: baseId.value } : undefined
+  studio.setEditing(active)
+}
 
 function local(state) {
   try {
@@ -44,7 +52,10 @@ async function save(next) {
   // The sandbox has no localStorage. Remember the hint with the next real
   // change, without creating a Bucket revision for a read-only visit.
   if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
-  if (changes.length) await studio.data.commit(changes)
+  if (changes.length) {
+    const base = editingBase?.root === loadedRoot.value ? editingBase.id : baseId.value
+    await studio.data.commit(changes, { expectedRoot: loadedRoot.value, expectedBaseId: base })
+  }
 }
 
 if (preview) {
@@ -59,39 +70,44 @@ if (preview) {
   state.value ??= sampleTodo()
 } else {
   studio.subscribe(async snapshot => {
+    lastSnapshot = snapshot
     name.value = snapshot.name
-    writable.value = snapshot.writable
+    locale.value = snapshot.locale
+    writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
-    if (snapshot.root === loadedRoot) {
+    if (snapshot.root === loadedRoot.value) {
+      baseId.value = snapshot.baseId
       busy.value = snapshot.busy
       return
     }
     // Never flush a queued edit against the old records at a new SDK root.
     busy.value = true
-    loadedRoot = snapshot.root
     try {
-      const { items } = await studio.data.list('', { limit: 512 })
-      if (loadedRoot !== snapshot.root) return
-      const records = Object.fromEntries(items.map(({ path, value }) => [path, value]))
-      hintStored = Object.hasOwn(records, hintPath)
+      const current = await readSnapshot(studio.data, snapshot.root)
+      if (lastSnapshot !== snapshot) return
+      loadedRoot.value = snapshot.root
+      baseId.value = snapshot.baseId
+      hintStored = current.hint
       hintSeen ||= hintStored
-      state.value = readTodo(records)
+      state.value = current.state
       error.value = ''
     } catch (err) {
-      if (loadedRoot !== snapshot.root) return
+      if (lastSnapshot !== snapshot) return
+      loadedRoot.value = baseId.value = ''
       state.value = null
       error.value = '无法打开任务。' + err.message
       studio.setEditing(false)
     } finally {
-      if (loadedRoot === snapshot.root) busy.value = snapshot.busy
+      if (lastSnapshot === snapshot) busy.value = snapshot.busy
     }
   })
 }
 
 createApp({
   render: () => state.value ? h(TodoApp, {
-    state: state.value, name: name.value, preview,
+    locale: locale.value, notify,
+    state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
     writable: writable.value, busy: busy.value, status: error.value || status.value,
-    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: studio.setEditing
+    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: editing
   }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
 }).mount('#app')
