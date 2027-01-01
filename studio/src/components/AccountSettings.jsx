@@ -104,7 +104,7 @@ export default observer(function AccountSettings({ model }) {
           </div>
         </form>
         <div className="profile-security">
-          <GoogleAccess link disabled={model.interactionBusy} />
+          <GoogleAccess key={model.account?.id} account={model.account?.id} link disabled={model.interactionBusy} />
           {model.sessionAuthenticated && model.identity ? (
             <KeyProviderPicker
               modelValue={model.providerChoice}

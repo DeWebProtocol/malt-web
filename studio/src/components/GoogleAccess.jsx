@@ -3,7 +3,7 @@ import { accountRequest } from '../lib/account-access.mjs'
 import { fetchGoogleAccess } from '../lib/malt-client.mjs'
 
 // The same Studio also ships with Gateways that do not offer Google login.
-export default function GoogleAccess({ disabled, link = false }) {
+export default function GoogleAccess({ disabled, account, link = false }) {
   const [unlink, setUnlink] = useState('')
   const [available, setAvailable] = useState(null)
   useEffect(() => {
@@ -27,7 +27,10 @@ export default function GoogleAccess({ disabled, link = false }) {
         if (!unlink) return setUnlink('confirm')
         setUnlink('busy')
         try {
-          await accountRequest(['profile','google'], AbortSignal.timeout(20000), 'DELETE')
+          const signal = AbortSignal.timeout(20000)
+          if (!account || (await accountRequest(['profile'], signal))?.user?.id !== account)
+            throw new Error('Account changed.')
+          await accountRequest(['profile','google'], signal, 'DELETE')
           setAvailable({...available, linked:false})
         } catch { setUnlink('error') }
       }}>{unlink ? 'Confirm unlink' : 'Unlink Google'}</button>
