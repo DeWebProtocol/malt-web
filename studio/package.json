@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
-    "test:studio-browser": "node --test --test-concurrency=1 tests/browser/studio-navigation.mjs tests/browser/binary-assets.mjs tests/browser/static-entry.mjs tests/browser/sharing.mjs",
+    "test:studio-browser": "node --test --test-concurrency=1 tests/browser/studio-navigation.mjs tests/browser/binary-assets.mjs tests/browser/static-entry.mjs tests/browser/sharing.mjs tests/browser/completion.mjs",
     "test:verifier-wasm": "node tests/wasm/core-verifier.mjs",
     "test:writer-wasm": "node tests/wasm/unixfs-writer-reuse.mjs kzg && node tests/wasm/unixfs-writer-reuse.mjs ipa"
   },

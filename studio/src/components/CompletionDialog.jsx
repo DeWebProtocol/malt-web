@@ -14,6 +14,43 @@ function Info({rows}) {
     <React.Fragment key={label}><dt>{label}</dt><dd><bdi>{display(value)}</bdi></dd></React.Fragment>)}</dl>
 }
 
+// Show the changed fields first. On ticket pages trim only the identical
+// prefix and suffix, retaining the original order and all changed rows.
+function delta(before, after) {
+  const same = (left,right) => JSON.stringify(left) === JSON.stringify(right)
+  if (Array.isArray(after)) {
+    const prev = before ?? []
+    let start = 0
+    let end = 0
+    const count = Math.min(prev.length,after.length)
+    while (start < count && same(prev[start],after[start])) start++
+    while (start + end < count && same(prev.at(-1-end),after.at(-1-end))) end++
+    return [prev,after].map(rows=>rows.slice(start,rows.length-end))
+  }
+  const changed = Object.keys({...before,...after}).filter(k=>!same(before[k],after[k]))
+  return [before,after].map(record=>Object.fromEntries(changed.filter(k=>Object.hasOwn(record,k)).map(k=>[k,record[k]])))
+}
+
+function Records({t,values}) {
+  return <div className="completion-changes">
+    {values.map((value,index)=><div key={index}>
+      <small>{index ? t.after : t.before}</small>
+      <pre dir="ltr">{JSON.stringify(value,null,2).split('\n').map(display).join('\n')}</pre>
+    </div>)}
+  </div>
+}
+
+function Edit({t,edit:{path,before,after}}) {
+  return <section className="completion-edit">
+    <strong>{path}</strong>
+    <Records t={t} values={delta(before,after)}/>
+    <details>
+      <summary>{t.record}</summary>
+      <Records t={t} values={[before,after]}/>
+    </details>
+  </section>
+}
+
 export default observer(function CompletionDialog({model}) {
   const language = useLocale()
   const t = completionText(language)
@@ -28,6 +65,10 @@ export default observer(function CompletionDialog({model}) {
   const [outcome,setOutcome] = useState(null)
   const [copied,setCopied] = useState(false)
   useEffect(()=>()=>controller.current?.abort(),[])
+  useEffect(()=>{
+    const article = modal.current?.querySelector('article')
+    if (article) article.scrollTop = 0
+  },[step])
 
   function open() {
     setError('')
@@ -105,18 +146,19 @@ export default observer(function CompletionDialog({model}) {
           <label>{t.paste}<textarea data-testid="proposal" value={text} maxLength={2048}
             spellCheck={false} disabled={busy} onChange={e=>setText(e.target.value)} /></label>
         </>}
-        {step === 'approve' && <><h3><bdi>{display(preview.title)}</bdi></h3>
+        {step === 'approve' && <>
+          <div className="completion-target">
+            <small>{t.completeState} · {preview.day}</small>
+            <h3><bdi>{display(preview.title)}</bdi></h3>
+            <span>{t.project} <bdi>{preview.intent.project}</bdi> · {t.task} <bdi>{preview.intent.task}</bdi> · Todo {base.version}</span>
+          </div>
           <p>{t.review}</p>
-          <Info rows={[[t.project,preview.intent.project],[t.task,preview.intent.task],
-            [t.version,base.version+' · '+base.release],[t.base,base.revision+' · '+base.commit],
-            ['Root',base.root],['ID',base.request],[t.keyId,preview.signer],[t.hash,preview.fingerprint]]}/>
-          {preview.edits.map(({path,before,after})=><details key={path} open>
-            <summary>{path}</summary>
-            <div className="completion-changes">
-              <div><small>{t.before}</small><pre>{display(JSON.stringify(before))}</pre></div>
-              <div><small>{t.after}</small><pre>{display(JSON.stringify(after))}</pre></div>
-            </div>
-          </details>)}
+          {preview.edits.map(edit=><Edit key={edit.path} edit={edit} t={t}/>)}
+          <details className="completion-binding">
+            <summary>{t.binding}</summary>
+            <Info rows={[[t.version,base.version+' · '+base.release],[t.base,base.revision+' · '+base.commit],
+              ['Root',base.root],['ID',base.request],[t.keyId,preview.signer],[t.hash,preview.fingerprint]]}/>
+          </details>
         </>}
         {base && ['paste','approve'].includes(step) && <p>{t.expires} · {new Date(base.expires).toLocaleString(language)} · {base.zone}</p>}
         {outcome && <div role="status" data-testid="outcome" data-status={outcome.status}>
