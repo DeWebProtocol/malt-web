@@ -126,6 +126,8 @@ export default observer(function CompletionDialog({model}) {
     <dialog className="completion-dialog" ref={modal} aria-label={t.title}
       onCancel={event=>{if(busy) event.preventDefault()}} onClose={()=>{
         controller.current?.abort()
+        setStep('')
+        setError('')
         setFlow(null)
         setText('')
         setPreview(null)
