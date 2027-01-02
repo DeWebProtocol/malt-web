@@ -116,6 +116,23 @@ it('does not repeat a signed write after an uncertain response, even across a ne
   expect(authorizeCompletion).toHaveBeenCalledTimes(1)
 })
 
+it('treats lagging or inconsistent main as unconfirmed and only reports a strictly newer version',async()=>{
+  const {flow,prepare,start} = setup()
+  client.pushBucketRoot.mockImplementationOnce(async options=>{
+    await options.beforePush({id:'c2',author:'personal',public_key:'key'})
+    client.fetchBranchCommit.mockResolvedValue({message:options.message,author:'personal',public_key:'key',
+      merge_policy:'preserve'})
+    return {candidate:{id:'c2'},status:'fast_forward',head:{revision:2}}
+  })
+  expect((await flow.approve(await prepare())).status).toBe('unconfirmed')
+  const next = start()
+  client.fetchBucketRefs.mockResolvedValue({branches:[{...head,revision:2,commit_id:'fork'}]})
+  expect((await next.reconcile()).status).toBe('unconfirmed')
+  client.fetchBucketRefs.mockResolvedValue({branches:[{...head,revision:3,commit_id:'c3'}]})
+  expect((await next.reconcile()).status).toBe('advanced')
+  expect(client.pushBucketRoot).toHaveBeenCalledTimes(1)
+})
+
 it('can archive a missing commit without resubmission, keeping its request and hashes',async()=>{
   const {flow,start,prepare}=setup()
   client.pushBucketRoot.mockImplementationOnce(async options=>{
@@ -129,4 +146,14 @@ it('can archive a missing commit without resubmission, keeping its request and h
   expect(start().pending).toBeNull()
   expect([...storage.keys()].some(k=>k.endsWith('.archive.'+flow.base.request))).toBe(true)
   expect(client.pushBucketRoot).toHaveBeenCalledTimes(1)
+  const next = setup()
+  client.pushBucketRoot.mockImplementationOnce(async options=>{
+    await options.beforePush({id:'second',author:'personal',public_key:'key'})
+    throw new TypeError('offline')
+  })
+  await next.flow.approve(await next.prepare())
+  expect(start().pending.commit).toBe('second')
+  await expect(flow.reconcile()).rejects.toThrow('STALE_APPROVAL')
+  await expect(second.reconcile()).rejects.toThrow('STALE_APPROVAL')
+  expect(start().pending.commit).toBe('second')
 })

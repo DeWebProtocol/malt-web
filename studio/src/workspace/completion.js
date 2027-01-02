@@ -125,9 +125,10 @@ export function createCompletion(state, actions, lifetime, signal) {
   async function reconcile() {
     session()
     const saved = localStorage.getItem(journal)
-    check(saved && (spent || saved === original))
+    check(saved && (original ? saved === original : spent))
     const pending = JSON.parse(saved)
-    check(same(pending.identity,identity))
+    check(pending.request === (original ? pendingDetails().request : base.request) &&
+      same(pending.identity,identity))
     const remaining = AbortSignal.any([signal,AbortSignal.timeout(45000)])
     const refs = await live(remaining,false)
     const {commit,root,files,request} = pending
@@ -144,8 +145,13 @@ export function createCompletion(state, actions, lifetime, signal) {
     session()
     const main = refs.branches[0]
     const branch = refs.branches.find(b => b.commit_id === commit && b.root === root)
-    const status = branch?.kind === 'main' ? 'published' : branch?.kind === 'conflict' || pending.conflict
-      ? 'conflict' : pending.published ? 'advanced' : 'unconfirmed'
+    // A signed earlier Head can be returned by a lagging replica. Neither it
+    // nor a different commit at the same revision proves main has advanced.
+    let status = 'unconfirmed'
+    if (branch?.kind === 'main' && main.revision === pending.baseRevision + 1) status = 'published'
+    else if (branch?.kind === 'conflict' || pending.conflict) status = 'conflict'
+    else if (pending.publishedRevision === pending.baseRevision+1 &&
+      main.revision > pending.publishedRevision) status = 'advanced'
     if (status !== 'unconfirmed' && localStorage.getItem(journal) === saved) localStorage.removeItem(journal)
     return {status,request,commit,root,main:main.commit_id,branch:branch?.name ?? pending.conflict}
   }
@@ -198,11 +204,12 @@ export function createCompletion(state, actions, lifetime, signal) {
             }},
             async beforePush(signed) {
               // A KMS prompt can outlive the day, authorization or original Head.
-              await live(remaining)
+              await Promise.all([live(remaining), checkInstall(app,remaining)])
               guard()
               check(same(key,JSON.parse(localStorage.getItem(keySlot))) && signed.public_key === plan.signer && signed.author === base.principal &&
                 !localStorage.getItem(journal))
-              const entry = {identity,request:base.request,root,commit:signed.id,signer:plan.signer,message,files}
+              const entry = {identity,request:base.request,root,commit:signed.id,signer:plan.signer,message,files,
+                baseRevision:base.revision}
               localStorage.setItem(journal,JSON.stringify(entry))
               saved = entry
             }
@@ -222,7 +229,7 @@ export function createCompletion(state, actions, lifetime, signal) {
           result.response.receipt.transaction_id === result.transactionID)
         publication ??= await publish(result.newRoot)
         check(saved.commit === publication.candidate.id && saved.root === result.newRoot)
-        saved.published = publication.status === 'fast_forward'
+        if (publication.status === 'fast_forward') saved.publishedRevision = publication.head.revision
         saved.conflict = publication.branch?.name
         localStorage.setItem(journal,JSON.stringify(saved))
         return await reconcile()
