@@ -269,7 +269,7 @@ vi.mock("../src/lib/malt-client.mjs", async (importOriginal) => {
       }
     }),
     pushBucketRoot: vi.fn(async (request) => {
-      await request.beforePush?.({})
+      if (request.beforeDelivery) await request.beforeDelivery(request.signal)
       gatewayState.pushCalls.push(request)
       if (gatewayState.pushResult) return gatewayState.pushResult(request)
       if (gatewayState.pushStatus === 'failed') throw new Error('lost push response')
@@ -409,6 +409,7 @@ import {
   UnixFSWriteConflict,
   readPayloadBlock,
   preloadUnixFSWriterSession,
+  pushBucketRoot,
   readDirectory,
   readContentBlob,
   statPath
@@ -5186,6 +5187,40 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.materializeCalls).toHaveLength(1)
     expect(app.root).toBe(candidateCID)
     expect(app.pendingPush).toBeFalsy()
+  })
+
+  it.each(['demotion', 'withdrawal'])('blocks an automatic binding retry after 503 and %s', async issue => {
+    const restoring = issue === 'withdrawal'
+    const release = await storeWithUpdate('admin', { detached: restoring })
+    const app = wrapper.model
+    const original = globalThis.fetch
+    const client = await vi.importActual('../src/lib/malt-client.mjs')
+    const { signPush } = await import('../src/lib/commit-signing.mjs')
+    const keys = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify'])
+    const sign = vi.fn((url, id, author, request, created) => signPush(url, id, author, request, created, keys))
+    // Use the real signing, HTTP retry and lifecycle authorization paths.
+    pushBucketRoot.mockImplementationOnce(request => client.pushBucketRoot({ ...request, kms: { sign } }))
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const posts = []
+    globalThis.fetch = vi.fn((url, options) => {
+      if (url.pathname.endsWith('/signing-info')) return jsonResponse({ author: 'bernard', merge_key: 'merge' })
+      if (url.pathname.endsWith('/push')) {
+        posts.push(JSON.parse(options.body))
+        if (restoring) release.status = 'revoked'
+        return jsonResponse({ message: 'Gateway unavailable' }, 503)
+      }
+      if (!restoring && posts.length && url.pathname === '/api/v1/buckets')
+        return jsonResponse({ buckets: [bucket('store-update', 'writer')] })
+      return original(url, options)
+    })
+    if (restoring) await app.restoreApp()
+    else await app.uninstallApp()
+    expect(posts, app.error).toHaveLength(1)
+    expect(sign).toHaveBeenCalledOnce()
+    expect(app.pendingPush.retryState.signed).toEqual(posts[0].signed_commit)
+    expect(app.error).toContain('Could not confirm the app change')
+    expect(app.uploadSuccessToast).toBe('')
+    expect(app.root).toBe(rootCID)
   })
 
   it('checks the release again on restore after a failed binding move is resumed', async () => {

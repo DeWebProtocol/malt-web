@@ -89,10 +89,18 @@ export async function changeStoreBinding(state, actions, lifetime, createReader,
     }
     const previous = state.uploadResult.value
     publishing = true
+    let attempted = false
     const publicationCheck = {
       expectedAccount: identity.account,
-      beforePush: async () => {
-        try { await authorize(AbortSignal.timeout(15000)) } catch {
+      beforeDelivery: async (signal) => {
+        const deadline = AbortSignal.timeout(15000)
+        try {
+          await authorize(signal ? AbortSignal.any([deadline, signal]) : deadline)
+          attempted = true
+        } catch {
+          // The service may have accepted an earlier attempt even if the
+          // reply never arrived. Keep the signed push available for review.
+          if (attempted) throw new Error('Could not confirm the app change. Check pending changes and history in Files.')
           throw new Error('Cannot confirm Bucket access or the app version. Refresh before trying again.')
         }
       }

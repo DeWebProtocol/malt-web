@@ -460,7 +460,7 @@ export function createPublication(state, actions, lifetime) {
       provider: providerChoice.value,
       ...(base.publicationCheck ? {
         expectedAccount: base.publicationCheck.expectedAccount,
-        beforePush: base.publicationCheck.beforePush
+        beforeDelivery: base.publicationCheck.beforeDelivery
       } : {}),
       ...(mergePolicy ? { mergePolicy } : {}),
       retryState: {},
