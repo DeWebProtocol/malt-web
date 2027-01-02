@@ -1,11 +1,13 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
 export default observer(function DirectoryTools({ model }) {
+  const t = useText()
   return (
     <div className="directory-tools">
-      <nav aria-label="breadcrumb" className="malt-app__breadcrumb">
+      <nav aria-label={t('breadcrumb')} className="malt-app__breadcrumb">
         {model.breadcrumbs.map((crumb, index) => (
           <Fragment key={crumb.path}>
             <button
@@ -15,7 +17,7 @@ export default observer(function DirectoryTools({ model }) {
                 model.openBreadcrumbPath(crumb)
               }}
             >
-              {crumb.label}
+              {index === 0 ? t(crumb.label) : crumb.label}
             </button>
             {index < model.breadcrumbs.length - 1 ? <span aria-hidden="true">/</span> : null}
           </Fragment>
@@ -25,8 +27,8 @@ export default observer(function DirectoryTools({ model }) {
         <span
           role="status"
           aria-live="polite"
-          aria-label={model.pathBarActivity.label}
-          title={model.pathBarActivity.label}
+          aria-label={t(model.pathBarActivity.label)}
+          title={t(model.pathBarActivity.label)}
           className={clsx('malt-app__path-activity', `is-${model.pathBarActivity.kind}`)}
         >
           <span aria-hidden="true" className="malt-app__path-activity-spinner" />
@@ -37,8 +39,8 @@ export default observer(function DirectoryTools({ model }) {
           <ConsoleIcon name="search" size={16} />
           <input
             type="search"
-            placeholder="Filter this folder"
-            aria-label="Filter this folder"
+            placeholder={t('Filter this folder')}
+            aria-label={t('Filter this folder')}
             value={model.fileQuery}
             onInput={(event) => {
               model.openMenuPath = ''

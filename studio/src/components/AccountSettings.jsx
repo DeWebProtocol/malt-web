@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -22,7 +23,7 @@ export default observer(function AccountSettings({ model }) {
       </div>
       {model.error ? (
         <p role="alert" className="malt-app__error">
-          {t(model.error)}
+          <Problem message={model.error} />
         </p>
       ) : null}
       <div className="profile-sections">

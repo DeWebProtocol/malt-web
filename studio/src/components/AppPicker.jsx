@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
@@ -132,7 +133,7 @@ export default observer(function AppPicker(props) {
         ) : null}
         {model.failure ? (
           <p data-apppicker="" role="alert" className="malt-app__error">
-            {model.failure}
+            <Problem message={model.failure} />
           </p>
         ) : null}
         {model.selection ? <AppReview release={model.selection} /> : null}

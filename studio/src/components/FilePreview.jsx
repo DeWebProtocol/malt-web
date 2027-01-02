@@ -1,15 +1,17 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import ProofPanel from './ProofPanel.jsx'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 
 export default observer(function FilePreview({ model }) {
+  const t = useText()
   return (
-    <section aria-label="File preview" className="malt-app__preview">
+    <section aria-label={t('File preview')} className="malt-app__preview">
       <div className={clsx('malt-app__preview-layout', { expanded: model.proofOpen })}>
         <div className="malt-app__preview-body">
           <div className="malt-app__preview-toolbar">
-            <div role="tablist" aria-label="File preview modes" className="malt-app__preview-tabs">
+            <div role="tablist" aria-label={t('File preview modes')} className="malt-app__preview-tabs">
               {model.previewTabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -21,22 +23,22 @@ export default observer(function FilePreview({ model }) {
                     model.previewMode = tab.id
                   }}
                 >
-                  {tab.label}
+                  {t(tab.label)}
                 </button>
               ))}
             </div>
-            <div aria-label="File actions" className="malt-app__file-actions">
+            <div aria-label={t('File actions')} className="malt-app__file-actions">
               <button
                 type="button"
                 disabled={model.interactionBusy || !model.canCopyPreviewContent}
-                title={model.copyFeedbackVisible ? 'Copied!' : 'Copy file content'}
-                aria-label={model.copyFeedbackVisible ? 'Copied!' : 'Copy file content'}
+                title={model.copyFeedbackVisible ? t('Copied!') : t('Copy file content')}
+                aria-label={model.copyFeedbackVisible ? t('Copied!') : t('Copy file content')}
                 onClick={model.copyPreviewContent}
                 className={clsx('malt-app__icon-button', { 'is-copied': model.copyFeedbackVisible })}
               >
                 {model.copyFeedbackVisible ? (
                   <span role="status" className="malt-app__copy-toast">
-                    Copied!
+                    {t('Copied!')}
                   </span>
                 ) : null}
                 {!model.copyFeedbackVisible ? (
@@ -53,8 +55,8 @@ export default observer(function FilePreview({ model }) {
               <button
                 type="button"
                 disabled={model.interactionBusy}
-                title="Download file"
-                aria-label="Download file"
+                title={t('Download file')}
+                aria-label={t('Download file')}
                 className="malt-app__icon-button"
                 onClick={(event) => {
                   model.downloadFile({ name: model.preview.name, path: model.preview.path, kind: 'file' })
@@ -69,8 +71,8 @@ export default observer(function FilePreview({ model }) {
                 <button
                   type="button"
                   disabled={model.interactionBusy}
-                  title="Delete file"
-                  aria-label="Delete file"
+                  title={t('Delete file')}
+                  aria-label={t('Delete file')}
                   className="malt-app__icon-button malt-app__danger-icon"
                   onClick={(event) => {
                     model.beginEntryDelete({ name: model.preview.name, path: model.preview.path, kind: 'file' })
@@ -87,7 +89,7 @@ export default observer(function FilePreview({ model }) {
             <div dangerouslySetInnerHTML={{ __html: model.preview.markup }} className="malt-app__markdown" />
           ) : (model.preview.kind === 'markdown' && model.previewMode === 'code') ||
             model.preview.kind === 'text' ? (
-            <div role="table" aria-label="Code preview" className="malt-app__code-view">
+            <div role="table" aria-label={t('Code preview')} className="malt-app__code-view">
               {model.codeLines.map((line, index) => (
                 <div key={index} role="row" className="malt-app__code-line">
                   <span role="cell" className="malt-app__code-line-number">
@@ -114,7 +116,7 @@ export default observer(function FilePreview({ model }) {
               <iframe src={model.preview.url} title={model.preview.name} className="malt-app__pdf" />
             </div>
           ) : (
-            <p className="malt-app__empty">Binary preview is not available. Use Download.</p>
+            <p className="malt-app__empty">{t('Binary preview is not available. Use Download.')}</p>
           )}
         </div>
         <ProofPanel model={model} filePath={model.preview.path} />

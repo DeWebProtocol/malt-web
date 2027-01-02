@@ -207,7 +207,7 @@ export function createBuckets(state, actions, lifetime, effects) {
         })
       )
       buckets.value = [...buckets.value, created].sort((left, right) => left.name.localeCompare(right.name))
-      bucketListNotice.value = `Created ${created.name}.`
+      bucketListNotice.value = { key: 'Created {name}.', values: { name: created.name } }
       closeBucketEditor()
       if (release) {
         await openBucketWorkspace(created, '', { history: 'push' })
@@ -259,10 +259,10 @@ export function createBuckets(state, actions, lifetime, effects) {
         actions.syncBrowserLocation('replace')
       }
       bucketListNotice.value = changeLayout
-        ? `Updated settings for ${updated.name}.`
+        ? { key: 'Updated settings for {name}.', values: { name: updated.name } }
         : updated.quota_bytes
-        ? `Updated ${updated.name} capacity to ${formatStorage(updated.quota_bytes)}.`
-        : `${updated.name} now uses the account quota without a separate limit.`
+        ? { key: 'Updated {name} capacity to {size}.', values: { name: updated.name, size: formatStorage(updated.quota_bytes) } }
+        : { key: '{name} now uses the account quota without a separate limit.', values: { name: updated.name } }
       closeBucketEditor()
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
@@ -307,7 +307,10 @@ export function createBuckets(state, actions, lifetime, effects) {
       if (wasSelected) actions.resetBucketWorkspace()
       else closeBucketEditor()
       bucketPickerOpen.value = true
-      bucketListNotice.value = `Deleted ${current.name}. Its immutable history is retained and account storage is not reclaimed automatically.`
+      bucketListNotice.value = {
+        key: 'Deleted {name}. Its immutable history is retained and account storage is not reclaimed automatically.',
+        values: { name: current.name }
+      }
       actions.syncBrowserLocation('replace')
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)

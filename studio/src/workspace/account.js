@@ -536,7 +536,7 @@ export function createAccount(state, actions, lifetime) {
         tiers: adminOverview.value.tiers.map((tier) => tier.id === updated.id ? updated : tier),
         total_quota_bytes: adminUsers.value.reduce((sum, user) => sum + user.quota_bytes, 0)
       }
-      adminStatus.value = `Capacity updated for all accounts on ${formatTier(updated.id, updated.quota_bytes)}.`
+      adminStatus.value = { key: 'Capacity updated for all accounts on {plan}.', values: { plan: formatTier(updated.id, updated.quota_bytes) } }
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )
@@ -565,7 +565,10 @@ export function createAccount(state, actions, lifetime) {
       adminUsers.value = adminUsers.value.map((candidate) => (candidate.id === updated.id ? updated : candidate))
       tierDrafts.value[updated.id] = updated.tier
       if (account.value?.id === updated.id) account.value = updated
-      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${formatTier(updated.tier, updated.quota_bytes)}.`
+      adminStatus.value = {
+        key: 'Plan updated for {user}: {plan}.',
+        values: { user: updated.display_name || updated.username, plan: formatTier(updated.tier, updated.quota_bytes) }
+      }
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )

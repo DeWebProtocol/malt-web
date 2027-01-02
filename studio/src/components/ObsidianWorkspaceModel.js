@@ -1,3 +1,4 @@
+import { translate } from '../i18n.js'
 import logo from '../assets/malt-wordmark.svg'
 import './obsidian.css'
 import { cell, derived, afterRender, bindings } from '../state/store.js'
@@ -8,9 +9,9 @@ export function createObsidianWorkspaceModel(props, effects) {
   const vaults = derived(() => state.value?.Vaults || [])
   const current = cell(null)
   const files = cell({})
-  const paths = derived(() => Object.keys(files.value).sort((a, b) => a.localeCompare(b, 'zh')))
+  const paths = derived(() => Object.keys(files.value).sort())
   const path = cell('')
-  const attachmentSize = derived(() => atob(files.value[path.value] || '').length.toLocaleString())
+  const attachmentSize = derived(() => atob(files.value[path.value] || '').length)
   const draft = cell('')
   const initial = cell('')
   const newNote = cell(false)
@@ -32,7 +33,7 @@ export function createObsidianWorkspaceModel(props, effects) {
   const needsCode = cell(!code.value)
   let timer
 
-  const shorten = (root) => (root ? root.slice(0, 9) + '…' + root.slice(-8) : '等待首次提交')
+  const shorten = (root) => (root.slice(0, 9) + '…' + root.slice(-8))
   function bytes(input) {
     const a = Uint8Array.from(atob(input), (c) => c.charCodeAt(0))
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(a)
@@ -62,13 +63,13 @@ export function createObsidianWorkspaceModel(props, effects) {
       headers: { 'Content-Type': 'application/json', 'X-Malt-Desktop': code.value.trim() },
       body: JSON.stringify({ Action, ...props })
     })
-    if (r.status === 403) reconnect('连接码无效或已失效，请输入当前本机连接码')
-    if (!r.ok) throw new Error('本机服务暂不可用')
+    if (r.status === 403) reconnect('Invalid or expired code. Enter the current code from this device.')
+    if (!r.ok) throw new Error('The local service is unavailable.')
     const data = await r.json()
     if (data.Error) throw new Error(data.Error)
     const previous = state.value
     if (previous && ['Bucket', 'Tenant', 'Owner'].some((k) => data[k] !== previous[k])) {
-      reconnect('账户或 Bucket 已变更。请连接原实例，或备份草稿后重新打开页面。')
+      reconnect('The account or Bucket changed. Connect to the original instance or back up the draft before reopening the page.')
     }
     return data
   }
@@ -94,7 +95,7 @@ export function createObsidianWorkspaceModel(props, effects) {
       try {
         body = bytes(raw)
       } catch {
-        error.value = '当前 Markdown 文件不是有效的 UTF-8，已保留原始字节。'
+        error.value = 'This Markdown file is not valid UTF-8. The original bytes were preserved.'
         path.value = ''
         return
       }
@@ -135,7 +136,7 @@ export function createObsidianWorkspaceModel(props, effects) {
         return
       }
       install(snap, path.value)
-      if (existing && !force) status.value = '已同步远端修改 · r' + snap.Revision
+      if (existing && !force) status.value = { text: 'Synced remote changes', revision: snap.Revision }
     } else {
       if (state.value.Revision !== data.Revision) status.value = ''
       state.value = data
@@ -193,7 +194,7 @@ export function createObsidianWorkspaceModel(props, effects) {
     if (op === 'note') {
       const p = /\.md$/i.test(value) ? value : value + '.md'
       if (!value || !validNotePath(p)) {
-        error.value = '路径不可用。请检查保留名称、长度、特殊字符和文件名冲突。'
+        error.value = 'Path unavailable. Check for reserved names, length, special characters and conflicts.'
         return
       }
       error.value = ''
@@ -212,7 +213,7 @@ export function createObsidianWorkspaceModel(props, effects) {
       const next = await request('read', { Vault: changed.Selected.ID })
       if (dirty.value) return
       install(next, op === 'rename' ? path.value : '')
-      status.value = op === 'create' ? '已创建加密笔记库' : '已更新名称'
+      status.value = { text: op === 'create' ? 'Encrypted vault created' : 'Name updated' }
     })
   }
   function save() {
@@ -230,10 +231,10 @@ export function createObsidianWorkspaceModel(props, effects) {
         install(data, p)
         if (latest !== body) {
           draft.value = latest
-          status.value = '先前版本已同步，仍有新修改'
+          status.value = { text: 'Earlier version synced. You still have unsaved edits.' }
           return
         }
-        status.value = '已发布并验证 · r' + data.Revision
+        status.value = { text: 'Published and verified', revision: data.Revision }
       } catch (e) {
         if (e.message.includes('版本已更新')) outdated.value = true
         throw e
@@ -247,7 +248,7 @@ export function createObsidianWorkspaceModel(props, effects) {
     })
   }
   function revoke(device) {
-    if (!confirm('只断开此设备？本地文件和远端笔记都将保留。')) return
+    if (!confirm(translate('Disconnect just this device? Local files and remote notes will be kept.'))) return
     task(async () => {
       await request('revoke', { Vault: current.value.ID, Device: device.split(':')[0] })
       await refresh()
@@ -256,9 +257,9 @@ export function createObsidianWorkspaceModel(props, effects) {
   async function copyPair() {
     try {
       await navigator.clipboard.writeText(pair.value)
-      status.value = '配对码已复制'
+      status.value = { text: 'Pairing code copied' }
     } catch {
-      error.value = '请选中配对码并手动复制'
+      error.value = 'Select the pairing code and copy it manually.'
     }
   }
   function beforeLeave(e) {
@@ -269,7 +270,6 @@ export function createObsidianWorkspaceModel(props, effects) {
   }
   effects.start(() => {
     document.title = 'Obsidian · MALT Studio'
-    document.documentElement.lang = 'zh-CN'
     if (code.value) task(() => refresh())
     timer = setInterval(() => {
       if (state.value && !needsCode.value && !dialog.value && !document.hidden)

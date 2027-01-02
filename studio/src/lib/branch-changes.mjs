@@ -41,7 +41,7 @@ export async function branchChanges(access, before, after, writer, report = () =
     access.signal?.throwIfAborted()
     const pair = pending.pop()
     if (++directories > 4096) throw new Error('Too many changed directories in this version.')
-    report(`Verifying directory ${directories} · ${rows.length} changes found`)
+    report({ key: 'Verifying directory {index} · {count} changes found', values: { index: directories, count: rows.length } })
     const [previous, current] = await directoryPair(access, pair.before, pair.after, writer)
     access.signal?.throwIfAborted()
     for (const name of new Set([...previous.keys(), ...current.keys()])) {

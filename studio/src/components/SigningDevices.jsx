@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -265,7 +266,7 @@ export default observer(function SigningDevices(props) {
         ) : null}
         {model.failure ? (
           <p data-signingdevices="" role="alert" className="malt-app__error">
-            {t(model.failure)}{' '}
+            <Problem message={model.failure} />{' '}
             <button
               data-signingdevices=""
               type="button"

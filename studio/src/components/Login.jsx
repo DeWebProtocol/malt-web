@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import Language from './Language.jsx'
 import React, { Fragment } from 'react'
@@ -210,7 +211,7 @@ export default observer(function Login({ model }) {
         )}
         {model.error ? (
           <p role="alert" className="malt-app__error">
-            {t(model.error)}
+            <Problem message={model.error} />
           </p>
         ) : null}
       </div>
