@@ -1,6 +1,10 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { computed } from 'vue'
 import { openBackground } from './interactions.mjs'
+
+const tr = useTaskText()
+
 const props = defineProps({ tree: Object, writable: Boolean })
 const emit = defineEmits(['open','edit','split'])
 const diagram = computed(() => {
@@ -29,7 +33,7 @@ const diagram = computed(() => {
 </script>
 <template>
   <div class="dayline">
-    <small>实线表示子任务汇入目标，虚线表示前置依赖。点编辑可连线。</small>
+    <small>{{ tr('实线表示子任务汇入目标，虚线表示前置依赖。点编辑可连线。') }}</small>
   </div>
   <div class="graph" v-if="diagram.nodes.length">
     <div :style="{width:diagram.width+'px',height:diagram.height+'px',position:'relative'}">
@@ -40,12 +44,12 @@ const diagram = computed(() => {
       <div class="node clickable" v-for="{t,x,y} in diagram.nodes" :key="t.id" :style="{left:x+'px',top:y+'px'}" :class="{blocked:t.blockers.length,complete:t.done}"
         @click="openBackground($event, id => emit('open',id), t.id)">
         <button :title="t.title" @click="$emit('open',t.id)">{{ t.title }}</button>
-        <div><small>{{ t.done?'已完成':t.blockers.length?'受阻 '+t.blockers.length:t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?'等待中':t.stage==='review'?'待验收':t.inProgress?'进行中':'可执行' }}</small>
-          <button v-if="writable" @click="$emit('edit',t.id)">编辑</button>
-          <button v-if="writable && t.path.length<4 && (t.parentId || tree.roots.includes(t))" @click="$emit('split',t.id)">拆分</button>
+        <div><small>{{ t.done?tr('已完成'):t.blockers.length?tr('受阻 {n}',t.blockers.length):t.children.length?t.finished+'/'+t.total:t.stage==='waiting'?tr('等待中'):t.stage==='review'?tr('待验收'):t.inProgress?tr('进行中'):tr('可执行') }}</small>
+          <button v-if="writable" @click="$emit('edit',t.id)">{{ tr('编辑') }}</button>
+          <button v-if="writable && t.path.length<4 && (t.parentId || tree.roots.includes(t))" @click="$emit('split',t.id)">{{ tr('拆分') }}</button>
         </div>
       </div>
     </div>
   </div>
-  <p v-else class="empty">新建一个目标，再拆成子任务。</p>
+  <p v-else class="empty">{{ tr('新建一个目标，再拆成子任务。') }}</p>
 </template>

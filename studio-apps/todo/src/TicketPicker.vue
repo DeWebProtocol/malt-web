@@ -1,7 +1,11 @@
 <script setup>
+import { useTaskText, listName } from './task-text.mjs'
 import { computed, onMounted, ref } from 'vue'
 import { estimate } from './planner.mjs'
 import { chooseTasks, duration, ticketTasks } from './ticket.mjs'
+
+const tr = useTaskText()
+
 const props = defineProps({ state:Object, tree:Object, day:String, sorting:Boolean, error:String, writable:Boolean })
 const emit = defineEmits(['save','cancel'])
 const dialog = ref()
@@ -10,7 +14,7 @@ const date = props.day
 const selected = ticketTasks(props.tree,date).map(t => t.id)
 const ids = ref([...selected])
 const paths = computed(() => {
-  const lists = new Map(props.state.lists.map(l => [l.id,l.name]))
+  const lists = new Map(props.state.lists.map(l => [l.id,listName(l,tr)]))
   return new Map(props.tree.leaves.map(t => [t.id,[lists.get(t.listId), ...t.path.map(id => props.tree.nodes.get(id).title)].join(' / ')]))
 })
 const options = computed(() => props.tree.leaves.filter(t =>
@@ -28,30 +32,30 @@ onMounted(() => dialog.value.showModal())
 <template>
   <dialog ref="dialog" class="ticket-picker" aria-labelledby="picker-title" @cancel.prevent="emit('cancel')">
     <div class="editor">
-      <h2 id="picker-title">{{ sorting ? '调整今日顺序' : '挑选今日重点' }}</h2>
-      <p v-if="error || day!==date" role="alert">{{ error || '日期已更新，请重新打开小票。' }}</p>
-      <input v-if="!sorting" type="search" v-model="query" aria-label="筛选任务" placeholder="搜索任务或项目">
+      <h2 id="picker-title">{{ sorting ? tr('调整今日顺序') : tr('挑选今日重点') }}</h2>
+      <p v-if="error || day!==date" role="alert">{{ error || tr('日期已更新，请重新打开小票。') }}</p>
+      <input v-if="!sorting" type="search" v-model="query" :aria-label="tr('筛选任务')" :placeholder="tr('搜索任务或项目')">
       <div class="choices">
         <template v-if="sorting">
           <div v-for="(t,i) in chosen" :key="t.id" class="choice">
             <span>{{ t.title }}<small>{{ paths.get(t.id) }}</small></span>
-            <button :aria-label="'上移'+t.title" :disabled="i===0" @click="move(i,-1)">↑</button>
-            <button :aria-label="'下移'+t.title" :disabled="i===chosen.length-1" @click="move(i,1)">↓</button>
+            <button :aria-label="tr('上移')+' '+t.title" :disabled="i===0" @click="move(i,-1)">↑</button>
+            <button :aria-label="tr('下移')+' '+t.title" :disabled="i===chosen.length-1" @click="move(i,1)">↓</button>
           </div>
         </template>
         <template v-else>
           <label v-for="t in options" :key="t.id" class="choice">
             <input type="checkbox" v-model="ids" :value="t.id" :aria-label="t.title">
             <span>{{ t.title }}<small>{{ paths.get(t.id) }}</small></span>
-            <small>{{ t.done?'已完成':duration(estimate(t)) }}</small>
+            <small>{{ t.done?tr('已完成'):duration(estimate(t),tr) }}</small>
           </label>
-          <p v-if="!options.length" class="empty">{{ query?'没有匹配的任务':'还没有可选任务，先添加一件事吧。' }}</p>
+          <p v-if="!options.length" class="empty">{{ query?tr('没有匹配的任务'):tr('还没有可选任务，先添加一件事吧。') }}</p>
         </template>
       </div>
       <div class="actions">
-        <small>已选 {{ ids.length }} 项 · 还需 {{ duration(minutes) }}</small>
-        <button @click="emit('cancel')">取消</button>
-        <button class="primary" :disabled="!writable || day!==date" @click="emit('save',chooseTasks(state,tree,date,ids))">{{ sorting?'保存顺序':'确认选择' }}</button>
+        <small>{{ tr('已选 {n} 项', ids.length) }} · {{ tr('还需 {n}', duration(minutes,tr)) }}</small>
+        <button @click="emit('cancel')">{{ tr('取消') }}</button>
+        <button class="primary" :disabled="!writable || day!==date" @click="emit('save',chooseTasks(state,tree,date,ids))">{{ sorting?tr('保存顺序'):tr('确认选择') }}</button>
       </div>
     </div>
   </dialog>

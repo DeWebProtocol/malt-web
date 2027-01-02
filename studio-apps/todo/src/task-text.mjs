@@ -1,6 +1,10 @@
 import { inject, provide } from 'vue'
+import { interpolate } from './interpolate.mjs'
+import { scheduleText, ticketText, validationText, interactionText } from './workflow-text.mjs'
+import { everyday, inboxOf, taskKind } from './daily.mjs'
 
-const translations = {
+export const translations = {
+  ...scheduleText, ...ticketText, ...validationText, ...interactionText,
   '版本已变化。请先复制草稿，再取消编辑并放弃本页修改。': [
     'The version changed. Copy your draft, cancel editing, then discard the changes on this page.',
     'バージョンが変わりました。下書きをコピーして編集をキャンセルし、このページの変更を破棄してください。',
@@ -102,7 +106,7 @@ const translations = {
   '折叠': ['Collapse', '折りたたむ', '접기'],
   '展开': ['Expand', '展開', '펼치기'],
   '放到这里': ['Drop here', 'ここにドロップ', '여기에 놓기'],
-  '暂无{n}任务': ['No tasks here yet', '該当するタスクはありません', '아직 작업이 없습니다'],
+  '暂无{n}任务': ['No tasks in “{n}” yet', '「{n}」にタスクはありません', '“{n}”에 작업이 없습니다'],
   '已移至{n}': ['Moved to {n}', '{n}に移動しました', '{n}로 이동함'],
   '跳过 {n} 项': ['Skipped {n}', '{n} 件をスキップ', '{n}개 건너뜀'],
   '拖到其他任务上可设为子任务': ['Drag a task onto another to make it a subtask', '別のタスクにドラッグしてサブタスクにします', '다른 작업으로 끌어 하위 작업을 만드세요'],
@@ -124,9 +128,49 @@ const translations = {
 
 // Use only UI literals as keys. User titles are inserted after lookup.
 export function taskLabel(locale, key, value) {
-  const column = { en:0, ja:1, ko:2 }[locale]
-  const text = translations[key]?.[column] ?? key
-  return value == null ? text : text.replace('{n}', () => String(value))
+  const row = Object.hasOwn(translations,key) ? translations[key] : null
+  const column = locale === 'ko' ? 2 : locale === 'ja' ? 1 : 0
+  const label = locale === 'zh-CN' || !row ? key : row[column] || row[0] || key
+  return interpolate(label,value)
+}
+
+// SDK messages may be in the gateway's language or include internal details.
+// Retain known local validation keys, and render SDK failures by stable code.
+export function errorKey(err, fallback) {
+  if (Object.hasOwn(validationText,err?.message)) return err.message
+  switch (err?.code) {
+    case 'BUSY': return '当前无法保存，请稍后重试。'
+    case 'DISCONNECTED': return 'Studio 已断开。请重新打开应用并检查保存的版本。'
+    case 'INVALID_CHANGE': return '请检查任务格式后重试。'
+    case 'LIMIT_EXCEEDED': return '内容超过限制，请减少单次修改的记录数。'
+    case 'READ_ONLY': return '当前为只读，本页修改尚未保存。'
+    case 'STALE_SNAPSHOT': return '任务版本已变化。'
+    default: return fallback
+  }
+}
+
+// Preserve project names even when they happen to match a translation key.
+export function listName(list, tr) {
+  if (list.id === everyday) return tr('普通事项')
+  if (list.id === 'inbox') return tr('收集箱')
+  return list.name
+}
+
+// Old tickets store the project caption, not the list ID. Translate an
+// application category only when the rows still identify that category.
+// Keep archived names verbatim if a record moved or can no longer be resolved.
+export function ticketProjects(ticket, state, tree, tr) {
+  const inbox = inboxOf(state).id
+  const names = new Map()
+  for (const { project, id } of ticket.rows) {
+    if (project !== '普通事项' && project !== '项目任务') continue
+    const task = tree.nodes.get(id)
+    const category = task && (taskKind(task,inbox) === 'simple' ? '普通事项' :
+      task.listId === inbox ? '项目任务' : null)
+    if (project !== category) names.set(project,project)
+    else if (!names.has(project)) names.set(project,tr(project))
+  }
+  return names
 }
 
 const current = Symbol('task language')
@@ -140,7 +184,19 @@ export function useTaskText() {
   return (key, value) => taskLabel(language(), key, value)
 }
 
-export function useTaskDate() {
-  const language = inject(current, () => 'zh-CN')
-  return (day, options) => new Intl.DateTimeFormat(language(), options).format(new Date(day + 'T12:00:00'))
+const formats = new Map()
+
+// The model stores local calendar days and 24-hour wall times. Do not parse
+// them as UTC instants or adjust the clock across daylight saving changes.
+export function taskDate(locale, value, options = {year:'numeric',month:'short',day:'numeric'}) {
+  if (!value) return ''
+  const key = locale + JSON.stringify(options)
+  if (!formats.has(key)) formats.set(key,new Intl.DateTimeFormat(locale,options))
+  const [day, time] = value.split('T')
+  const date = formats.get(key).format(new Date(day + 'T12:00:00'))
+  return time ? date+' '+time : date
+}
+
+export function useTaskDate(language = inject(current, () => 'zh-CN')) {
+  return (day, options) => taskDate(language(),day,options)
 }

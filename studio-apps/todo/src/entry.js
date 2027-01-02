@@ -5,6 +5,8 @@ import { validateTodo } from './model.mjs'
 import { readSnapshot, hintPath } from './snapshot.mjs'
 import { todoChanges } from './records.mjs'
 import { sampleTodo } from './sample.mjs'
+import { errorKey, taskLabel } from './task-text.mjs'
+import { navigation } from './navigation.mjs'
 
 const preview = window.parent === window
 const storageKey = 'malt.todo.preview'
@@ -23,7 +25,10 @@ const name = ref('产品发布')
 const status = ref('')
 const error = ref('')
 const baseId = ref('')
-const locale = ref('zh-CN')
+const preferred = navigator.language.split('-')[0]
+const locale = ref(navigation(preferred === 'zh' ? 'zh-CN' : preferred).lang)
+const tr = key => taskLabel(locale.value,key)
+document.documentElement.lang = locale.value
 const foregroundNotifications = ref(false)
 const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
 const loadedRoot = ref('')
@@ -49,7 +54,12 @@ async function save(next, base) {
   // The sandbox has no localStorage. Remember the hint with the next real
   // change, without creating a Bucket revision for a read-only visit.
   if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
-  if (changes.length) await studio.data.commit(changes, base)
+  if (changes.length) {
+    try { await studio.data.commit(changes, base) }
+    catch (err) {
+      throw Object.assign(new Error(errorKey(err,'保存失败。')), { code:err?.code })
+    }
+  }
 }
 
 if (preview) {
@@ -61,12 +71,13 @@ if (preview) {
   } catch {
     status.value = '无法读取本地预览记录'
   }
-  state.value ??= sampleTodo()
+  state.value ??= sampleTodo(tr)
 } else {
   studio.subscribe(async snapshot => {
     lastSnapshot = snapshot
     name.value = snapshot.name
-    locale.value = snapshot.locale
+    locale.value = navigation(snapshot.locale).lang
+    document.documentElement.lang = locale.value
     foregroundNotifications.value = snapshot.foregroundNotifications
     writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
@@ -90,7 +101,7 @@ if (preview) {
       if (lastSnapshot !== snapshot) return
       loadedRoot.value = baseId.value = ''
       state.value = null
-      error.value = '无法打开任务。' + err.message
+      error.value = errorKey(err,'无法打开任务。请检查数据版本和读取权限。')
       studio.setEditing(false)
     } finally {
       if (lastSnapshot === snapshot) busy.value = snapshot.busy
@@ -101,8 +112,8 @@ if (preview) {
 createApp({
   render: () => state.value ? h(TodoApp, {
     locale: locale.value, notify, foregroundNotifications: foregroundNotifications.value,
-    state: state.value, root: loadedRoot.value, baseId: baseId.value, name: name.value, preview,
-    writable: writable.value, busy: busy.value, status: error.value || status.value,
+    state: state.value, root: loadedRoot.value, baseId: baseId.value, name: preview ? tr(name.value) : name.value, preview,
+    writable: writable.value, busy: busy.value, status: preview ? tr(status.value) : status.value,
     save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing:studio.setEditing
-  }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
+  }) : h('p', { role: error.value ? 'alert' : 'status' }, tr(error.value || '正在连接 Studio…'))
 }).mount('#app')

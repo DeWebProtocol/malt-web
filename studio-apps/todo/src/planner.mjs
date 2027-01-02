@@ -13,10 +13,12 @@ export function shift(day, n) {
   date.setDate(date.getDate() + n)
   return dayKey(date)
 }
-export function dateLabel(date, today) {
+export function dateLabel(date, today, format) {
   if (date === today) return '今天'
   if (date === shift(today,1)) return '明天'
-  return date.slice(0,4) === today.slice(0,4) ? date.slice(5).replace('-', '/') : date
+  const sameYear = date.slice(0,4) === today.slice(0,4)
+  if (format) return format(date, {year:sameYear ? undefined : 'numeric',month:'numeric',day:'numeric'})
+  return sameYear ? date.slice(5).replace('-', '/') : date
 }
 export function addMinutes(now, n) {
   return stamp(new Date(+now + n * 60000))

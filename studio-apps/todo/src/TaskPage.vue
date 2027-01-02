@@ -1,5 +1,5 @@
 <script setup>
-import { useTaskText } from './task-text.mjs'
+import { useTaskText, useTaskDate, listName } from './task-text.mjs'
 import { computed, ref, watch } from 'vue'
 import TaskEditor from './TaskEditor.vue'
 import { priorities, maxDepth } from './model.mjs'
@@ -8,6 +8,7 @@ import { renderNote } from './markdown.mjs'
 import { taskKind, inboxOf, everyday } from './daily.mjs'
 
 const tr = useTaskText()
+const format = useTaskDate()
 const props = defineProps({
   task: Object, state: Object, tree: Object, editor: Object, writable: Boolean
 })
@@ -17,7 +18,7 @@ const kind = computed(() => taskKind(props.task,inboxOf(props.state).id))
 const trail = computed(() => {
   if (kind.value==='simple') return { id:everyday, name:tr('普通事项') }
   if (kind.value==='project' && list.value.id===inboxOf(props.state).id) return { id:null, name:tr('任务树') }
-  return list.value
+  return { id:list.value.id, name:listName(list.value,tr) }
 })
 const splitting = computed(() => props.editor?.action === 'split')
 const revision = ref(0)
@@ -50,7 +51,7 @@ function cancelDraft() {
         </button>
         <span v-else>{{ task.finished }} / {{ task.total }} {{ tr('项完成') }}</span>
         <template v-if="!editor && !task.done && task.stage==='waiting'">
-          <span v-if="checkAt(task)">{{ checkAt(task).replace('T',' ') }} {{ tr('跟进') }}</span>
+          <span v-if="checkAt(task)">{{ format(checkAt(task)) }} {{ tr('跟进') }}</span>
           <button @click="emit('patch',{stage:'review'})">{{ tr('收到结果') }}</button>
         </template>
         <button v-for="id in task.prerequisites" :key="id" :disabled="!!editor" @click="emit('open',id)">
@@ -64,15 +65,15 @@ function cancelDraft() {
         <span>{{ task.finished }} / {{ task.total }} {{ tr('项完成') }}</span>
         <span v-if="task.inProgress">{{ tr('进行中') }}</span>
         <span>{{ tr(priorities[task.effective]) }}</span>
-        <time v-if="task.dueDate">{{ task.dueDate }} {{ tr('截止') }}</time>
+        <time v-if="task.dueDate">{{ tr('{n}截止',format(task.dueDate)) }}</time>
         <span v-if="!task.done && (task.stage==='waiting' || task.stage==='review')">
           {{ task.stage==='waiting'?tr('等待结果'):tr('待验收') }} · {{ task.waitingFor }}
-          {{ task.stage==='waiting' && checkAt(task) ? checkAt(task).replace('T',' ') + ' · ' + tr('跟进') : '' }}
+          {{ task.stage==='waiting' && checkAt(task) ? format(checkAt(task)) + ' · ' + tr('跟进') : '' }}
         </span>
         <button v-for="id in task.prerequisites" :key="id" :disabled="!!editor" @click="emit('open',id)">
           {{ tree.nodes.get(id).done?tr('✓ 前置已完成'):tr('等待前置任务') }} · {{ tree.nodes.get(id).title }}
         </button>
-        <span v-for="s in task.slots" :key="s.id">{{ s.day }}　{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</span>
+        <span v-for="s in task.slots" :key="s.id">{{ format(s.day) }}　{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</span>
       </div>
       <div v-if="task.description" class="markdown" v-html="renderNote(task.description)"></div>
       <p v-else class="add-note">{{ tr('暂无正文') }}</p>

@@ -1,6 +1,9 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import TodoIcon from './TodoIcon.vue'
+
+const tr = useTaskText()
 
 const props = defineProps({ anchor:Object, title:String })
 const emit = defineEmits(['close'])
@@ -41,7 +44,7 @@ onBeforeUnmount(()=>{
     <dialog ref="panel" class="picker-panel" :aria-label="title" @cancel.prevent="emit('close')" @keydown.esc.stop>
       <div class="picker-heading">
         <strong>{{ title }}</strong>
-        <button aria-label="关闭" @click="emit('close')"><TodoIcon name="close" :size="16" /></button>
+        <button :aria-label="tr('关闭')" @click="emit('close')"><TodoIcon name="close" :size="16" /></button>
       </div>
       <slot />
     </dialog>

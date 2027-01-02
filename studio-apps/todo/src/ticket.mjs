@@ -1,8 +1,9 @@
 import { checkAt, clock, dayKey, estimate, stamp } from './planner.mjs'
+import { interpolate } from './interpolate.mjs'
 
-export function duration(minutes) {
-  if (minutes < 60) return minutes + ' 分钟'
-  return Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + minutes % 60 + ' 分' : '')
+export function duration(minutes, tr = interpolate) {
+  if (minutes < 60) return tr('{n} 分钟',minutes)
+  return tr('{n} 小时',Math.floor(minutes/60)) + (minutes%60 ? ' '+tr('{n} 分',minutes%60) : '')
 }
 
 // A ticket is an explicit selection. Deadlines and calendar events alone
@@ -14,24 +15,24 @@ export function ticketTasks(tree, day) {
     .sort((a,b) => (a.todayOrder ?? Infinity) - (b.todayOrder ?? Infinity) || a.order - b.order)
 }
 
-export function ticketSummary(tree, model, now) {
+export function ticketSummary(tree, model, now, tr = interpolate) {
   const items = ticketTasks(tree,model.day)
   const finished = items.filter(t => t.done).length
   const reviews = model.waiting.filter(t => t.stage === 'review').length
   const follow = model.waiting.filter(t => t.stage === 'waiting' && checkAt(t) && checkAt(t) <= stamp(now)).length
-  const alert = [reviews && reviews+' 项待验收',follow && follow+' 项待跟进'].filter(Boolean).join(' · ')
+  const alert = [reviews && tr('{n} 项待验收',reviews), follow && tr('{n} 项待跟进',follow)].filter(Boolean).join(' · ')
   const remaining = items.reduce((m,t) => t.done ? m : m + estimate(t),0)
   return { items, finished, alert, remaining }
 }
 
-export function ticketTime(t, day) {
+export function ticketTime(t, day, tr = interpolate) {
   const slots = day.events.filter(s => s.task.id === t.id)
-  if (t.done) return '已完成'
-  if (t.blockers.length) return '等待前置任务'
-  if (t.stage === 'waiting') return '等待结果'
-  if (t.stage === 'review') return '待验收'
-  if (!slots.length) return duration(estimate(t))
-  return clock(slots[0].start) + (slots.length > 1 ? ' 等 '+slots.length+' 段' : '')
+  if (t.done) return tr('已完成')
+  if (t.blockers.length) return tr('等待前置任务')
+  if (t.stage === 'waiting') return tr('等待结果')
+  if (t.stage === 'review') return tr('待验收')
+  if (!slots.length) return duration(estimate(t),tr)
+  return clock(slots[0].start) + (slots.length > 1 ? ' '+tr('等 {n} 段',slots.length) : '')
 }
 
 export function chooseTasks(state, tree, day, ids) {

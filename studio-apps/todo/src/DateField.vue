@@ -68,7 +68,7 @@ defineExpose({ show })
 <template>
   <div class="picker-field">
     <span v-if="!compact">{{ label }}</span>
-    <button ref="anchor" type="button" :aria-label="label+'，'+text" :title="date || label"
+    <button ref="anchor" type="button" :aria-label="label+' · '+text" :title="date || label"
       aria-haspopup="dialog" :aria-expanded="open" class="picker-value" :class="{compact}" @click="show">
       <TodoIcon name="calendar" :size="16" /><span>{{ text }}</span>
     </button>

@@ -1,4 +1,5 @@
 import { clock, dayKey, layout, parseClock, shift } from './planner.mjs'
+import { interpolate } from './interpolate.mjs'
 
 export function endTime(slot) {
   return clock((slot.start + slot.duration) % 1440)
@@ -37,11 +38,12 @@ export function habitEvents(habits, day) {
   }))
 }
 
-export function scheduleLabel(h) {
+const weekdays = ['一','二','三','四','五','六','日']
+export function scheduleLabel(h, tr = interpolate) {
   const s = h.schedule
-  if (!s) return '未设时间 · 点击安排'
-  const days = s.days.length===7 ? '每天' : s.days.join()==='1,2,3,4,5' ? '工作日' :
-    '每周'+s.days.map(d=>' 一二三四五六日'[d]).join('、')
+  if (!s) return tr('未设时间 · 点击安排')
+  const days = s.days.length===7 ? tr('每天') : s.days.join()==='1,2,3,4,5' ? tr('工作日') :
+    tr('每周{n}',s.days.map(d => tr(weekdays[d-1])).join(tr('、')))
   return days+' · '+clock(s.start)+'–'+endTime(s)
 }
 

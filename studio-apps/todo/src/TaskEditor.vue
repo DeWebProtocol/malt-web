@@ -86,7 +86,7 @@ function save() {
   if (props.blocked) return
   error.value = ''
   try {
-    if (!name.value.trim()) throw new Error(tr('请填写任务名称。'))
+    if (!name.value.trim()) throw new Error('请填写任务名称。')
     const scheduled = date.value || due.value || plan.slots.length || plan.doing || plan.completed || plan.stage!=='ready'
     const simple = listId.value===inbox && !parentId.value && !target?.children?.length && scheduled
     const [base, project] = destination(props.state,simple ? everyday : listId.value,projectName.value)
@@ -114,7 +114,7 @@ function save() {
       delete updated.projectName
       const next = editTask(moved, target.id, updated)
       if ((updated.doing || updated.completed) && buildTree(next.tasks).nodes.get(target.id).blockers.length) {
-        throw new Error(tr('请先完成前置任务。'))
+        throw new Error('请先完成前置任务。')
       }
       return emit('save', next, target.id)
     }
@@ -135,7 +135,7 @@ function save() {
       if (extra.doing) {
         const { nodes } = buildTree(state.tasks)
         if (state.tasks.slice(props.state.tasks.length).some(t => nodes.get(t.id).blockers.length)) {
-          throw new Error(tr('请先完成前置任务。'))
+          throw new Error('请先完成前置任务。')
         }
       }
     }
@@ -152,7 +152,7 @@ function save() {
       <strong>{{ heading }}</strong>
       <button v-if="editing" class="danger" :disabled="blocked" @click="removing = true"><TodoIcon name="trash" :size="15" />{{ tr('删除') }}</button>
     </div>
-    <DeleteConfirm v-if="removing" :kind="taskKind(target,inbox)==='inbox' ? tr('收集箱事项') : tr('任务')"
+    <DeleteConfirm v-if="removing" :kind="taskKind(target,inbox)==='inbox' ? '收集箱事项' : '任务'"
       :title="target.title" :blocked="blocked" :references="impact.references" @cancel="removing=false"
       @confirm="emit('save', removeSubtree(state, target.id))">
       <p v-if="impact.descendants">{{ tr('同时删除 {n} 个子任务。', impact.descendants) }}</p>
@@ -201,7 +201,7 @@ function save() {
     </div>
     <button v-if="!advanced" @click="advanced = true">＋ {{ tr('排期、等待或前置任务') }}</button>
     <PlanFields v-if="advanced" :date="date" :tree="tree" :target="editing ? target : null" :plan="plan" :branch="editing && !!target.children.length" />
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="error" role="alert">{{ tr(error) }}</p>
     <div v-if="!inline || modified || blocked" class="actions">
       <button @click="emit('cancel')">{{ inline ? tr('取消修改') : tr('取消') }}</button>
       <button class="primary" :disabled="blocked || (editing && !modified) || !name.trim()" @click="save">{{ editing ? tr('保存') : target ? tr('添加子任务') : tr('添加') }}</button>
