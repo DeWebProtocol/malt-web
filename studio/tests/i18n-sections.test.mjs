@@ -110,6 +110,19 @@ it('keeps recovery instructions when an encrypted Bucket or deep link cannot ope
   }
 })
 
+it('keeps the recovery action when a release is withdrawn or the signer changes',()=>{
+  const withdrawn = 'This release was withdrawn. Your data is still available in Files.'
+  const changed = 'Signing provider changed before this push was signed. Dismiss the retry or use the original provider.'
+  for (const lang of ['zh-CN','ja','ko']) {
+    for (const message of [withdrawn,changed,'Release withdrawn']) {
+      const translated = translate(message,lang)
+      expect(translated).not.toBe(message)
+      expect(explainProblem(message,lang)).toEqual({text:translated})
+    }
+    expect(explainProblem('Could not open application. '+withdrawn,lang).text).toBe(translate(withdrawn,lang))
+  }
+})
+
 it('localizes Gateway failures and lets users inspect raw diagnostics as plain text', async () => {
   const message = 'gateway API error (429): <b>server</b> {name}'
   setLanguage('ja')

@@ -22,6 +22,8 @@ export function explainProblem(message, language) {
   if (raw.startsWith('版本已更新')) return { text: text('The version changed. Refresh and review the changes.') }
   if (language === 'en') return { text: raw }
   if (Object.hasOwn(messages, raw)) return { text: text(raw) }
+  const withdrawn = 'This release was withdrawn. Your data is still available in Files.'
+  if (raw === 'Could not open application. '+withdrawn) return { text: text(withdrawn) }
   if (raw === 'choose a Bucket before uploading') return { text: text('Choose a Bucket before uploading.') }
   const extension = 'Open this encrypted Bucket in MALT Extension. Check the extension and its Gateway address.'
   if (raw.startsWith(extension+' ')) return { text:text(extension), detail:raw.slice(extension.length+1) }

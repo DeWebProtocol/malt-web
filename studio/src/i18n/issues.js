@@ -1,5 +1,18 @@
 // English source text → Simplified Chinese, Japanese, Korean.
 export default {
+  'This release was withdrawn. Your data is still available in Files.': [
+    '此版本已撤回。你仍可在“文件”中访问自己的数据。',
+    'このバージョンは公開が取り消されました。「ファイル」から引き続きデータにアクセスできます。',
+    '이 버전은 배포가 중단되었습니다. 파일에서 계속 데이터를 확인할 수 있습니다.'
+  ],
+  'Release withdrawn': [
+    '此版本已撤回。', 'このバージョンは公開が取り消されました。', '이 버전은 배포가 중단되었습니다.'
+  ],
+  'Signing provider changed before this push was signed. Dismiss the retry or use the original provider.': [
+    '提交签名前，签名提供方已切换。请取消重试或切回原来的提供方。',
+    '送信の署名前に署名プロバイダーが変更されました。再試行を取り消すか、元のプロバイダーに戻してください。',
+    '서명하기 전에 서명 제공자가 변경되었습니다. 재시도를 취소하거나 기존 제공자로 전환하세요.'
+  ],
   'The Bucket in this URL is not available to the current account.': [
     '当前账户无法访问此链接中的存储桶。','現在のアカウントでは、このリンクのバケットを開けません。','현재 계정으로 이 링크의 버킷에 접근할 수 없습니다.'
   ],
