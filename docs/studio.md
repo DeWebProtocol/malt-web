@@ -55,6 +55,24 @@ authorize may see **every project and earlier version** in it.
   unlinking Google. Revoke a lost device separately. Removing a key label
   only removes its display name. Keep your encryption recovery material safe.
 
+## Read Todo from an Agent {#read-todo}
+
+[Install the CLI, adapter and Skill](https://github.com/DeWebProtocol/malt-web/blob/main/studio-apps/todo/AGENT.md)
+on the Reader machine. Connect a short-lived Reader to a dedicated
+unencrypted Todo Bucket, its trusted data Root and the reviewed store catalog.
+Try “Use $malt-todo to summarize the MALT task tree and board.” To check
+the result yourself, run `malt todo projects` and use its project ID
+in the two commands below.
+
+```sh
+malt todo tree --project "id:$PROJECT_ID"
+malt todo board --project "id:$PROJECT_ID"
+```
+
+The tree counts individual tasks. A board card can group several tasks.
+Both views use the selected snapshot. Revoking the Reader in Studio blocks
+future queries. `malt app disconnect` only removes the local connection.
+
 ## Approve a Todo task {#approve-a-todo-task}
 
 Keep your signed-in Studio device separate from the Agent. Give the Agent

@@ -35,6 +35,17 @@ tour:
 - **接入工具。** 在 **Profile → Read access → Manage tokens** 核对桶 ID，填写用途并设置有效期。凭据只能在创建后下载，请妥善保管。轮换时先创建并验证新凭据，再撤销旧凭据。撤销能阻止凭据继续请求，无法收回已下载的内容，也不会隐藏公开 CID。
 - **管理登录。** 解绑 Google 之前先确认密码或另一把通行密钥可用。丢失设备时单独撤销设备登录。删除签名密钥标签只会移除显示名称。请另行保管加密数据的恢复材料。
 
+## 用 Agent 查看 Todo {#read-todo}
+
+在只读设备上[安装 CLI、适配器和 Skill](https://github.com/DeWebProtocol/malt-web/blob/main/studio-apps/todo/AGENT.md)。为 Todo 准备单独的未加密桶，使用短期只读凭据、可信的数据 Root 和审核过的商店目录建立连接。可以对 Agent 说「用 $malt-todo 总结 MALT 的任务树和看板」。要自行核对，运行 `malt todo projects` 找到项目 ID，再执行以下命令。
+
+```sh
+malt todo tree --project "id:$PROJECT_ID"
+malt todo board --project "id:$PROJECT_ID"
+```
+
+任务树按叶子计数，看板的一张卡片可能包含多个任务。两个视图都使用选定的快照。用完后在 Studio 撤销只读凭据。`malt app disconnect` 只删除本地连接。
+
 ## 审批一项 Todo 任务 {#approve-a-todo-task}
 
 在与 Agent 隔离的可信设备上登录 Studio。只给 Agent 专用存储桶的短期只读凭据。打开官方 Todo 应用，从 Studio 顶栏选择 **Agent 审批**，首次使用时设置本机审批密钥。将请求 ID 交给 Agent，十分钟内把返回的提案粘贴到同一个对话框。
