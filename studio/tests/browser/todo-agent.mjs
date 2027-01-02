@@ -8,7 +8,7 @@ import { parseRelease } from '../../../studio-apps/release.mjs'
 
 // Run after studio-apps builds its catalog. Exercise the actual packaged app,
 // opaque origin, bootstrap, CSP, SDK and review controls together.
-async function packagedTodo(t) {
+async function packagedTodo(t, priority = false) {
   const dir = process.env.STUDIO_APPS_OUTPUT_DIR || '../studio-apps/dist'
   const catalog = JSON.parse(await readFile(join(dir, 'catalog.json'), 'utf8'))
   const entry = catalog.apps.find(item => item.manifest.id === 'studio.todo')
@@ -40,6 +40,13 @@ async function packagedTodo(t) {
       'tasks/a.json': { ...task, id: 'a', title: 'Review me', parentId: task.id, order: 1 }
     }
   }
+  if (priority) {
+    const today = await page.evaluate(()=>{
+      const now = new Date()
+      return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
+    })
+    Object.assign(snapshot.records['tasks/a.json'], {today, dueDate:today})
+  }
   await page.evaluate(({ pkg, snapshot }) => {
     const frame = document.createElement('iframe')
     frame.sandbox = 'allow-scripts'
@@ -63,6 +70,28 @@ async function packagedTodo(t) {
     project: 'project', request: '22334455-0000-0000-0000-000000000000', root: entry.root, task: 'a' }
   return { app, button, dialog, entry, failures, page, proposal, snapshot }
 }
+
+test('removing a localized priority keeps the task and its deadline', { timeout: 60000 }, async t => {
+  const { app, page, failures, snapshot } = await packagedTodo(t,true)
+  const remove = app.locator('.receipt button.remove:visible').first()
+  await remove.waitFor()
+  for (const [locale,label] of [
+    ['zh-CN','仅移出今日'],['ja','今日の重点から外す'],['en','Remove from today'],['ko','오늘 목록에서만 제거']
+  ]) {
+    await page.evaluate(data => window.port.postMessage(data), { ...snapshot, locale, records: undefined })
+    await app.locator('.todo[lang="'+locale+'"]').waitFor()
+    assert.equal(await remove.getAttribute('aria-label'),label+' Review me')
+  }
+  assert.deepEqual(await page.evaluate(()=>window.commits),[])
+  await remove.click()
+  await page.waitForFunction(()=>window.commits.length>0)
+  const commits = await page.evaluate(()=>window.commits)
+  assert.equal(commits.length,1)
+  const tasks = commits[0].changes.filter(c=>c.path.startsWith('tasks/'))
+  assert.deepEqual(tasks.map(c=>c.path),['tasks/a.json'])
+  assert.deepEqual(tasks[0].value,{...snapshot.records['tasks/a.json'],today:''})
+  assert.deepEqual(failures,[])
+})
 
 test('a proposal locates a task without writing through the sandbox', { timeout: 60000 }, async t => {
   const { app, button, dialog, entry, failures, page, proposal, snapshot } = await packagedTodo(t)

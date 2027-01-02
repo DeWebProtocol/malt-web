@@ -69,7 +69,7 @@ function available(t) {
           :aria-label="(t===running?tr('暂停计时'):tr('开始专注'))+' '+t.title" @click="emit('focus',t)">
           <TodoIcon :name="t===running?'pause':'play'" :size="16" />
         </button>
-        <button v-if="writable" class="symbol remove" :aria-label="tr('仅移出今日')+' tr('+t.title" :title="tr('仅移出今日重点，保留任务和排期')" @click="emit(')remove',t)">×</button>
+        <button v-if="writable" class="symbol remove" :aria-label="tr('仅移出今日')+' '+t.title" :title="tr('仅移出今日重点，保留任务和排期')" @click="emit('remove',t)">×</button>
       </div>
       <p v-if="!receipt.rows.length" class="ticket-empty">{{ writable?tr('先挑一件今天要做的事'):tr('今天还没有选定重点') }}</p>
       <div class="between ticket-links" v-if="writable">
