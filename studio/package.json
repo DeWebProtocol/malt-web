@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
-    "test:studio-browser": "node --test --test-concurrency=1 tests/browser/studio-navigation.mjs tests/browser/binary-assets.mjs tests/browser/static-entry.mjs",
+    "test:studio-browser": "node --test --test-concurrency=1 tests/browser/studio-navigation.mjs tests/browser/binary-assets.mjs tests/browser/static-entry.mjs tests/browser/sharing.mjs tests/browser/completion.mjs",
     "test:verifier-wasm": "node tests/wasm/core-verifier.mjs",
     "test:writer-wasm": "node tests/wasm/unixfs-writer-reuse.mjs kzg && node tests/wasm/unixfs-writer-reuse.mjs ipa"
   },
@@ -27,7 +27,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "@dewebprotocol/studio-sdk": "file:../studio-apps/vendor/dewebprotocol-studio-sdk-0.0.4.tgz",
+    "@dewebprotocol/studio-sdk": "file:../studio-apps/vendor/dewebprotocol-studio-sdk-0.0.5.tgz",
     "happy-dom": "20.11.1",
     "playwright-core": "1.66.1",
     "react-router": "7.18.8",

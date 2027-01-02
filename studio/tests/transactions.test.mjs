@@ -32,14 +32,15 @@ it.each(['conflict', 'wrong id', 'wrong revision', 'wrong root', 'wrong cursor']
   else await expect(result).rejects.toThrow(/transaction/i)
 })
 
-it.each([false, true])('signs a multi-file app edit once and verifies its version and batch (bad first receipt %s)', async (retry) => {
+it.each([[false, false], [true, false], [false, true], [true, true]])(
+  'signs a multi-file app edit once (bad first receipt %s, raw identity %s)', async (retry, inlineRaw) => {
   vi.stubGlobal('window', { setTimeout: vi.fn(), clearTimeout: vi.fn() })
   const scope = createBucketScope({ profile: 'alice', baseURL: 'https://example.org/api', bucketID: 'bk' })
   const lifetime = { componentActive: true, publicationGeneration: 0 }
   const state = {
     appMode: { value: true },
     writeQueues: new Map(), pendingPushes: new Map(), identity: { value: { principal_id: 'alice' } },
-    selectedBucket: { value: { atomic_transactions: true, layout: unixFSLayoutFlatV1 } },
+    selectedBucket: { value: { id: 'bk', inline_raw: inlineRaw, atomic_transactions: true, layout: unixFSLayoutFlatV1 } },
     bucketHeadScope: { value: scope }, bucketConfigured: { value: true }, canWriteBucket: { value: true }
   }
   for (const key of ['uploadSuccessToast', 'apiKey', 'uploadStatus', 'writeIngressStatus', 'writeOperationPending',
@@ -71,8 +72,8 @@ it.each([false, true])('signs a multi-file app edit once and verifies its versio
     expect(new Headers(options.headers).get('Prefer')).toBe('return=minimal')
     const { cas, update, push } = JSON.parse(options.body)
     const commit = push.signed_commit
-    expect(cas.blocks.filter(block => block.codec === 85)).toHaveLength(2)
-    expect(cas.blocks.length).toBeGreaterThan(2)
+    expect(cas.blocks.filter(block => block.codec === 85)).toHaveLength(inlineRaw ? 0 : 2)
+    expect(cas.blocks.length).toBeGreaterThan(inlineRaw ? 0 : 2)
     expect(update.delta.transaction_id).toBe(commit.push_id)
     expect(update.r1).toBe(commit.root)
     expect(commit.merge_policy).toBe('preserve')

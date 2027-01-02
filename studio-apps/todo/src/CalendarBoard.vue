@@ -1,23 +1,27 @@
 <script setup>
+import { useTaskText, useTaskDate } from './task-text.mjs'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { navigation } from './navigation.mjs'
 import { agenda, clock, dayKey, minute, shift, estimate } from './planner.mjs'
 import { calendarBlocks, calendarPeriod, endTime, habitEvents, rangeBetween, timeline, timeRange } from './schedule.mjs'
 import TodoIcon from './TodoIcon.vue'
 import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 
-const props = defineProps({ tree: Object, now: Date, writable: Boolean, habits:Array })
+const tr = useTaskText()
+const format = useTaskDate()
+
+const props = defineProps({ tree: Object, now: Date, writable: Boolean, habits:Array, locale:String })
 const emit = defineEmits(['create','edit','open','patch','habit'])
 const origin = defineModel('origin', { required:true })
 const period = defineModel('period', { required:true })
-const periods = { day:'今天', week:'本周', month:'本月' }
-const unit = computed(()=>({ day:'一天', week:'一周', month:'一个月' })[period.value])
+const text = computed(() => navigation(props.locale))
 const windowDays = computed(()=>calendarPeriod(origin.value,period.value))
 const schedule = computed(() => Array.from({length: windowDays.value.count}, (_,i) => {
   const day = shift(windowDays.value.first,i)
   const allDay = props.tree.leaves.filter(t => (t.today===day || t.dueDate===day) && !t.slots?.some(s => s.day===day))
   const events = [...agenda(props.tree,day),...habitEvents(props.habits,day)].sort((a,b)=>a.start-b.start || b.duration-a.duration)
-  return { day, allDay, label: '日一二三四五六'[new Date(day+'T12:00').getDay()], events }
+  return { day, allDay, label: format(day, { weekday:'short' }), events }
 }))
 const narrow = ref(false)
 const weekStrip = computed(()=>narrow.value && period.value==='week')
@@ -183,76 +187,76 @@ function confirm(existing) {
 <template>
   <div class="calendar" ref="calendar">
     <div class="toolbar">
-      <div class="periods" role="group" aria-label="日程范围">
-        <button v-for="(label,key) in periods" :key="key" :aria-pressed="period===key && schedule.some(d=>d.day===dayKey(now))"
+      <div class="periods" role="group" :aria-label="text.range">
+        <button v-for="(label,key) in text.periods" :key="key" :aria-pressed="period===key && schedule.some(d=>d.day===dayKey(now))"
           @click="switchPeriod(key)">{{ label }}</button>
       </div>
       <div class="period-nav">
-        <button :aria-label="'前'+unit" @click="navigate(-1)"><TodoIcon name="down" :size="16" /></button>
-        <DateField v-if="period==='day'" label="起始日期" compact absolute :today="dayKey(now)" v-model="origin" />
-        <strong v-else-if="period==='week'" class="week-range" :aria-label="schedule[0].day+' 至 '+schedule[6].day">
-          <span>{{ schedule[0].day.slice(5).replace('-','/') }}</span>
+        <button :aria-label="text.previous" @click="navigate(-1)"><TodoIcon name="down" :size="16" /></button>
+        <DateField v-if="period==='day'" :label="tr('起始日期')" compact absolute :today="dayKey(now)" v-model="origin" />
+        <strong v-else-if="period==='week'" class="week-range" :aria-label="schedule[0].day+' – '+schedule[6].day">
+          <span>{{ format(schedule[0].day,{month:'numeric',day:'numeric'}) }}</span>
           <i aria-hidden="true"></i>
-          <span>{{ schedule[6].day.slice(5).replace('-','/') }}</span>
+          <span>{{ format(schedule[6].day,{month:'numeric',day:'numeric'}) }}</span>
         </strong>
-        <strong v-else><span>{{ origin.slice(0,4) }}</span>年<span>{{ Number(origin.slice(5,7)) }}</span>月</strong>
-        <button :aria-label="'后'+unit" @click="navigate(1)"><TodoIcon name="down" :size="16" /></button>
+        <strong v-else>{{ format(origin, {year:'numeric', month:'short'}) }}</strong>
+        <button :aria-label="text.next" @click="navigate(1)"><TodoIcon name="down" :size="16" /></button>
       </div>
       <div v-if="period!=='month'" class="period-tools">
-        <button v-if="writable" :aria-pressed="picking" @click="picking=!picking">{{ picking?'退出框选':'框选时段' }}</button>
-        <button :aria-pressed="fullDay" @click="fullDay=!fullDay" title="切换全天与自动范围">全天</button>
+        <button v-if="writable" :aria-pressed="picking" @click="picking=!picking">{{ picking?tr('退出框选'):tr('框选时段') }}</button>
+        <button :aria-pressed="fullDay" @click="fullDay=!fullDay" :title="tr('切换全天与自动范围')">{{ text.allDay }}</button>
       </div>
     </div>
     <div v-if="period==='month'" class="month-grid">
-      <strong v-for="label in '一二三四五六日'" :key="label">周{{ label }}</strong>
+      <strong v-for="d in 7" :key="d">{{ format('2024-01-0'+d,{weekday:'short'}) }}</strong>
       <button v-for="(d,i) in monthDays" :key="d.day" :style="{gridColumnStart:i ? undefined : windowDays.offset+1}"
-        :aria-label="d.day+'，'+d.items.length+' 项安排'" :aria-current="d.day===dayKey(now) ? 'date' : undefined"
+        :aria-label="d.day+' · '+tr('安排数 {n}', d.items.length)" :aria-current="d.day===dayKey(now) ? 'date' : undefined"
         @click="switchPeriod('day',d.day)">
         <b>{{ Number(d.day.slice(8)) }}</b>
         <span v-for="(text,index) in d.items.slice(0,2)" :key="index">{{ text }}</span>
-        <small v-if="d.items.length>2">另有 {{ d.items.length-2 }} 项</small>
-        <em v-if="d.items.length">{{ d.items.length }} 项</em>
+        <small v-if="d.items.length>2">{{ tr('另有 {n} 项', d.items.length-2) }}</small>
+        <em v-if="d.items.length">{{ d.items.length }}</em>
       </button>
     </div>
     <div v-if="writable && period!=='month'" class="pool">
-      <input aria-label="筛选待排任务" v-model="query" placeholder="找任务">
+      <input :aria-label="tr('筛选待排任务')" v-model="query" :placeholder="tr('找任务')">
       <button v-for="t in pool" :key="t.id" draggable="true" @dragstart="begin($event,t)" @dragend="end"
         :aria-pressed="selected === t.id" @click="selected = selected === t.id ? '' : t.id">{{ t.title }}</button>
     </div>
-    <small v-if="writable && period!=='month'">{{ selected ? '点空白处放入所选任务，或拖选一段时间' :
-      narrow ? (picking ? '拖选一段时间，松开后安排任务' : '轻点空白处安排任务，开启框选后可拖选') :
-      '拖选时间段，或点空白处设置起止时间。触屏拖选请先开启框选。' }}</small>
-    <dialog v-if="choosing && writable" ref="picker" class="choose-range" aria-label="安排时段" @cancel.prevent="choosing=null">
+    <small v-if="writable && period!=='month'">{{ selected ? tr('点空白处放入所选任务，或拖选一段时间') :
+      narrow ? (picking ? tr('拖选一段时间，松开后安排任务') : tr('轻点空白处安排任务，开启框选后可拖选')) :
+      tr('拖选时间段，或点空白处设置起止时间。触屏拖选请先开启框选。') }}</small>
+    <dialog v-if="choosing && writable" ref="picker" class="choose-range" :aria-label="tr('安排时段')" @cancel.prevent="choosing=null">
       <div class="editor">
-        <strong>{{ choosing.day }} · 安排时段</strong>
+        <strong>{{ format(choosing.day) }} · {{ tr('安排时段') }}</strong>
         <div class="fields"><TimeRange v-model:start="start" v-model:end="until" /></div>
-        <button class="primary" @click="confirm(false)">新建并安排</button>
-        <label>或安排已有任务
-          <select aria-label="选择已有任务" v-model="choice">
-            <option disabled value="">选择已有任务</option>
+        <button class="primary" @click="confirm(false)">{{ tr('新建并安排') }}</button>
+        <label>{{ tr('或安排已有任务') }}
+          <select :aria-label="tr('选择已有任务')" v-model="choice">
+            <option disabled value="">{{ tr('选择已有任务') }}</option>
             <option v-for="t in tree.leaves.filter(t=>!t.done)" :key="t.id" :value="t.id">{{ [...t.path.map(id=>tree.nodes.get(id).title),t.title].join(' / ') }}</option>
           </select>
         </label>
-        <small v-if="error" role="alert">{{ error }}</small>
-        <div class="actions"><button @click="choosing=null">取消</button>
-          <button class="soft" :disabled="!choice" @click="confirm(true)">安排所选任务</button>
+        <small v-if="error" role="alert">{{ tr(error) }}</small>
+        <div class="actions"><button @click="choosing=null">{{ tr('取消') }}</button>
+          <button class="soft" :disabled="!choice" @click="confirm(true)">{{ tr('安排所选任务') }}</button>
         </div>
       </div>
     </dialog>
-    <div v-if="weekStrip" class="week-strip" role="group" aria-label="选择周内日期">
+    <div v-if="weekStrip" class="week-strip" role="group" :aria-label="tr('选择周内日期')">
       <button v-for="d in schedule" :key="d.day" :aria-label="d.day" :aria-pressed="d.day===origin" @click="origin=d.day">
-        周{{ d.label }}<b>{{ Number(d.day.slice(8)) }}</b>
+        {{ d.label }}<b>{{ Number(d.day.slice(8)) }}</b>
         <i :class="{scheduled:d.events.length || d.allDay.length}"></i>
       </button>
     </div>
-    <div v-if="period!=='month'" class="time-scroll" ref="scroll" tabindex="0" aria-label="日程时间轴">
+    <div v-if="period!=='month'" class="time-scroll" ref="scroll" tabindex="0" :aria-label="tr('日程时间轴')">
       <div class="time-grid" :style="{ gridTemplateColumns:columns, '--hour':axis.px*60+'px' }">
-        <div class="date-head">时间</div>
+        <div class="date-head">{{ tr('时间') }}</div>
         <div class="date-head" v-for="d in days" :key="d.day" :class="{live:d.day===dayKey(now)}">
-          {{ d.day.slice(5) }} 周{{ d.label }}
+          {{ format(d.day,{month:'numeric',day:'numeric'}) }} {{ d.label }}
           <div v-if="d.allDay.length" class="date-actions">
             <button v-for="t in d.allDay" :key="t.id" :title="t.title" :draggable="writable" @dragstart="begin($event,t)" @dragend="end"
-              @click="emit('open',t.id)" :class="{done:t.done}">{{ t.dueDate===d.day?'截止 · ':'' }}{{ t.title }}</button>
+              @click="emit('open',t.id)" :class="{done:t.done}">{{ t.dueDate===d.day?tr('截止')+' · ':'' }}{{ t.title }}</button>
           </div>
         </div>
         <div class="scale" ref="scale">
@@ -270,7 +274,7 @@ function confirm(existing) {
             :style="{top:s.top+'px',height:s.height+'px',left:s.col/s.width*100+'%',width:100/s.width+'%'}"
             @dragstart="!s.habit && begin($event,s.task,s)" @dragend="end" @click.stop="s.habit ? emit('habit',s.habit.id) : emit(writable ? 'edit' : 'open',s.task.id)">
             <b>{{ clock(s.start) }}–{{ clock(s.start+s.duration) }}</b>
-            <span>{{ s.habit ? '↻ ' : s.task.inProgress ? '进行中 · ' : '' }}{{ s.task.title }}</span>
+            <span>{{ s.habit ? '↻ ' : s.task.inProgress ? tr('进行中')+' · ' : '' }}{{ s.task.title }}</span>
           </button>
           <div class="shadow-slot" v-if="hover?.day===d.day" :style="{top:Math.min(axis.height-28,axis.y(hover.start))+'px',height:hover.duration*axis.px+'px'}">{{ clock(hover.start) }}–{{ clock(hover.start+hover.duration) }}</div>
         </div>

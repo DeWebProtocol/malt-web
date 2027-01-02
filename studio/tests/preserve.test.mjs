@@ -42,6 +42,25 @@ function result(commit) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('replays identical signed bytes without repeating the one-shot approval after a lost response', async () => {
+  const { kms, signCommit } = await provider()
+  const beforePush = vi.fn()
+  const beforeDelivery = vi.fn()
+  const bodies = []
+  vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+    if (url.pathname.endsWith('/signing-info')) return Response.json({ author: 'alice', merge_key: 'merge' })
+    bodies.push(options.body)
+    if (bodies.length === 1) throw new TypeError('Lost response')
+    return Response.json(result(JSON.parse(options.body).signed_commit), { status: 201 })
+  }))
+  await expect(pushBucketRoot({ ...push, kms, beforePush, beforeDelivery })).resolves.toMatchObject({ status: 'fast_forward' })
+  expect(bodies).toHaveLength(2)
+  expect(bodies[1]).toBe(bodies[0])
+  expect(beforeDelivery).toHaveBeenCalledTimes(2)
+  expect(beforePush).toHaveBeenCalledOnce()
+  expect(signCommit).toHaveBeenCalledOnce()
+})
+
 it('signs the preserve policy and keeps it bound to a pending publication', async () => {
   const { kms, signCommit } = await provider()
   const retryState = {}

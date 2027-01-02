@@ -1,3 +1,4 @@
+import { useLocale, useText } from '../i18n.js'
 import React from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
@@ -9,6 +10,8 @@ import { useModel } from '../state/store.js'
 import { createBucketCollectionModel } from './BucketCollectionModel.js'
 
 export default observer(function BucketCollection(props) {
+  const t = useText()
+  const language = useLocale()
   const model = useModel(createBucketCollectionModel, props)
   return (
     <>
@@ -17,8 +20,8 @@ export default observer(function BucketCollection(props) {
           <ConsoleIcon name="search" />
           <input
             type="search"
-            aria-label="Search Buckets"
-            placeholder="Search Buckets"
+            aria-label={t('Search Buckets')}
+            placeholder={t('Search Buckets')}
             value={model.query}
             onChange={(event) => { model.query = event.currentTarget.value }}
           />
@@ -26,24 +29,24 @@ export default observer(function BucketCollection(props) {
         <label className="bucket-sort">
           <ConsoleIcon name="sort" size={16} />
           <select
-            aria-label="Sort Buckets"
+            aria-label={t('Sort Buckets')}
             value={model.order}
             onChange={(event) => { model.order = event.currentTarget.value }}
           >
-            <option value="default">Default</option>
-            <option value="recent">Updated</option>
-            <option value="name">Name A–Z</option>
-            <option value="usage">Most used</option>
+            <option value="default">{t('Default')}</option>
+            <option value="recent">{t('Updated')}</option>
+            <option value="name">{t('Name A–Z')}</option>
+            <option value="usage">{t('Most used')}</option>
           </select>
           <ConsoleIcon name="down" size={14} />
         </label>
-        <div role="group" aria-label="Bucket view" className="view-switch">
+        <div role="group" aria-label={t('Bucket view')} className="view-switch">
           {['Grid', 'List'].map((view) => (
             <button
               key={view}
               type="button"
-              aria-label={view + ' view'}
-              title={view + ' view'}
+              aria-label={t(view === 'List' ? 'List view' : 'Grid view')}
+              title={t(view === 'List' ? 'List view' : 'Grid view')}
               aria-pressed={model.list === (view === 'List')}
               onClick={() => { model.list = view === 'List' }}
             >
@@ -56,20 +59,21 @@ export default observer(function BucketCollection(props) {
         <div data-bucketcollection="" className={clsx('bucket-results', { 'list-view': model.list })}>
           {model.list ? (
             <div className="bucket-columns" aria-hidden="true">
-              <span>Name</span>
-              <span>Access</span>
-              <span>Updated</span>
-              <span>Storage</span>
+              <span>{t('Name')}</span>
+              <span>{t('Access')}</span>
+              <span>{t('Updated')}</span>
+              <span>{t('Storage')}</span>
             </div>
           ) : null}
           <ul className={clsx('malt-app__bucket-table', { compact: model.list })}>
             {model.visible.map(({ bucket, app, title, instance }) => {
               const encrypted = bucket.encryption === 'e2ee'
               const archived = bucket.state === 'archived'
-              const label = instance ? title + ' · ' + instance : title
+              const instanceName = app && bucket.name === app.name ? t('Default') : instance
+              const label = instance ? title + ' · ' + instanceName : title
               const usage = model.bucketUsagePercent(bucket)
               const limited = bucket.quota_bytes > 0
-              const details = [title, title !== bucket.name && bucket.name, bucket.id, !limited && 'Account quota only']
+              const details = [title, title !== bucket.name && bucket.name, bucket.id, !limited && t('Account quota only')]
               const restricted = bucket.state !== 'active'
               return (
                 <li key={bucket.id} className={clsx('tile', { current: bucket.id === props.selected })}>
@@ -87,28 +91,34 @@ export default observer(function BucketCollection(props) {
                     <span className="tile-name">
                       <strong>
                         <span>{title}</span>
-                        {instance ? <span className="instance-name">{instance}</span> : null}
+                        {instance ? <span className="instance-name">{instanceName}</span> : null}
                       </strong>
                       {encrypted ? (
                         <span className="extension-label">
-                          <span>Open in </span>MALT Extension&nbsp;↗
+                          {t('Open in MALT Extension')}&nbsp;↗
                         </span>
                       ) : null}
                     </span>
                     <span className={clsx('access', { restricted, owner: !restricted && bucket.role === 'owner' })}>
-                      {bucket.state === 'read_only' ? 'Read only' : archived ? 'Archived' : bucket.role}
+                      {bucket.shared && <>{t('Shared')} · </>}
+                      {t(bucket.state === 'read_only' ? 'Read only' : archived ? 'Archived' : bucket.role)}
                     </span>
                     {model.list ? (
                       <span className="updated">
-                        <span className="malt-app__sr-only">Updated </span>
-                        {model.formatDate(bucket.updated_at)}
+                        <span className="malt-app__sr-only">{t('Updated')} </span>
+                        {model.formatDate(bucket.updated_at, language)}
                       </span>
                     ) : null}
                     <span className={clsx('capacity', { near: usage >= 90 })}>
                       <span>
-                        {model.formatStorage(model.bucketUsageBytes(bucket))}
-                        {limited ? ' of ' + model.formatStorage(bucket.quota_bytes) : (
-                          <> used<span className="malt-app__sr-only"> · Account quota only</span></>
+                        {limited ? t('{used} of {limit}', {
+                          used: model.formatStorage(model.bucketUsageBytes(bucket)),
+                          limit: model.formatStorage(bucket.quota_bytes)
+                        }) : (
+                          <>
+                            {t('{used} used', { used: model.formatStorage(model.bucketUsageBytes(bucket)) })}
+                            <span className="malt-app__sr-only"> · {t('Account quota only')}</span>
+                          </>
                         )}
                       </span>
                       {limited ? (
@@ -123,8 +133,8 @@ export default observer(function BucketCollection(props) {
                     {!bucket.encryption && !archived ? (
                       <button
                         type="button"
-                        aria-label={'Open ' + label + ' in Files'}
-                        title="Open in Files"
+                        aria-label={t('Open {name} in Files', { name: label })}
+                        title={t('Open in Files')}
                         disabled={props.navigationBusy}
                         className="tile-actions tile-files"
                         onClick={() => props.onFiles(bucket)}
@@ -135,14 +145,14 @@ export default observer(function BucketCollection(props) {
                     {!bucket.encryption && (model.canManageBucket(bucket) || model.canDeleteBucket(bucket)) ? (
                       <button
                         type="button"
-                        aria-label={'Settings for ' + label}
-                        title="Bucket settings"
+                        aria-label={t('Settings for {name}', { name: label })}
+                        title={t('Bucket settings')}
                         disabled={props.busy}
                         className="tile-actions"
                         onClick={() => props.onSettings(bucket)}
                       >
                         <ConsoleIcon name="more" size={17} />
-                        <span className="malt-app__sr-only">Settings</span>
+                        <span className="malt-app__sr-only">{t('Settings')}</span>
                       </button>
                     ) : null}
                   </div>
@@ -153,8 +163,8 @@ export default observer(function BucketCollection(props) {
         </div>
       ) : (
         <div data-bucketcollection="" role="status" className="no-match">
-          <strong>No matching Buckets.</strong>
-          <button type="button" onClick={() => { model.query = '' }}>Clear search</button>
+          <strong>{t('No matching Buckets.')}</strong>
+          <button type="button" onClick={() => { model.query = '' }}>{t('Clear search')}</button>
         </div>
       )}
     </>

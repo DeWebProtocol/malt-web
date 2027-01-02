@@ -1,3 +1,4 @@
+import { inlineRawBytes } from '../lib/inline-raw.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { authenticationDirectoryEntries, writerBackendForRoot } from '../lib/unixfs-writer.mjs'
@@ -33,7 +34,7 @@ export async function verifyGraph(graph, { root, layout }, createReader, signal)
       objects.set(cid, { candidate })
       for (const target of authenticationDirectoryEntries(candidate).values()) {
         if (target.kind === 'prefix' && Object.hasOwn(graph.sets, target.cid)) pending.push(target.cid)
-        if (target.kind === 'cas') targets.add(target.cid)
+        if (target.kind === 'cas' && !inlineRawBytes(target.cid)) targets.add(target.cid)
       }
     }
     if (objects.size !== Object.keys(graph.sets).length) throw new Error('Unlinked snapshot directory')
@@ -128,7 +129,7 @@ export function createAppGraph({ storage, fetchGraph, createReader }) {
               !(child.startsWith('data/') && child.split('/').length <= 5)) continue
           if (target.kind === 'prefix') {
             pending.push([target.cid, child])
-          } else if (target.kind === 'cas' && !blocks.has(target.cid)) {
+          } else if (target.kind === 'cas' && !blocks.has(target.cid) && !inlineRawBytes(target.cid)) {
             const bytes = uploaded(target.cid) ?? retained.graph.blocks.get(target.cid)
             if (!bytes) continue // Optional hints. Payload reads still rehash each block.
             size += bytes.byteLength

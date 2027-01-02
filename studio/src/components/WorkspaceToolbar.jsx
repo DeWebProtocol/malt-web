@@ -1,11 +1,14 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import BucketBranches from './BucketBranches.jsx'
-import { hasAppLayout } from '../apps/bucket.mjs'
+import { canMoveBinding, hasAppLayout } from '../apps/bucket.mjs'
+import { canManageBucket } from '../lib/bucket-display.mjs'
 import { createReleaseWriter } from '../apps/release-root.mjs'
 export default observer(function WorkspaceToolbar({ model }) {
+  const t = useText()
   const bindFilePicker = React.useCallback(
     (node) => {
       if (!node) return
@@ -32,21 +35,20 @@ export default observer(function WorkspaceToolbar({ model }) {
           {model.appSession.pkg.manifest.version}
         </span>
         <span className="local-label">
-          {'Local · '}
-          {model.localEditing && !model.previewNeedsData ? 'Editing' : 'Preview'}
+          {t(model.localEditing && !model.previewNeedsData ? 'Local · Editing' : 'Local · Preview')}
         </span>
         {model.appWritable && !model.localEditing ? (
           <button type="button" disabled={model.appBusy} onClick={model.enablePreviewEdits}>
-            Enable edits
+            {t('Enable edits')}
           </button>
         ) : null}
         {model.localEditing && model.previewNeedsData ? (
           <button type="button" disabled={model.appBusy} onClick={model.initializePreview}>
-            Initialize test data
+            {t('Initialize test data')}
           </button>
         ) : null}
         <button type="button" disabled={model.appBusy} onClick={model.stopPreview}>
-          Close preview
+          {t('Close preview')}
         </button>
       </div>
     )
@@ -56,7 +58,7 @@ export default observer(function WorkspaceToolbar({ model }) {
     <div className="malt-app__repo-bar malt-app__crumbbar">
       <button
         type="button"
-        aria-label="Toggle file tree"
+        aria-label={t('Toggle file tree')}
         aria-controls="file-tree"
         aria-expanded={model.treeOpen}
         className="tree-toggle icon-tool"
@@ -85,37 +87,44 @@ export default observer(function WorkspaceToolbar({ model }) {
         createWriter={createReleaseWriter}
       />
       <span className="file-heading-spacer" />
+      {!model.currentPath && !model.previewView && canManageBucket(model.selectedBucket) &&
+      model.appWritable && canMoveBinding(model.entries, true) ? (
+        <button type="button" disabled={model.appLocked || model.hasLocalChanges || model.newerHeadAvailable}
+          onClick={model.restoreApp}>
+          {t('Restore app')}
+        </button>
+      ) : null}
       {appFiles ? (
         <Fragment>
           {model.appWritable && !model.newerHeadAvailable ? (
             <button type="button" disabled={model.appLocked} onClick={model.openAppVersions}>
-              App versions
+              {t('App versions')}
             </button>
           ) : null}
           <button type="button" disabled={model.appLocked} onClick={() => model.switchWorkspaceView(false)}>
-            Open app
+            {t('Open app')}
           </button>
         </Fragment>
       ) : model.localTarget ? (
         <button type="button" onClick={model.openAppInstaller}>
-          Local preview
+          {t('Local preview')}
         </button>
       ) : null}
       <button
-        title="Refresh files"
+        title={t('Refresh files')}
         type="button"
         disabled={model.interactionBusy || model.hasLocalChanges}
         onClick={model.refreshBucketHead}
         className="icon-tool"
       >
         <ConsoleIcon name="refresh" />
-        <span className="malt-app__sr-only">Refresh files</span>
+        <span className="malt-app__sr-only">{t('Refresh files')}</span>
       </button>
       <button
         type="button"
         aria-controls="verification-panel"
         aria-expanded={model.proofOpen}
-        title={model.proofVerificationLabel(model.proofView)}
+        title={t(model.proofVerificationLabel(model.proofView))}
         className={clsx('proof-toggle', {
           valid: model.proofView?.verification?.valid,
           invalid: model.proofView?.verification?.valid === false
@@ -128,25 +137,25 @@ export default observer(function WorkspaceToolbar({ model }) {
         <span>
           {model.proofView?.verification?.valid
             ? model.proofView.authentication?.source === 'Writer ArcSet'
-              ? 'Writer verified'
-              : 'Proof verified'
+              ? t('Writer verified')
+              : t('Proof verified')
             : model.proofView?.verification?.valid === false
-              ? 'Invalid proof'
-              : 'Proof'}
+              ? t('Invalid proof')
+              : t('Proof')}
         </span>
       </button>
       {model.localHead && model.canWriteBucket && !model.previewView ? (
         <div className="malt-app__crumb-actions">
           <button type="button" disabled={model.interactionBusy} onClick={model.beginFolderCreate}>
             <ConsoleIcon name="folder" />
-            {'New folder '}
+            {t('New folder') + ' '}
           </button>
           <input
             ref={bindFilePicker}
             type="file"
             hidden
             multiple
-            aria-label="Choose files to upload"
+            aria-label={t('Choose files to upload')}
             onChange={model.chooseFiles}
           />
           <button
@@ -156,7 +165,7 @@ export default observer(function WorkspaceToolbar({ model }) {
             className="primary"
           >
             <ConsoleIcon name="upload" />
-            {'Upload files '}
+            {t('Upload files') + ' '}
           </button>
         </div>
       ) : null}

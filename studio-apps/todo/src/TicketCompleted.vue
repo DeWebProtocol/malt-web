@@ -1,7 +1,11 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { computed } from 'vue'
 import { completedGroups } from './completed.mjs'
-const props = defineProps({ ticket:Object, live:Boolean, writable:Boolean })
+
+const tr = useTaskText()
+
+const props = defineProps({ ticket:Object, projects:Map, live:Boolean, writable:Boolean })
 defineEmits(['open','reopen'])
 const completed = computed(() => completedGroups(props.ticket))
 </script>
@@ -9,19 +13,19 @@ const completed = computed(() => completedGroups(props.ticket))
 <template>
   <section v-if="completed.count" class="ticket-completed">
     <div class="dash"></div>
-    <div class="between"><b>{{ live?'今日完成':'当日完成' }}</b><span class="mono">{{ completed.count }} 项</span></div>
+    <div class="between"><b>{{ live?tr('今日完成'):tr('当日完成') }}</b><span class="mono">{{ tr('共 {n} 项',completed.count) }}</span></div>
     <template v-for="line in completed.lines" :key="line.group ? 'g:'+line.group : line.branch ? 'b:'+line.branch : 't:'+line.id">
-      <small v-if="line.group" class="receipt-group">{{ line.group }}</small>
+      <small v-if="line.group" class="receipt-group">{{ projects.get(line.group) ?? line.group }}</small>
       <div v-else class="receipt-line" :style="{ '--depth':line.depth }" :class="{nested:line.depth}">
-        <strong v-if="line.branch">{{ line.name }} <small v-if="line.done">✓ 已完成</small></strong>
+        <strong v-if="line.branch">{{ line.name }} <small v-if="line.done">{{ tr('✓ 已完成') }}</small></strong>
         <template v-else>
           <label v-if="live && writable" class="check">
-            <input type="checkbox" checked :aria-label="'重新打开'+line.title" @change="$emit('reopen',line.id)">
+            <input type="checkbox" checked :aria-label="tr('重新打开')+' '+line.title" @change="$emit('reopen',line.id)">
           </label>
           <span v-else class="receipt-check">✓</span>
           <button v-if="live" @click="$emit('open',line.id)">{{ line.title }}</button>
           <span v-else>{{ line.title }}</span>
-          <small v-if="line.status==='done'">重点</small>
+          <small v-if="line.status==='done'">{{ tr('重点') }}</small>
         </template>
       </div>
     </template>

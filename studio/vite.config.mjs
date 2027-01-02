@@ -31,7 +31,7 @@ export default defineConfig({
     staticEntryPlugin()
   ],
   server: {
-    fs: { allow: ['.', '../studio-apps/dev', '../studio-apps/format.mjs', '../studio-apps/release.mjs'] },
+    fs: { allow: ['.', '../studio-apps/dev', '../studio-apps/todo/src', '../studio-apps/format.mjs', '../studio-apps/release.mjs'] },
     proxy: {
       '/api': {
         target: process.env.MALT_GATEWAY_DEV_TARGET || 'http://127.0.0.1:8080',

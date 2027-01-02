@@ -1,3 +1,5 @@
+import { accountRequest } from '../lib/account-access.mjs'
+import { bucketProfile, sameMembership, signingScope } from '../lib/shared-bucket.mjs'
 import { verifierWasmURL, writerAssets } from '../lib/binary-assets.mjs'
 import { approvalIdentity, createApprovals } from '../apps/packages.mjs'
 import { bucketUsagePercent, canDeleteBucket, canManageBucket, formatStorage, formatTier } from '../lib/bucket-display.mjs'
@@ -150,11 +152,12 @@ export function createMaltAppModel(props, effects) {
     if (saved && !['builtin', 'extension'].includes(saved)) throw new Error('Invalid signing provider preference.')
     return saved || 'builtin'
   }
-  function signingClient() {
-    if (kms) return kms
-    const account = kmsAccount()
+  function signingClient(resource = selectedBucket.value, forProfile = false) {
+    if (kms && !forProfile) return kms
+    const personal = kmsAccount()
+    const account = signingScope(personal, resource)
     const choice = providerChoice.value
-    kms = createConsoleKMS({
+    const client = createConsoleKMS({
       account,
       choice,
       factory: kmsProps.kmsProvider,
@@ -162,25 +165,59 @@ export function createMaltAppModel(props, effects) {
         lifetime.componentActive &&
         sessionAuthenticated.value &&
         baseURL.value === account.gateway &&
-        identity.value?.tenant_id === account.tenantId &&
-        identity.value?.principal_id === account.principalId &&
+        identity.value?.tenant_id === personal.tenantId &&
+        identity.value?.principal_id === personal.principalId &&
+        (!resource?.shared || buckets.value.some(b => b.id === resource.id && b.shared &&
+          b.tenant_id === account.tenantId && b.principal_id === account.principalId)) &&
         choice === providerChoice.value &&
         choice === storedChoice(),
-      lookup: (id) => buckets.value.find((b) => b.id === id)
+      lookup: (id) => buckets.value.find(b => b.id === id &&
+        (resource?.shared ? b.id === resource.id && b.principal_id === account.principalId : !b.shared))
     })
-    return kms
+    if (!forProfile) kms = client
+    return client
   }
   function releaseSigningClient() {
     kms?.disconnect()
     kms = null
   }
-  function requireSession(access = 'read', scope = currentBucketScope()) {
+  function leaveSharedBucket(scope, revoked) {
+    if (!bucketScopeIsCurrent(scope) || !selectedBucket.value?.shared) return
+    // A timeout does not decide whether a signed push succeeded. Preserve
+    // the original queue for an exact membership recheck and retry.
+    if (revoked) {
+      const key = bucketWriteScopeKey(scope)
+      writeQueues.delete(key)
+      pendingPushes.delete(key)
+    }
+    resetBucketWorkspace()
+    buckets.value = buckets.value.filter(b => b.id !== scope.bucketID)
+    bucketPickerOpen.value = true
+    bucketListNotice.value = 'Shared access could not be confirmed. Refresh the list before reopening.'
+  }
+  async function checkMembership(scope, signal) {
+    const expected = selectedBucket.value
+    if (!expected?.shared) return
+    try {
+      const timeout = AbortSignal.timeout(10000)
+      const current = await accountRequest(['buckets',scope.bucketID], signal ? AbortSignal.any([timeout,signal]) : timeout)
+      if (!sameMembership(expected, current))
+        throw Object.assign(new Error('Membership changed.'), {status:403})
+      assertBucketScope({ scope }, currentBucketScope())
+    } catch (error) {
+      if (!signal?.aborted) leaveSharedBucket(scope, [403,404,410].includes(error.status))
+      throw error
+    }
+  }
+  async function requireSession(access = 'read', scope = currentBucketScope()) {
+    assertBucketScope({ scope }, currentBucketScope())
+    if (selectedBucket.value?.shared) await checkMembership(scope)
     assertBucketScope({ scope }, currentBucketScope())
     if (!kms) throw new Error('Reopen the Bucket to start a signing session.')
     return kms.ensure(scope.bucketID, access)
   }
   async function selectedPublicKey() {
-    const key = await signingClient().publicKey()
+    const key = await signingClient(null, true).publicKey()
     return {
       ...key,
       name:
@@ -194,7 +231,7 @@ export function createMaltAppModel(props, effects) {
       const key = providerKey(kmsAccount())
       for (const bucket of buckets.value.filter(bucketCanOpen)) {
         const scope = createBucketScope({
-          profile: activeProfile.value,
+          profile: bucketProfile(activeProfile.value, bucket),
           baseURL: baseURL.value,
           bucketID: bucket.id
         })
@@ -434,7 +471,11 @@ export function createMaltAppModel(props, effects) {
         if (!reading || reading.signal.aborted || reading.generation !== lifetime.publicationGeneration) {
           const job = { signal, notified, generation: lifetime.publicationGeneration }
           reading = job
-          job.promise = syncBucketRefs(scope, signal).finally(() => {
+          job.promise = (async () => {
+            if (selectedBucket.value?.shared) await checkMembership(scope, signal)
+            signal.throwIfAborted()
+            return syncBucketRefs(scope, signal)
+          })().finally(() => {
             if (reading === job) reading = null
           })
         }
@@ -463,6 +504,8 @@ export function createMaltAppModel(props, effects) {
           if (!controller.signal.aborted) headConnectionStatus.value = ''
         },
         onError: (failure) => {
+          if (!controller.signal.aborted && selectedBucket.value?.shared && [401,403,404,410].includes(failure?.status))
+            return leaveSharedBucket(scope, failure.status !== 401)
           if (!controller.signal.aborted)
             headConnectionStatus.value = [401, 403, 410].includes(failure?.status)
               ? 'Live updates stopped. Check Bucket access and reopen it.'
@@ -500,27 +543,27 @@ export function createMaltAppModel(props, effects) {
     if (state === 'loading') {
       switch (status.phase) {
         case 'checking-release':
-          return `Checking the ${label} writer release…`
+          return { key: 'Checking the {backend} writer release…', values: { backend: label } }
         case 'fetching-wasm':
-          return `Fetching the ${label} writer WASM…`
+          return { key: 'Fetching the {backend} writer WASM…', values: { backend: label } }
         case 'compiling-wasm':
-          return `Compiling the ${label} writer WASM…`
+          return { key: 'Compiling the {backend} writer WASM…', values: { backend: label } }
         case 'starting-worker':
-          return `Starting the ${label} writer Worker…`
+          return { key: 'Starting the {backend} writer Worker…', values: { backend: label } }
         case 'initializing-scheme':
-          return `Initializing ${label} commitment parameters…`
+          return { key: 'Initializing {backend} commitment parameters…', values: { backend: label } }
         default:
-          return `Preparing ${label} writer…`
+          return { key: 'Preparing {backend} writer…', values: { backend: label } }
       }
     }
-    if (state === 'fallback') return `Retrying ${label} writer with a compatible profile…`
+    if (state === 'fallback') return { key: 'Retrying {backend} writer with a compatible profile…', values: { backend: label } }
     return ''
   })
   const operationStatusMessage = derived(() => {
     if (writeOperationPending.value) {
       const transaction = writerWarmupMessage.value || writeTransactionStatus.value || uploadStatus.value
       return writeIngressPendingCount.value > 0 && writeIngressStatus.value
-        ? `${transaction} · ${writeIngressStatus.value}`
+        ? [transaction, writeIngressStatus.value]
         : transaction
     }
     if (writeIngressPendingCount.value > 0) return writeIngressStatus.value || uploadStatus.value
@@ -529,7 +572,7 @@ export function createMaltAppModel(props, effects) {
   const writeOverlayTitle = derived(() => {
     if (!writeOperationPending.value) return 'Preparing upload'
     const backend = selectedWriterBackend.value
-    return backend ? `Updating ${backend.toUpperCase()} root` : 'Updating Bucket root'
+    return backend ? { key: 'Updating {backend} root', values: { backend: backend.toUpperCase() } } : 'Updating Bucket root'
   })
   const writeActivityPending = derived(() => writeOperationPending.value || writeIngressPendingCount.value > 0)
   const appLocked = derived(() =>
@@ -923,7 +966,7 @@ export function createMaltAppModel(props, effects) {
 
   function currentBucketScope() {
     return createBucketScope({
-      profile: activeProfile.value,
+      profile: bucketProfile(activeProfile.value, selectedBucket.value),
       baseURL: baseURL.value,
       bucketID: bucketID.value
     })
@@ -1153,6 +1196,9 @@ export function createMaltAppModel(props, effects) {
   Object.assign(actions, createTiming(actions))
   const {
     trustApp,
+    revokeApp,
+    uninstallApp,
+    restoreApp,
     stopPreview,
     enablePreviewEdits,
     initializePreview,
@@ -1161,6 +1207,7 @@ export function createMaltAppModel(props, effects) {
     updateApp,
     confirmInstall,
     commitApp,
+    beginAgentReview,
     warnAboutAppDraft,
     restoreInitialSession,
     submitAccountLogin,
@@ -1406,6 +1453,9 @@ export function createMaltAppModel(props, effects) {
       openEncryptedFiles,
       appBuckets,
       trustApp,
+      revokeApp,
+      uninstallApp,
+      restoreApp,
       stopPreview,
       enablePreviewEdits,
       initializePreview,
@@ -1414,6 +1464,7 @@ export function createMaltAppModel(props, effects) {
       updateApp,
       confirmInstall,
       commitApp,
+      beginAgentReview,
       closeAccountMenuOnBlur,
       submitAccountLogin,
       submitPasskeyLogin,

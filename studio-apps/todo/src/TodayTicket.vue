@@ -1,17 +1,22 @@
 <script setup>
+import { useTaskText, useTaskDate, listName, ticketProjects } from './task-text.mjs'
 import { computed, ref, watch } from 'vue'
 import TodoIcon from './TodoIcon.vue'
 import TicketCompleted from './TicketCompleted.vue'
 import { snapshot } from './history.mjs'
 import { duration, focusTime, ticketSummary, ticketTime } from './ticket.mjs'
 
+const tr = useTaskText()
+const format = useTaskDate()
+
 const props = defineProps({ state:Object, tree:Object, model:Object, now:Date, pending:Number, writable:Boolean })
 const emit = defineEmits(['open','show','pick','finish','remove','focus','end'])
 const date = computed(() => props.model.day)
-const summary = computed(() => ticketSummary(props.tree,props.model,props.now))
+const summary = computed(() => ticketSummary(props.tree,props.model,props.now,tr))
 const receipt = computed(() => snapshot(props.state,props.tree,date.value))
+const projects = computed(() => ticketProjects(receipt.value,props.state,props.tree,tr))
 const checked = computed(() => props.state.habits.filter(h=>h.dates.includes(date.value)))
-const lists = computed(() => new Map(props.state.lists.map(l => [l.id,l.name])))
+const lists = computed(() => new Map(props.state.lists.map(l => [l.id,listName(l,tr)])))
 const running = computed(() => summary.value.items.find(t => t.ticketFocus?.day===date.value && t.ticketFocus.start))
 const time = ref(Date.now())
 watch(running, (task,old,cleanup) => {
@@ -23,8 +28,8 @@ watch(running, (task,old,cleanup) => {
 const spent = computed(() => props.state.tasks.reduce((n,t) => n + focusTime(t,date.value,time.value),0))
 const spentLabel = computed(() => {
   if (running.value) return elapsed(spent.value)
-  if (spent.value && spent.value < 60000) return Math.ceil(spent.value/1000)+' 秒'
-  return duration(Math.floor(spent.value/60000))
+  if (spent.value && spent.value < 60000) return tr('{n} 秒',Math.ceil(spent.value/1000))
+  return duration(Math.floor(spent.value/60000),tr)
 })
 function elapsed(ms) {
   const s = Math.floor(ms/1000)
@@ -36,62 +41,62 @@ function available(t) {
 </script>
 
 <template>
-  <section class="receipt" aria-label="今日小票">
+  <section class="receipt" :aria-label="tr('今日小票')">
     <div class="spool"></div>
     <div class="slip">
       <header>
-        <div class="micro">MALT　/　{{ date.replaceAll('-','.') }}　周{{ '日一二三四五六'[now.getDay()] }}</div>
-        <h2>今日小票</h2>
+        <div class="micro">MALT　/　{{ format(date) }}　{{ format(date,{weekday:'short'}) }}</div>
+        <h2>{{ tr('今日小票') }}</h2>
       </header>
       <div class="dash"></div>
       <button v-if="summary.alert" class="follow" @click="emit('show','today')"><TodoIcon name="waiting" :size="15" />{{ summary.alert }}　›</button>
       <div class="between">
-        <button class="heading" @click="emit('show','today')">今日重点</button>
+        <button class="heading" @click="emit('show','today')">{{ tr('今日重点') }}</button>
         <span class="mono">{{ summary.finished }} / {{ summary.items.length }}</span>
       </div>
       <div class="meter"><i :style="{width:100*summary.finished/(summary.items.length||1)+'%'}"></i></div>
       <div v-for="t in summary.items.filter(t=>!t.done)" :key="t.id" class="ticket-item">
         <label class="check">
-          <input type="checkbox" :aria-label="(t.done?'重新打开':'完成')+t.title" :checked="t.done"
+          <input type="checkbox" :aria-label="(t.done?tr('重新打开'):tr('完成'))+' '+t.title" :checked="t.done"
             :disabled="!writable || (!t.done && !available(t))" @change="emit('finish',t)">
         </label>
         <button class="item-link" @click="emit('open',t.id)">
           <span :class="{done:t.done}">{{ t.title }}</span>
-          <small>{{ lists.get(t.listId) }} · {{ ticketTime(t,model) }}</small>
+          <small>{{ lists.get(t.listId) }} · {{ ticketTime(t,model,tr) }}</small>
         </button>
         <button v-if="writable && (available(t) || t===running)" class="symbol" :class="{active:t===running}"
-          :title="t===running?'暂停计时':running?'先暂停当前专注':'开始专注'" :disabled="!!running && running!==t"
-          :aria-label="(t===running?'暂停计时':'开始专注')+t.title" @click="emit('focus',t)">
+          :title="t===running?tr('暂停计时'):running?tr('先暂停当前专注'):tr('开始专注')" :disabled="!!running && running!==t"
+          :aria-label="(t===running?tr('暂停计时'):tr('开始专注'))+' '+t.title" @click="emit('focus',t)">
           <TodoIcon :name="t===running?'pause':'play'" :size="16" />
         </button>
-        <button v-if="writable" class="symbol remove" :aria-label="'仅移出今日'+t.title" title="仅移出今日重点，保留任务和排期" @click="emit('remove',t)">×</button>
+        <button v-if="writable" class="symbol remove" :aria-label="tr('仅移出今日')+' '+t.title" :title="tr('仅移出今日重点，保留任务和排期')" @click="emit('remove',t)">×</button>
       </div>
-      <p v-if="!receipt.rows.length" class="ticket-empty">{{ writable?'先挑一件今天要做的事':'今天还没有选定重点' }}</p>
+      <p v-if="!receipt.rows.length" class="ticket-empty">{{ writable?tr('先挑一件今天要做的事'):tr('今天还没有选定重点') }}</p>
       <div class="between ticket-links" v-if="writable">
-        <button @click="emit('pick','choose')"><TodoIcon name="plus" :size="15" />挑选重点</button>
-        <button v-if="summary.items.length>1" @click="emit('pick','order')">调整顺序</button>
+        <button @click="emit('pick','choose')"><TodoIcon name="plus" :size="15" />{{ tr('挑选重点') }}</button>
+        <button v-if="summary.items.length>1" @click="emit('pick','order')">{{ tr('调整顺序') }}</button>
       </div>
-      <TicketCompleted :ticket="receipt" live :writable="writable" @open="emit('open',$event)"
+      <TicketCompleted :ticket="receipt" :projects="projects" live :writable="writable" @open="emit('open',$event)"
         @reopen="emit('finish',tree.nodes.get($event))" />
       <template v-if="checked.length">
         <div class="dash"></div>
-        <b>习惯完成 · {{ checked.length }}</b>
+        <b>{{ tr('习惯完成') }} · {{ checked.length }}</b>
         <div v-for="h in checked" :key="h.id" class="ticket-item"><span>✓</span><span class="item-link">{{ h.name }}</span></div>
       </template>
       <div class="dash"></div>
       <div class="between totals">
-        <span>未完项估时 {{ duration(summary.remaining) }}</span>
-        <b>已专注 {{ spentLabel }}</b>
+        <span>{{ tr('未完项估时 {n}',duration(summary.remaining,tr)) }}</span>
+        <b>{{ tr('已专注 {n}',spentLabel) }}</b>
       </div>
-      <button class="primary end-day" @click="emit('end',running)">{{ writable ? '结束今天　→' : '查看回顾　→' }}</button>
-      <div class="archive-note">当天可继续更新，跨日自动封存</div>
+      <button class="primary end-day" @click="emit('end',running)">{{ writable ? tr('结束今天　→') : tr('查看回顾　→') }}</button>
+      <div class="archive-note">{{ tr('当天可继续更新，跨日自动封存') }}</div>
       <div class="barcode" aria-hidden="true"></div>
       <div class="micro">M · {{ date.slice(2).replaceAll('-','') }} · 01</div>
     </div>
   </section>
   <div class="ticket-shortcuts">
-    <button @click="emit('show','inbox')">待整理 {{ pending }}</button>·
-    <button @click="emit('show','review')">查看回顾</button>
+    <button @click="emit('show','inbox')">{{ tr('待整理') }} {{ pending }}</button>·
+    <button @click="emit('show','review')">{{ tr('查看回顾') }}</button>
   </div>
 </template>
 
@@ -102,7 +107,8 @@ function available(t) {
 .slip { position:relative; margin:-9px 7px 0; padding:18px clamp(12px,1.45vw,21px) 20px; background:linear-gradient(#cccbbb,#fffdf3 13px,#fffdf4 90%,#faf6e9); color:#34372d }
 .slip:after { content:''; position:absolute; bottom:-7px; left:0; width:100%; height:8px; background:linear-gradient(135deg,#faf6e9 50%,transparent 51%) 0 0/14px 8px,linear-gradient(225deg,#faf6e9 50%,transparent 51%) 0 0/14px 8px }
 .slip header,.slip .micro { text-align:center }
-.slip header h2 { font:700 21px/1.7 'Microsoft YaHei UI',sans-serif; letter-spacing:3px }
+.slip header h2 { font:700 21px/1.7 'Microsoft YaHei UI',sans-serif; letter-spacing:1px }
+.todo:lang(en) .slip header h2 { letter-spacing:normal }
 .slip .mono,.slip .micro { font:12px/1.5 Consolas,monospace; font-variant-numeric:tabular-nums }
 .slip .micro { font-size:11px; letter-spacing:1px }
 .slip .dash { margin:10px 0; border-top:1px dashed #c7c6b5 }

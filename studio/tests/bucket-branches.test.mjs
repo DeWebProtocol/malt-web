@@ -2,8 +2,10 @@ import { flushPromises, mount } from './render.mjs'
 import { expect, it, vi } from 'vitest'
 import BucketBranches from '../src/components/BucketBranches.jsx'
 import { createBucketBranch, fetchBranchCommit } from '../src/lib/malt-client.mjs'
+import { accountRequest } from '../src/lib/account-access.mjs'
 import { branchChanges } from '../src/lib/branch-changes.mjs'
 
+vi.mock('../src/lib/account-access.mjs', () => ({ accountRequest: vi.fn(async () => null) }))
 vi.mock('../src/lib/malt-client.mjs', () => ({
   createBranchCommitReader: access => ref => fetchBranchCommit(access, ref),
   fetchBranchCommit: vi.fn(async (_, ref) => ({
@@ -206,5 +208,24 @@ it('keeps the signed history readable without requesting writer data for a reade
   expect(wrapper.text()).toContain('requires write access')
   expect(wrapper.find('form').exists()).toBe(false)
   expect(createWriter).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('requests only the latest commit until the reader expands history', async () => {
+  accountRequest.mockResolvedValueOnce({bucket_id:'one',history:'latest'})
+  fetchBranchCommit.mockClear()
+  fetchBranchCommit.mockResolvedValueOnce({id:'new',root:'r1',parents:['old'],base_root:'r0'})
+  const main = {name:'main',kind:'main',root:'r1',commit_id:'new'}
+  const wrapper = mount(BucketBranches, {props:{
+    authorize:vi.fn(), loadBranches:async () => [main], access:{bucketID:'one'}, root:'r1', writable:false
+  }})
+  wrapper.get('dialog').element.showModal = vi.fn()
+  await wrapper.get('.branches-trigger').trigger('click')
+  await flushPromises()
+  expect(fetchBranchCommit).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('.previous-version').text()).toContain('Show history')
+  await wrapper.get('.previous-version').trigger('click')
+  await flushPromises()
+  expect(fetchBranchCommit).toHaveBeenCalledTimes(2)
   wrapper.unmount()
 })

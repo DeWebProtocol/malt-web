@@ -1,7 +1,9 @@
+import { sharedIdentity } from './shared-bucket.mjs'
 import { watchHead, readHeadEvents } from '@dewebprotocol/malt/sync'
 import { browserDeviceName, signingKeyID, signPush, verifyCommit } from './commit-signing.mjs'
 import { authenticationBatchShape, writerTransactionID } from './authentication-batch.mjs'
 import { authenticationLocation, readAuthenticatedContent } from './authenticated-unixfs.mjs'
+import { inlineRawBytes, inlineRawTarget } from './inline-raw.mjs'
 import { resolveWriterBinding } from './writer-lookup.mjs'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
@@ -159,15 +161,16 @@ export async function finishPasskeyLogin({ baseURL, ceremonyID, credential, sign
   return validateAuthSession(await readJSONResponse(response))
 }
 
-export async function beginPasskeyRegistration({ baseURL, signal }) {
+export async function beginPasskeyRegistration({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'auth', 'passkeys', 'register', 'options'])
   assertSecureCredentialURL(url)
-  const response = await fetch(url, gatewayRequestOptions(url, '', { method: 'POST', signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'POST', signal }))
   return validatePasskeyOptions(await readJSONResponse(response))
 }
 
 export async function finishPasskeyRegistration({
   baseURL,
+  expectedAccount,
   ceremonyID,
   name,
   credential,
@@ -176,6 +179,7 @@ export async function finishPasskeyRegistration({
   const url = buildGatewayURL(baseURL, ['v1', 'auth', 'passkeys', 'register'])
   assertSecureCredentialURL(url)
   const response = await fetch(url, gatewayRequestOptions(url, '', {
+    expectedAccount,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -192,9 +196,9 @@ export async function finishPasskeyRegistration({
   return value.passkey
 }
 
-export async function fetchPasskeys({ baseURL, signal }) {
+export async function fetchPasskeys({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'passkeys'])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal }))
   const value = await readJSONResponse(response)
   if (!Array.isArray(value?.passkeys)) throw new Error('gateway returned an invalid passkey list')
   return value.passkeys.map((passkey) => {
@@ -209,17 +213,18 @@ async function profileRequest(baseURL, segments, options) {
   return readJSONResponse(response)
 }
 
-export async function listAppSubmissions({ baseURL, queue, before, signal }) {
+export async function listAppSubmissions({ baseURL, expectedAccount, queue, before, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', queue ? 'admin' : 'profile', 'app-submissions'])
   if (queue) url.searchParams.set('queue', queue)
   if (before) url.searchParams.set('before', before)
-  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { signal })))
+  const page = await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal })))
   if (!Array.isArray(page.submissions)) throw new Error('Submission list unavailable.')
   return page
 }
 
-export async function submitApp({ baseURL, repository, signal }) {
+export async function submitApp({ baseURL, expectedAccount, repository, signal }) {
   return profileRequest(baseURL, ['app-submissions'], {
+    expectedAccount,
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository }), signal
   })
 }
@@ -240,17 +245,18 @@ async function checkedSigningKey(key) {
   return key
 }
 
-export async function fetchSigningKeys({ baseURL, author, signal }) {
-  const data = await profileRequest(baseURL, ['signing-keys'], { signal })
+export async function fetchSigningKeys({ baseURL, expectedAccount, author, signal }) {
+  const data = await profileRequest(baseURL, ['signing-keys'], { expectedAccount, signal })
   if (!author || data.author !== author || !Array.isArray(data.keys)) throw new Error('Unexpected signing key list')
   return Promise.all(data.keys.map(checkedSigningKey))
 }
 
-export async function labelSigningKey({ baseURL, author, signal, name, format, public_key }) {
+export async function labelSigningKey({ baseURL, expectedAccount, author, signal, name, format, public_key }) {
   const id = await signingKeyID(format, public_key)
   const label = name.trim()
   if (!author || !label) throw new Error('A device name is required')
   const key = await checkedSigningKey(await profileRequest(baseURL, ['signing-keys'], {
+    expectedAccount,
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
     body: JSON.stringify({ author, format, public_key, name: label })
   }))
@@ -258,16 +264,16 @@ export async function labelSigningKey({ baseURL, author, signal, name, format, p
   return key
 }
 
-export async function unlabelSigningKey({ baseURL, author, id, signal }) {
+export async function unlabelSigningKey({ baseURL, expectedAccount, author, id, signal }) {
   if (!/^key_[a-zA-Z0-9_-]{43}$/.test(id)) throw new Error('Invalid signing key ID')
   if (!author) throw new Error('Missing signing key owner')
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'signing-keys', id])
   url.searchParams.set('author', author)
-  await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { method: 'DELETE', signal })))
+  await readJSONResponse(await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'DELETE', signal })))
 }
 
-export async function fetchLoginDevices({ baseURL, author, tenant, signal }) {
-  const { devices } = await profileRequest(baseURL, ['devices'], { signal })
+export async function fetchLoginDevices({ baseURL, expectedAccount, author, tenant, signal }) {
+  const { devices } = await profileRequest(baseURL, ['devices'], { expectedAccount, signal })
   if (devices === null) return []
   if (!Array.isArray(devices)) throw new Error('Unexpected login device list')
   return Promise.all(devices.map(async device => {
@@ -278,16 +284,16 @@ export async function fetchLoginDevices({ baseURL, author, tenant, signal }) {
   }))
 }
 
-export async function revokeLoginDevice({ baseURL, id, signal }) {
+export async function revokeLoginDevice({ baseURL, expectedAccount, id, signal }) {
   if (!id) throw new Error('Device ID is required')
-  await profileRequest(baseURL, ['devices', id], { method: 'DELETE', signal })
+  await profileRequest(baseURL, ['devices', id], { expectedAccount, method: 'DELETE', signal })
 }
 
-export async function deletePasskey({ baseURL, passkeyID, signal }) {
+export async function deletePasskey({ baseURL, expectedAccount, passkeyID, signal }) {
   const selected = String(passkeyID || '').trim()
   if (!selected) throw new Error('passkey ID is required')
   const url = buildGatewayURL(baseURL, ['v1', 'profile', 'passkeys', selected])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { method: 'DELETE', signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, method: 'DELETE', signal }))
   await readJSONResponse(response)
 }
 
@@ -311,15 +317,16 @@ function validatePasskeyOptions(value) {
   return { ceremonyID: value.ceremony_id, publicKey: value.publicKey }
 }
 
-export async function fetchAccountProfile({ baseURL, signal }) {
+export async function fetchAccountProfile({ baseURL, expectedAccount, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile'])
-  const response = await fetch(url, gatewayRequestOptions(url, '', { signal }))
+  const response = await fetch(url, gatewayRequestOptions(url, '', { expectedAccount, signal }))
   return validateAccountUser((await readJSONResponse(response)).user)
 }
 
-export async function updateAccountProfile({ baseURL, displayName, signal }) {
+export async function updateAccountProfile({ baseURL, expectedAccount, displayName, signal }) {
   const url = buildGatewayURL(baseURL, ['v1', 'profile'])
   const response = await fetch(url, gatewayRequestOptions(url, '', {
+    expectedAccount,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ display_name: String(displayName || '').trim() }),
@@ -373,9 +380,9 @@ export async function updateAdminUserTier({ baseURL, userID, tier, signal }) {
   return validateAccountUser((await readJSONResponse(response)).user)
 }
 
-export async function fetchBuckets({ baseURL, apiKey, signal }) {
+export async function fetchBuckets({ baseURL, apiKey, expectedAccount, signal }) {
 	const url = buildGatewayURL(baseURL, ['v1', 'buckets'])
-	const response = await fetch(url, gatewayRequestOptions(url, apiKey, { signal }))
+	const response = await fetch(url, gatewayRequestOptions(url, apiKey, { expectedAccount, signal }))
 	const payload = await readJSONResponse(response)
 	if (!Array.isArray(payload.buckets)) throw new Error('gateway did not return a Bucket list')
 	const buckets = payload.buckets.map(validateBucketView)
@@ -729,7 +736,9 @@ function validateBucketView(value) {
 	}
 	if (value.encryption !== undefined && !['','e2ee'].includes(value.encryption)) throw new Error('Unknown Bucket encryption mode')
 	const bucket = {
+    ...sharedIdentity(value),
 		...(value.encryption ? {encryption:value.encryption} : {}),
+		...(value.inline_raw === true && !value.encryption ? { inline_raw: true } : {}),
 		...(value.atomic_transactions === true && !value.encryption ? { atomic_transactions: true } : {}),
 		...(value.graph_snapshot === true && !value.encryption ? { graph_snapshot: true,
 			...(value.open_snapshot === true ? { open_snapshot: true } : {}) } : {}),
@@ -768,12 +777,18 @@ function normalizeBucketQuota(value) {
 
 // Only retry calls with a stable transaction/push ID. Read the body here so
 // losing the response after a successful commit reuses the exact signed bytes.
-async function sendIdempotentWrite(url, options) {
+async function sendIdempotentWrite(url, options, beforeDelivery) {
 	const { signal } = options
 	const small = options.body.length <= 64 * 1024
 	const transient = [408, 502, 503, 504]
 	for (let attempt = 0; ; attempt++) {
 		signal?.throwIfAborted()
+		// Check revocable permissions after any backoff. A failed check must
+		// never be treated as a network failure that warrants another POST.
+		if (beforeDelivery) {
+			await beforeDelivery(signal)
+			signal?.throwIfAborted()
+		}
 		// Don't spend the entire file-upload budget on a stalled small delta
 		// or push. A timeout is not a rejection: replay the exact same ID.
 		const deadline = small ? AbortSignal.timeout(attempt ? 15000 : 6000) : null
@@ -802,6 +817,9 @@ async function sendIdempotentWrite(url, options) {
 }
 
 export async function pushBucketRoot({
+	expectedAccount,
+	beforePush,
+	beforeDelivery,
 	transaction,
 	transactionAuthor,
 	kms,
@@ -870,14 +888,18 @@ export async function pushBucketRoot({
 	}
 	if (retryState) Object.assign(retryState, { binding, signed })
 	const push = { ...request, signed_commit: signed }
+	// A one-shot approval may journal the signed commit. Transport retries
+	// must replay the same request without consuming that approval twice.
+	if (beforePush) await beforePush(signed)
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
+		expectedAccount,
 		method: 'POST', headers: {
 			...writeHeaders('application/json', bucketID, transaction?.layout),
 			...(transaction ? { Prefer: 'return=minimal' } : {}),
 			'X-Malt-Device-Name': browserDeviceName()
 		},
 		body: JSON.stringify(transaction ? { cas: transaction.cas, update: transaction.update, push } : push), signal
-	}))
+	}), beforeDelivery)
 	let payload
 	try {
 		payload = JSON.parse(text)
@@ -1484,6 +1506,7 @@ function sameBucketScope(left, right) {
 
 export async function uploadUnixFSPayloads({
 	inline = false,
+	inlineRaw = false,
 	baseURL,
 	bucketID,
 	contentCache,
@@ -1512,11 +1535,13 @@ export async function uploadUnixFSPayloads({
 		return Promise.all(selectedFiles.map(async ({ path, file }) => {
 			signal?.throwIfAborted()
 			const inlineBytes = new Uint8Array(await file.arrayBuffer())
-			const payloadCID = CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
+			const payloadCID = inlineRawTarget(inlineBytes, inlineRaw) ??
+				CID.createV1(0x55, await sha256.digest(inlineBytes)).toString()
 			return Object.freeze({ path, payloadCID, inlineBytes })
 		}))
 	}
 	const uploaded = await uploadPayloadFiles({
+		inlineRaw,
 		baseURL,
 		bucketID,
 		remember: contentCache?.captureUploads({ baseURL, bucketID }),
@@ -1531,6 +1556,7 @@ export async function uploadUnixFSPayloads({
 }
 
 export async function uploadUnixFSFiles({
+	inlineRaw = false,
 	baseURL,
 	root,
 	files,
@@ -1592,6 +1618,7 @@ export async function uploadUnixFSFiles({
 	)
 	const payloadsPromise = stopOnFailure((async () => {
 		const payloads = await uploadPayloadFiles({
+			inlineRaw,
 			baseURL,
 			bucketID,
 			layout,
@@ -1669,6 +1696,8 @@ export class UnixFSWriteConflict extends Error {
 }
 
 export async function materializeUnixFSWriteIntents({
+	expectedAccount,
+	inlineRaw = false,
 	commitTransaction,
 	baseURL,
 	root,
@@ -1686,6 +1715,19 @@ export async function materializeUnixFSWriteIntents({
 }) {
 	const selectedLayout = normalizeUnixFSLayout(layout)
 	const selectedIntents = Array.from(intents || []).map(normalizeUnixFSWriteIntent)
+	// Recheck live support at the queue boundary. Atomic inlineBytes are
+	// transaction staging buffers, independent of the Map representation.
+	const inlineBlocks = new Map()
+	for (const { payloadCID, inlineBytes } of selectedIntents) {
+		if (!payloadCID) continue
+		if (inlineRawBytes(payloadCID)) {
+			if (inlineRaw !== true) throw new Error('Bucket does not support inline files')
+			if (inlineBytes && inlineRawTarget(inlineBytes, true) !== payloadCID)
+				throw new Error('Inline file changed after queueing')
+		} else if (inlineBytes) {
+			inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
+		}
+	}
 	if (selectedIntents.length === 0) throw new Error('at least one queued write intent is required')
 	const incremental = String(root || '').trim()
 		? await loadIncrementalTree({
@@ -1734,11 +1776,8 @@ export async function materializeUnixFSWriteIntents({
 			throw new Error(`unsupported queued write intent ${JSON.stringify(intent.kind)}`)
 		}
 	}
-	const inlineBlocks = new Map()
-	for (const { payloadCID, inlineBytes } of selectedIntents) {
-		if (inlineBytes) inlineBlocks.set(payloadCID, { cid: payloadCID, codec: 0x55, bytes: inlineBytes })
-	}
 	const materialized = await materializeUnixFSTree({
+		expectedAccount,
 		commitTransaction,
 		inlineBlocks,
 		baseURL,
@@ -1950,6 +1989,7 @@ export async function resolveUnixFSPathType({
 
 
 async function uploadPayloadFiles({
+	inlineRaw,
 	baseURL,
 	bucketID,
 	remember,
@@ -1999,7 +2039,7 @@ async function uploadPayloadFiles({
 		})
 		for (const [index, cid] of cids.entries()) {
 			remember?.(cid, batch[index].bytes)
-			uploaded.push({ path: batch[index].path, payloadCID: cid })
+			uploaded[batch[index].index] = { path: batch[index].path, payloadCID: cid }
 		}
 	}
 
@@ -2024,6 +2064,11 @@ async function uploadPayloadFiles({
 		onPhase?.({ phase: 'reading-file', kind: 'file', ...progress })
 		const bytes = new Uint8Array(await item.file.arrayBuffer())
 		onProgress?.(progress)
+		const target = inlineRawTarget(bytes, inlineRaw)
+		if (target) {
+			uploaded[index] = { path: item.path, payloadCID: target }
+			continue
+		}
 		if (bytes.byteLength > maxCASPutBatchDecodedBytes) {
 			throw new Error(`upload file ${JSON.stringify(item.path)} exceeds 64 MiB`)
 		}
@@ -2055,9 +2100,10 @@ function writeHeaders(contentType, bucketID, layout) {
 	return headers
 }
 
-async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal }) {
 	if (blocks.length === 1) {
 		return [await putPayloadBlock({
+			expectedAccount,
 			baseURL,
 			bucketID,
 			layout,
@@ -2067,10 +2113,10 @@ async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, sig
 			signal
 		})]
 	}
-	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal })
+	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal })
 }
 
-async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, expectedAccount, signal }) {
   const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 	const url = buildCASURL(baseURL, '', bucketID)
   url.searchParams.set('codec', String(codec))
@@ -2079,7 +2125,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout,
   const digestPromise = sha256.digest(body)
   const [response, digest] = await Promise.all([
     fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
-      method: 'POST',
+      expectedAccount, method: 'POST',
 			headers: writeHeaders('application/octet-stream', bucketID, layout),
       body,
       signal
@@ -2094,7 +2140,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout,
   return expected
 }
 
-async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal }) {
 	if (blocks.length < 2 || blocks.length > maxCASPutBatchBlocks) {
 		throw new Error('CAS put batch must contain 2 to 4096 blocks')
 	}
@@ -2113,7 +2159,7 @@ async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey,
 	})
 	const [response, digests] = await Promise.all([
 		fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
-			method: 'POST',
+			expectedAccount, method: 'POST',
 			headers: writeHeaders('application/json', bucketID, layout),
 			body,
 			signal
@@ -2478,11 +2524,11 @@ function authenticationUpdate(result, changes, digest) {
  return { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
 }
 
-export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
+export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, expectedAccount, result, changes, digest, signal }) {
  const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
  const request = authenticationUpdate(result, changes, digest)
  const { response, text } = await sendIdempotentWrite(endpoint, gatewayRequestOptions(endpoint, apiKey, {
-  method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
+  expectedAccount, method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
  }))
  return { endpoint, status: response.status, receipt: parseJSONResponse(response, text) }
 }
@@ -2569,6 +2615,7 @@ export async function preloadUnixFSWriterSession({
 }
 
 async function materializeUnixFSTree({
+	expectedAccount,
 	commitTransaction,
 	inlineBlocks = new Map(),
 	baseURL,
@@ -2593,7 +2640,7 @@ async function materializeUnixFSTree({
 				return blocks.map(block => block.cid)
 			}
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
-			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
+			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, expectedAccount, blocks, signal })
 			confirmed.forEach((cid, i) => remember?.(cid, blocks[i].bytes))
 			return confirmed
 		}
@@ -2635,11 +2682,11 @@ async function materializeUnixFSTree({
 				}
 				if (end === start) throw new Error('CAS block exceeds 64 MiB')
 				const group = blocks.slice(start, end)
-				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks: group, signal })
+				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, expectedAccount, blocks: group, signal })
 				for (const { cid, bytes } of group) remember?.(cid, bytes)
 				start = end
 			}
-			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal })
+			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, expectedAccount, result, changes, digest, signal })
 		},
 		onPhase
 	})
@@ -2871,11 +2918,17 @@ function gatewayHeaders(apiKey, values = {}) {
 
 function gatewayRequestOptions(url, apiKey, options = {}) {
 	const token = String(apiKey || '').trim()
-	const { headers = {}, ...rest } = options
-	if (token) assertSecureCredentialURL(url)
+	const { headers = {}, expectedAccount, ...rest } = options
+  const boundHeaders = gatewayHeaders(token, headers)
+  if (expectedAccount !== undefined) {
+    if (token || typeof expectedAccount !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(expectedAccount))
+      throw new Error('Invalid account binding')
+    boundHeaders['X-Malt-Expected-Account'] = expectedAccount
+  }
+  if (token) assertSecureCredentialURL(url)
   return {
 		...rest,
-		headers: gatewayHeaders(token, headers),
+		headers: boundHeaders,
     credentials: token ? 'omit' : 'include',
     redirect: 'error',
     cache: 'no-store'

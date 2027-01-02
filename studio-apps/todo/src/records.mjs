@@ -26,7 +26,8 @@ function writeTickets(tickets, docs) {
 
 function readTickets(records) {
   const tickets = []
-  const paths = Object.keys(records).filter(p => p.startsWith('tickets/')).sort()
+  const paths = Object.keys(records).filter(p => p.startsWith('tickets/'))
+    .sort((a,b) => Number(a.slice(8,-5)) - Number(b.slice(8,-5)))
   for (const [i,path] of paths.entries()) {
     if (path !== 'tickets/' + i + '.json' || !Array.isArray(records[path])) throw new Error('历史小票分页无效。')
     for (const item of records[path]) {

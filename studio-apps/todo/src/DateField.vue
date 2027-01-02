@@ -1,4 +1,5 @@
 <script setup>
+import { useTaskText, useTaskDate } from './task-text.mjs'
 import { computed, nextTick, ref } from 'vue'
 import { dayKey, shift } from './planner.mjs'
 import { validDay } from './model.mjs'
@@ -6,6 +7,8 @@ import { calendarPeriod, shiftMonth } from './schedule.mjs'
 import PickerPanel from './PickerPanel.vue'
 import TodoIcon from './TodoIcon.vue'
 
+const tr = useTaskText()
+const format = useTaskDate()
 const props = defineProps({ label:String, optional:Boolean, compact:Boolean, absolute:Boolean, today:String })
 const date = defineModel()
 const anchor = ref()
@@ -18,14 +21,13 @@ const months = ref(false)
 const month = computed(()=>calendarPeriod(cursor.value,'month'))
 const days = computed(()=>Array.from({length:month.value.count},(_,i)=>shift(month.value.first,i)))
 const shortcuts = computed(()=>[
-  ['今天',today.value],['明天',shift(today.value,1)],['下周一',shift(calendarPeriod(today.value,'week').first,7)]
+  [tr('今天'),today.value],[tr('明天'),shift(today.value,1)],[tr('下周一'),shift(calendarPeriod(today.value,'week').first,7)]
 ])
 const text = computed(()=>{
-  if (!date.value) return '选择日期'
-  if (!props.absolute && date.value===today.value) return '今天'
-  if (!props.absolute && date.value===shift(today.value,1)) return '明天'
-  const [year,m,d] = date.value.split('-')
-  return (year===today.value.slice(0,4) ? '' : year+'年')+Number(m)+'月'+Number(d)+'日'
+  if (!date.value) return tr('选择日期')
+  if (!props.absolute && date.value===today.value) return tr('今天')
+  if (!props.absolute && date.value===shift(today.value,1)) return tr('明天')
+  return format(date.value, { year:date.value.slice(0,4) === today.value.slice(0,4) ? undefined : 'numeric', month:'short', day:'numeric' })
 })
 function show() {
   current.value=dayKey(new Date())
@@ -66,7 +68,7 @@ defineExpose({ show })
 <template>
   <div class="picker-field">
     <span v-if="!compact">{{ label }}</span>
-    <button ref="anchor" type="button" :aria-label="label+'，'+text" :title="date || label"
+    <button ref="anchor" type="button" :aria-label="label+' · '+text" :title="date || label"
       aria-haspopup="dialog" :aria-expanded="open" class="picker-value" :class="{compact}" @click="show">
       <TodoIcon name="calendar" :size="16" /><span>{{ text }}</span>
     </button>
@@ -76,25 +78,25 @@ defineExpose({ show })
       </div>
       <div class="month-switch">
         <button class="month-title" :aria-expanded="months" @click="months=!months">
-          {{ cursor.slice(0,4) }} 年 {{ months ? '' : Number(cursor.slice(5,7))+' 月' }}
+          {{ format(cursor, {year:'numeric', month:months ? undefined : 'long'}) }}
           <TodoIcon name="down" :size="14" />
         </button>
-        <button :aria-label="months ? '上一年' : '上个月'" @click="step(-1)"><TodoIcon name="down" :size="17" /></button>
-        <button :aria-label="months ? '下一年' : '下个月'" @click="step(1)"><TodoIcon name="down" :size="17" /></button>
+        <button :aria-label="months ? tr('上一年') : tr('上个月')" @click="step(-1)"><TodoIcon name="down" :size="17" /></button>
+        <button :aria-label="months ? tr('下一年') : tr('下个月')" @click="step(1)"><TodoIcon name="down" :size="17" /></button>
       </div>
       <div v-if="months" class="date-months">
         <button v-for="m in 12" :key="m" :aria-pressed="m===Number(cursor.slice(5,7))"
-          @click="selectMonth(m)">{{ m }} 月</button>
+          @click="selectMonth(m)">{{ format('2024-'+String(m).padStart(2,'0')+'-01',{month:'short'}) }}</button>
       </div>
       <div v-else ref="grid" class="date-days" @keydown="navigate">
-        <span v-for="d in '一二三四五六日'" :key="d">{{ d }}</span>
+        <span v-for="d in 7" :key="d">{{ format('2024-01-0'+d,{weekday:'short'}) }}</span>
         <button v-for="(d,i) in days" :key="d" :style="{gridColumnStart:i ? undefined : month.offset+1}"
           :aria-label="d" :aria-current="d===today ? 'date' : undefined" :aria-pressed="d===date"
           :tabindex="cursor===d ? 0 : -1" @focus="cursor=d" @click="select(d)">{{ Number(d.slice(8)) }}</button>
       </div>
       <div v-if="optional" class="picker-foot">
-        <button class="clear-value" @click="select('')">清除日期</button>
-        <button @click="open=false">取消</button>
+        <button class="clear-value" @click="select('')">{{ tr('清除日期') }}</button>
+        <button @click="open=false">{{ tr('取消') }}</button>
       </div>
     </PickerPanel>
   </div>

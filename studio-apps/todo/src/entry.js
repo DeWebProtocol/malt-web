@@ -2,12 +2,14 @@ import { createApp, h, shallowRef, ref } from 'vue'
 import { studio } from '@dewebprotocol/studio-sdk'
 import TodoApp from './TodoApp.vue'
 import { validateTodo } from './model.mjs'
-import { readTodo, todoChanges } from './records.mjs'
+import { readSnapshot, hintPath } from './snapshot.mjs'
+import { todoChanges } from './records.mjs'
 import { sampleTodo } from './sample.mjs'
+import { errorKey, taskLabel } from './task-text.mjs'
+import { navigation } from './navigation.mjs'
 
 const preview = window.parent === window
 const storageKey = 'malt.todo.preview'
-const hintPath = 'ui/tree-drag.json'
 let hintSeen = false
 let hintStored = false
 function markTreeHintSeen() {
@@ -22,7 +24,15 @@ const busy = ref(false)
 const name = ref('产品发布')
 const status = ref('')
 const error = ref('')
-let loadedRoot
+const baseId = ref('')
+const preferred = navigator.language.split('-')[0]
+const locale = ref(navigation(preferred === 'zh' ? 'zh-CN' : preferred).lang)
+const tr = key => taskLabel(locale.value,key)
+document.documentElement.lang = locale.value
+const foregroundNotifications = ref(false)
+const notify = text => preview ? Promise.resolve(false) : studio.notify(text)
+const loadedRoot = ref('')
+let lastSnapshot
 
 function local(state) {
   try {
@@ -33,7 +43,7 @@ function local(state) {
   }
 }
 
-async function save(next) {
+async function save(next, base) {
   if (!writable.value || busy.value) throw new Error('当前无法保存，请稍后重试。')
   if (preview) {
     state.value = next
@@ -44,7 +54,12 @@ async function save(next) {
   // The sandbox has no localStorage. Remember the hint with the next real
   // change, without creating a Bucket revision for a read-only visit.
   if (changes.length && hintSeen && !hintStored) changes.push({ path:hintPath, value:true })
-  if (changes.length) await studio.data.commit(changes)
+  if (changes.length) {
+    try { await studio.data.commit(changes, base) }
+    catch (err) {
+      throw Object.assign(new Error(errorKey(err,'保存失败。')), { code:err?.code })
+    }
+  }
 }
 
 if (preview) {
@@ -56,42 +71,49 @@ if (preview) {
   } catch {
     status.value = '无法读取本地预览记录'
   }
-  state.value ??= sampleTodo()
+  state.value ??= sampleTodo(tr)
 } else {
   studio.subscribe(async snapshot => {
+    lastSnapshot = snapshot
     name.value = snapshot.name
-    writable.value = snapshot.writable
+    locale.value = navigation(snapshot.locale).lang
+    document.documentElement.lang = locale.value
+    foregroundNotifications.value = snapshot.foregroundNotifications
+    writable.value = snapshot.writable && Boolean(snapshot.baseId)
     status.value = snapshot.status
-    if (snapshot.root === loadedRoot) {
+    if (snapshot.root === loadedRoot.value) {
+      baseId.value = snapshot.baseId
       busy.value = snapshot.busy
       return
     }
     // Never flush a queued edit against the old records at a new SDK root.
     busy.value = true
-    loadedRoot = snapshot.root
     try {
-      const { items } = await studio.data.list('', { limit: 512 })
-      if (loadedRoot !== snapshot.root) return
-      const records = Object.fromEntries(items.map(({ path, value }) => [path, value]))
-      hintStored = Object.hasOwn(records, hintPath)
+      const current = await readSnapshot(studio.data, snapshot.root)
+      if (lastSnapshot !== snapshot) return
+      loadedRoot.value = snapshot.root
+      baseId.value = snapshot.baseId
+      hintStored = current.hint
       hintSeen ||= hintStored
-      state.value = readTodo(records)
+      state.value = current.state
       error.value = ''
     } catch (err) {
-      if (loadedRoot !== snapshot.root) return
+      if (lastSnapshot !== snapshot) return
+      loadedRoot.value = baseId.value = ''
       state.value = null
-      error.value = '无法打开任务。' + err.message
+      error.value = errorKey(err,'无法打开任务。请检查数据版本和读取权限。')
       studio.setEditing(false)
     } finally {
-      if (loadedRoot === snapshot.root) busy.value = snapshot.busy
+      if (lastSnapshot === snapshot) busy.value = snapshot.busy
     }
   })
 }
 
 createApp({
   render: () => state.value ? h(TodoApp, {
-    state: state.value, name: name.value, preview,
-    writable: writable.value, busy: busy.value, status: error.value || status.value,
-    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing: studio.setEditing
-  }) : h('p', { role: error.value ? 'alert' : 'status' }, error.value || '正在连接 Studio…')
+    locale: locale.value, notify, foregroundNotifications: foregroundNotifications.value,
+    state: state.value, root: loadedRoot.value, baseId: baseId.value, name: preview ? tr(name.value) : name.value, preview,
+    writable: writable.value, busy: busy.value, status: preview ? tr(status.value) : status.value,
+    save, treeHintSeen:hintSeen, onTreeHint:markTreeHintSeen, onEditing:studio.setEditing
+  }) : h('p', { role: error.value ? 'alert' : 'status' }, tr(error.value || '正在连接 Studio…'))
 }).mount('#app')

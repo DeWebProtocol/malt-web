@@ -48,6 +48,10 @@ export function createPublication(state, actions, lifetime) {
     writeActivityPending
   } = state
 
+  // Keep host policy outside writer inputs and signatures. The queue retains
+  // the same immutable base object through a failed batch and manual retry.
+  const publicationChecks = new WeakMap()
+
   function newWriteID() {
     if (typeof globalThis.crypto?.randomUUID === 'function') {
       return globalThis.crypto.randomUUID()
@@ -98,21 +102,28 @@ export function createPublication(state, actions, lifetime) {
     const scope = createBucketScope(uploadContext?.scope || {})
     await actions.requireSession('write', scope)
     assertBucketScope({ scope }, actions.currentBucketScope())
+    uploadContext.guard?.()
     const base = queuedIntentBase(uploadContext)
     const queued = Array.from(intents || [], (intent) => ({
       ...intent,
       id: String(intent?.id || newWriteID()),
       base
     }))
-    updateQueuedWriteIntentCount(
+    const queue = updateQueuedWriteIntentCount(
       appendBucketWriteIntents(writeQueues, scope, queued, { atomic: uploadContext.atomic })
     )
-    uploadStatus.value = `Queued ${queued.length} change${queued.length === 1 ? '' : 's'} for the next root transaction.`
+    if (uploadContext.atomic && uploadContext.publicationCheck) {
+      publicationChecks.set(queue.intents.at(-queued.length).base, uploadContext.publicationCheck)
+    }
+    uploadStatus.value = {
+      key: queued.length === 1 ? 'Queued {count} change for the next root transaction.' : 'Queued {count} changes for the next root transaction.',
+      values: { count: queued.length }
+    }
     scheduleBucketWriteIntentDrain(scope)
     return queued
   }
 
-  function writeUploadContextForHead(scope, observed) {
+  function writeUploadContextForHead(scope, observed, publicationCheck) {
     assertBucketScope({ scope }, actions.currentBucketScope())
     assertBucketScope({ scope: bucketHeadScope.value }, scope)
     if (!observed || observed.bucket_id !== scope.bucketID) {
@@ -132,6 +143,7 @@ export function createPublication(state, actions, lifetime) {
         commit_id: String(observed.commit_id || ''),
         root: String(observed.root || ''),
         revision: Number(observed.revision || 0),
+        publicationCheck,
         scope
       })
     })
@@ -182,14 +194,17 @@ export function createPublication(state, actions, lifetime) {
           root: baseRoot,
           commit_id: commitID,
           revision
-        })
+        }, publicationChecks.get(queue.active.base))
         const selectedIDs = new Set(queue.active.intentIDs)
         const intents = queue.intents.filter((intent) => selectedIDs.has(intent.id))
         if (intents.length !== selectedIDs.size) {
           throw new Error('queued browser write transaction lost one or more intents')
         }
 
-        writeTransactionStatus.value = `Preparing ${intents.length} queued change${intents.length === 1 ? '' : 's'}…`
+        writeTransactionStatus.value = {
+          key: intents.length === 1 ? 'Preparing {count} queued change…' : 'Preparing {count} queued changes…',
+          values: { count: intents.length }
+        }
         const transaction = await actions.withDaemonTimeout(
           `materialize ${intents.length} queued change${intents.length === 1 ? '' : 's'}`,
           async (signal) => {
@@ -239,9 +254,11 @@ export function createPublication(state, actions, lifetime) {
           currentRoot: transaction.newRoot,
           writes: transaction.writes,
           writerBinding: operationWriterBinding,
-          successMessage: intents[0].atomicGroup ? '' : `Saved ${intents.length} change${intents.length === 1 ? '' : 's'}.`,
-          conflictMessage: (result) =>
-            `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`,
+          successMessage: intents[0].atomicGroup ? '' : {
+            key: intents.length === 1 ? 'Saved {count} change.' : 'Saved {count} changes.',
+            values: { count: intents.length }
+          },
+          conflictMessage: conflictNotice,
           localMessage: 'Computed a local queued candidate root.'
         })
       } catch (err) {
@@ -287,6 +304,13 @@ export function createPublication(state, actions, lifetime) {
     uploadStatus.value = 'Retry dismissed. Any changes already published to the Gateway are unchanged.'
   }
 
+  function conflictNotice(result) {
+    return {
+      key: 'Gateway preserved the queued transaction on {branch}. main was not overwritten.',
+      values: { branch: result.branch.name }
+    }
+  }
+
   async function retryPendingPush() {
     const pending = pendingPush.value
     if (!pending || !canWriteBucket.value || writeActivityPending.value || interactionBusy.value) return
@@ -304,7 +328,7 @@ export function createPublication(state, actions, lifetime) {
         selected: result.status !== 'branched'
       }
       if (result.status === 'branched') {
-        uploadStatus.value = `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`
+        uploadStatus.value = conflictNotice(result)
       } else {
         await actions.selectPublishedHead(result, pending.candidateRoot)
         actions.showTransientUploadSuccess('Changes saved.')
@@ -372,7 +396,7 @@ export function createPublication(state, actions, lifetime) {
           baseURL: scope.baseURL,
           bucketID: scope.bucketID,
           apiKey: apiKey.value,
-          transactionAuthor: identity.value?.principal_id,
+          transactionAuthor: selectedBucket.value?.principal_id ?? identity.value?.principal_id,
           signal: parentSignal ? AbortSignal.any([parentSignal, signal]) : signal
         }),
       uploadRequestTimeoutMs
@@ -434,6 +458,10 @@ export function createPublication(state, actions, lifetime) {
     const pending = Object.freeze({
       scope,
       provider: providerChoice.value,
+      ...(base.publicationCheck ? {
+        expectedAccount: base.publicationCheck.expectedAccount,
+        beforeDelivery: base.publicationCheck.beforeDelivery
+      } : {}),
       ...(mergePolicy ? { mergePolicy } : {}),
       retryState: {},
       paths: writes.map((item) => item.path),

@@ -55,6 +55,14 @@ Studio reuses available evidence and fetches a path proof when needed.
 
 ### Writing to a Bucket
 
+When an unencrypted Bucket explicitly advertises `inline_raw: true`, Studio
+can embed a complete file of 0–64 bytes directly in a terminal Map target.
+The identity CID contains the plaintext. A proof, including an absence
+proof for a nearby label, may disclose that content. Keep sensitive data
+out of these Buckets. Larger files, directory manifests and List chunks
+keep their usual storage paths. Inline files require no payload CAS read.
+A verified path or Writer binding is still required for every file.
+
 Each tab keeps its own pending changes in memory, grouped by account,
 Gateway and Bucket. Edits made against the same base can share a transaction.
 The Console uploads file data and directory manifests, validates the full

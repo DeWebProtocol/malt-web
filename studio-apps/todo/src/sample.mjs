@@ -1,12 +1,12 @@
 import { calendarDay, validateTodo } from './model.mjs'
 
-export function sampleTodo() {
+export function sampleTodo(tr = key => key) {
   const task = (id, title, listId, parentId, priority, day, completed = false) => ({
-    id, title, listId, parentId, priority, completed,
+    id, title:tr(title), listId, parentId, priority, completed,
     order: Number(id), description: '', dueDate: day == null ? null : calendarDay(day)
   })
   return validateTodo({
-    lists: [{ id: 'inbox', name: '收集箱' }, { id: 'release', name: '版本发布' }, { id: 'web', name: '官网' }],
+    lists: [{ id: 'inbox', name: '收集箱' }, { id: 'release', name: tr('版本发布') }, { id: 'web', name: tr('官网') }],
     tasks: [
       task('1', '发布 Studio 新版本', 'release', null, 2, 4),
       task('2', '完善登录流程', 'release', '1', 'inherit', 1),

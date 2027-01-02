@@ -205,6 +205,13 @@ describe('Studio releases', () => {
     }
     for (const key of Object.keys(scope)) expect(approvals.has({ ...scope, [key]: 'other' }, id)).toBe(false)
     expect(approvalIdentity({ source: 'embedded', sha256: oldDigest })).toBe(oldDigest)
+    const other = { ...scope, bucketID: 'two' }
+    approvals.grant(other, id)
+    approvals.grant(scope, oldDigest)
+    expect(createApprovals().revoke(scope)).toBe(true)
+    expect(approvals.has(scope, id)).toBe(false)
+    expect(approvals.has(scope, oldDigest)).toBe(false)
+    expect(approvals.has(other, id)).toBe(true)
   })
 })
 

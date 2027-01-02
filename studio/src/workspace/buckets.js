@@ -1,3 +1,5 @@
+import { sameMembership } from '../lib/shared-bucket.mjs'
+import { accountRequest } from '../lib/account-access.mjs'
 import { runInAction } from 'mobx'
 import { appIdentity, discoverApps, instanceLabel, instancesFor } from '../apps/instances.js'
 import { canDeleteBucket, canManageBucket, formatStorage } from '../lib/bucket-display.mjs'
@@ -103,6 +105,7 @@ export function createBuckets(state, actions, lifetime, effects) {
       }
       identity.value = nextIdentity
       activeProfile.value = `${nextIdentity.tenant_id}/${nextIdentity.principal_id}`
+      const previous = selectedBucket.value
       buckets.value = nextBuckets
       account.value = nextAccount
       const settingsBucket = nextBuckets.find((bucket) => bucket.id === bucketSettingsID.value)
@@ -117,7 +120,8 @@ export function createBuckets(state, actions, lifetime, effects) {
         bucketSettingsQuotaDraft.value = 0
       }
       const currentBucket = nextBuckets.find((bucket) => bucket.id === bucketID.value)
-      if (bucketID.value && (!currentBucket || !bucketCanOpen(currentBucket))) {
+      if (bucketID.value && (!currentBucket || !bucketCanOpen(currentBucket) ||
+          previous?.principal_id !== currentBucket.principal_id || previous?.tenant_id !== currentBucket.tenant_id)) {
         actions.resetBucketWorkspace()
         bucketPickerOpen.value = true
         bucketListNotice.value =
@@ -203,7 +207,7 @@ export function createBuckets(state, actions, lifetime, effects) {
         })
       )
       buckets.value = [...buckets.value, created].sort((left, right) => left.name.localeCompare(right.name))
-      bucketListNotice.value = `Created ${created.name}.`
+      bucketListNotice.value = { key: 'Created {name}.', values: { name: created.name } }
       closeBucketEditor()
       if (release) {
         await openBucketWorkspace(created, '', { history: 'push' })
@@ -255,10 +259,10 @@ export function createBuckets(state, actions, lifetime, effects) {
         actions.syncBrowserLocation('replace')
       }
       bucketListNotice.value = changeLayout
-        ? `Updated settings for ${updated.name}.`
+        ? { key: 'Updated settings for {name}.', values: { name: updated.name } }
         : updated.quota_bytes
-        ? `Updated ${updated.name} capacity to ${formatStorage(updated.quota_bytes)}.`
-        : `${updated.name} now uses the account quota without a separate limit.`
+        ? { key: 'Updated {name} capacity to {size}.', values: { name: updated.name, size: formatStorage(updated.quota_bytes) } }
+        : { key: '{name} now uses the account quota without a separate limit.', values: { name: updated.name } }
       closeBucketEditor()
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
@@ -303,7 +307,10 @@ export function createBuckets(state, actions, lifetime, effects) {
       if (wasSelected) actions.resetBucketWorkspace()
       else closeBucketEditor()
       bucketPickerOpen.value = true
-      bucketListNotice.value = `Deleted ${current.name}. Its immutable history is retained and account storage is not reclaimed automatically.`
+      bucketListNotice.value = {
+        key: 'Deleted {name}. Its immutable history is retained and account storage is not reclaimed automatically.',
+        values: { name: current.name }
+      }
       actions.syncBrowserLocation('replace')
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
@@ -335,7 +342,12 @@ export function createBuckets(state, actions, lifetime, effects) {
     state.showFiles.value = Boolean(options.files)
     if (!bucketCanOpen(selected) || selected.encryption)
       throw new Error('Open encrypted Buckets in MALT Extension.')
-    await actions.signingClient().ensure(selected.id)
+    if (selected.shared) {
+      const fresh = await accountRequest(['buckets', selected.id], AbortSignal.timeout(10000))
+      if (!sameMembership(selected, fresh) || !buckets.value.some(b => sameMembership(selected,b)))
+        throw new Error('Shared access changed. Refresh the list before opening.')
+    }
+    await actions.signingClient(selected).ensure(selected.id)
     accountPanel.value = ''
     bucketID.value = selected.id
     const scope = actions.currentBucketScope()

@@ -1,12 +1,12 @@
 {
   "name": "studio-counter",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "type": "module",
   "private": true,
   "scripts": {
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@dewebprotocol/studio-sdk": "file:../../vendor/dewebprotocol-studio-sdk-0.0.4.tgz"
+    "@dewebprotocol/studio-sdk": "file:../../vendor/dewebprotocol-studio-sdk-0.0.5.tgz"
   }
 }

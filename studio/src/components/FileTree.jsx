@@ -1,11 +1,15 @@
+import { explainProblem } from './Problem.jsx'
+import { useText, useLocale } from '../i18n.js'
 import React from 'react'
 import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import BucketIcon from './BucketIcon.jsx'
 export default observer(function FileTree({ model }) {
+  const t = useText()
+  const language = useLocale()
   return (
     <aside
-      aria-label="File tree"
+      aria-label={t('File tree')}
       id="file-tree"
       className={clsx('malt-app__sidebar', { 'tree-open': model.treeOpen })}
     >
@@ -14,8 +18,8 @@ export default observer(function FileTree({ model }) {
         <div>
           <strong>{model.selectedBucket.name}</strong>
           <small>
-            {model.localHead && model.canWriteBucket ? 'UnixFS' : 'Read only'}
-            {model.localHead ? ' · main' : ' · saved copy'}
+            {model.localHead && model.canWriteBucket ? 'UnixFS' : t('Read only')}
+            {model.localHead ? ' · main' : ' · ' + t('saved copy')}
           </small>
         </div>
       </div>
@@ -26,7 +30,7 @@ export default observer(function FileTree({ model }) {
           aria-busy={model.treeDirectoryLoading[''] ? 'true' : 'false'}
           disabled={model.interactionBusy}
           title={
-            model.treeDirectoryErrors[''] || (model.displayPath ? 'Show files at the Bucket root' : 'Bucket root')
+            explainProblem(model.treeDirectoryErrors[''], language).text || (model.displayPath ? t('Show files at the Bucket root') : t('Bucket root'))
           }
           onClick={model.openRootDirectory}
           className={clsx('malt-app__sidebar-root', {
@@ -39,7 +43,7 @@ export default observer(function FileTree({ model }) {
               <path d="M2 2.75C2 1.784 2.784 1 3.75 1h8.5C13.216 1 14 1.784 14 2.75v10.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25H6.5v-11Zm4.25 11h4.25a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25H8Z" />
             </svg>
           </span>
-          <strong>Files</strong>
+          <strong>{t('Files')}</strong>
           {model.treeDirectoryLoading[''] ? (
             <span aria-hidden="true" className="malt-app__tree-load-state">
               <svg viewBox="0 0 16 16" width="16" height="16" className="malt-app__tree-spinner">
@@ -65,19 +69,19 @@ export default observer(function FileTree({ model }) {
         {model.treeRows.length === 0 ? (
           <p className="malt-app__tree-empty">
             {model.treeDirectoryLoading[''] || model.directoryLoading || model.readStatus
-              ? 'Loading files…'
+              ? t('Loading files…')
               : model.treeDirectoryErrors[''] || model.pathValidation?.status === 'failed' || model.error
-                ? 'Unable to load files'
+                ? t('Unable to load files')
                 : model.root
-                  ? 'No files'
-                  : 'Empty Bucket'}
+                  ? t('No files')
+                  : t('Empty Bucket')}
           </p>
         ) : (
           model.treeRows.map((node) => (
             <div
               key={node.entry.path}
               aria-busy={model.treeDirectoryLoading[node.entry.path] ? 'true' : 'false'}
-              title={model.treeDirectoryErrors[node.entry.path] || undefined}
+              title={explainProblem(model.treeDirectoryErrors[node.entry.path], language).text || undefined}
               style={model.treeRowStyle(node.depth)}
               className={clsx('malt-app__tree-row', {
                 'is-active': node.entry.path === model.displayPath,
@@ -93,12 +97,12 @@ export default observer(function FileTree({ model }) {
                   disabled={model.interactionBusy}
                   aria-label={
                     model.treeDirectoryLoading[node.entry.path]
-                      ? `Loading ${node.entry.name}`
+                      ? t('Loading {name}', { name: node.entry.name })
                       : model.treeDirectoryErrors[node.entry.path]
-                        ? `Retry loading ${node.entry.name}`
+                        ? t('Retry loading {name}', { name: node.entry.name })
                         : node.expanded
-                          ? 'Collapse folder'
-                          : 'Expand folder'
+                          ? t('Collapse folder')
+                          : t('Expand folder')
                   }
                   className="malt-app__tree-toggle"
                   onClick={(event) => {

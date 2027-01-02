@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React from 'react'
 import ProofPanel from './ProofPanel.jsx'
 import clsx from 'clsx'
@@ -5,11 +6,12 @@ import { observer } from 'mobx-react-lite'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 export default observer(function Directory({ model }) {
+  const t = useText()
   const loading = model.directoryLoading || (model.readStatus && !model.entries.length)
   return (
     <div className={clsx('malt-app__browser-layout', { expanded: model.proofOpen })}>
       <section
-        aria-label="File browser"
+        aria-label={t('File browser')}
         aria-busy={Boolean(model.writeActivityPending || model.directoryLoading || model.readStatus)}
         className={clsx('malt-app__browser malt-app__file-list', {
           'is-write-locked': model.writeActivityPending
@@ -18,49 +20,49 @@ export default observer(function Directory({ model }) {
         {loading ? (
           <div className="malt-app__empty empty-folder" role="status">
             <span aria-hidden="true" className="malt-app__write-spinner" />
-            <strong>{model.readStatus || 'Loading files…'}</strong>
+            <strong>{t(model.readStatus || 'Loading files…')}</strong>
           </div>
         ) : null}
         <div hidden={Boolean(loading)} inert={model.writeActivityPending} className="malt-app__file-list-content">
           {model.entries.length ? (
             <div aria-hidden="true" className="item-heading">
               <span>
-                {'Name · '}
+                {t('Name') + ' · '}
                 {model.visibleEntries.length}
               </span>
-              <span>Type</span>
-              <span>Size</span>
+              <span>{t('Type')}</span>
+              <span>{t('Size')}</span>
               <span />
             </div>
           ) : null}
           {model.entries.length && !model.visibleEntries.length ? (
             <div className="malt-app__empty">
-              {' No matching files or folders. '}
+              {' ' + t('No matching files or folders.') + ' '}
               <button
                 type="button"
                 onClick={(event) => {
                   model.fileQuery = ''
                 }}
               >
-                Clear filter
+                {t('Clear filter')}
               </button>
             </div>
           ) : null}
           {!loading && model.entries.length === 0 && !model.error && model.pathValidation?.status !== 'failed' ? (
             <div className="malt-app__empty empty-folder">
               <BucketIcon />
-              <strong>{model.root ? 'This folder is empty' : 'This Bucket is empty'}</strong>
+              <strong>{model.root ? t('This folder is empty') : t('This Bucket is empty')}</strong>
               {model.localHead && model.canWriteBucket ? (
                 <span>
                   {model.root
-                    ? 'No entries yet. Upload files or create a folder.'
-                    : 'Drop files to add them to this Bucket'}
+                    ? t('No entries yet. Upload files or create a folder.')
+                    : t('Drop files to add them to this Bucket')}
                 </span>
               ) : null}
               {model.canInstallApp ? (
                 <button type="button" onClick={model.openAppInstaller}>
                   <ConsoleIcon name="grid" />
-                  Install app
+                  {t('Install app')}
                 </button>
               ) : null}
             </div>
@@ -70,7 +72,7 @@ export default observer(function Directory({ model }) {
               <button
                 type="button"
                 disabled={model.navigationBusy}
-                title="Parent directory"
+                title={t('Parent directory')}
                 onClick={model.openParentDirectory}
                 className="malt-app__name"
               >
@@ -91,7 +93,7 @@ export default observer(function Directory({ model }) {
               <button
                 type="button"
                 disabled={model.interactionBusy}
-                title={model.kindLabel(entry)}
+                title={t(model.kindLabel(entry))}
                 className="malt-app__name"
                 onClick={(event) => {
                   model.openEntry(entry)
@@ -127,14 +129,14 @@ export default observer(function Directory({ model }) {
                   })}
                 />
               </button>
-              <span className="malt-app__row-spacer">{model.fileType(entry)}</span>
+              <span className="malt-app__row-spacer">{t(model.fileType(entry))}</span>
               <span className="malt-app__size">{model.formatSize(entry.size) || '—'}</span>
               <span className="malt-app__row-menu">
                 <button
                   type="button"
                   disabled={model.interactionBusy}
                   aria-expanded={model.openMenuPath === entry.path}
-                  aria-label="Actions"
+                  aria-label={t('Actions')}
                   className="malt-app__more"
                   onClick={(event) => {
                     model.toggleEntryMenu(entry)
@@ -153,7 +155,7 @@ export default observer(function Directory({ model }) {
                           model.runEntryAction('open', entry)
                         }}
                       >
-                        {' Open '}
+                        {' ' + t('Open') + ' '}
                       </button>
                     ) : null}
                     {entry.kind === 'file' ? (
@@ -163,7 +165,7 @@ export default observer(function Directory({ model }) {
                           model.runEntryAction('download', entry)
                         }}
                       >
-                        {' Download '}
+                        {' ' + t('Download') + ' '}
                       </button>
                     ) : null}
                     <button
@@ -172,7 +174,7 @@ export default observer(function Directory({ model }) {
                         model.runEntryAction('proof', entry)
                       }}
                     >
-                      Proof
+                      {t('Proof')}
                     </button>
                     {model.localHead && model.canWriteBucket ? (
                       <button
@@ -182,7 +184,7 @@ export default observer(function Directory({ model }) {
                           model.runEntryAction('delete', entry)
                         }}
                       >
-                        {' Delete '}
+                        {' ' + t('Delete') + ' '}
                       </button>
                     ) : null}
                   </span>
@@ -196,9 +198,9 @@ export default observer(function Directory({ model }) {
             <div className="malt-app__write-overlay-card">
               <span aria-hidden="true" className="malt-app__write-spinner" />
               <div>
-                <strong>{model.writeOverlayTitle}</strong>
-                <span>{model.operationStatusMessage || 'Preparing the next root state…'}</span>
-                <small>New drops can still upload and wait for the next transaction.</small>
+                <strong>{t(model.writeOverlayTitle)}</strong>
+                <span>{t(model.operationStatusMessage || 'Preparing the next root state…')}</span>
+                <small>{t('New drops can still upload and wait for the next transaction.')}</small>
               </div>
             </div>
           </div>

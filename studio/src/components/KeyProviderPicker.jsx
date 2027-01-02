@@ -1,3 +1,4 @@
+import { useText } from '../i18n.js'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 
@@ -6,19 +7,20 @@ import { useModel } from '../state/store.js'
 import { createKeyProviderPickerModel } from './KeyProviderPickerModel.js'
 
 export default observer(function KeyProviderPicker(props) {
+  const t = useText()
   const model = useModel(createKeyProviderPickerModel, props)
   return (
     <>
-      <section data-keyproviderpicker="" aria-label="Key provider" className="providers malt-app__passkeys">
+      <section data-keyproviderpicker="" aria-label={t('Key provider')} className="providers malt-app__passkeys">
         <div data-keyproviderpicker="">
-          <h3 data-keyproviderpicker="">Key provider</h3>
+          <h3 data-keyproviderpicker="">{t('Key provider')}</h3>
           {model.managed ? (
             <p data-keyproviderpicker="">
-              {'Your host manages signing with '}
-              <strong data-keyproviderpicker="">{props.customName || 'a custom provider'}</strong>.
+              {t('Your host manages signing with')}{' '}
+              <strong data-keyproviderpicker="">{props.customName || t('a custom provider')}</strong>
             </p>
           ) : (
-            <p data-keyproviderpicker="">Choose where this browser keeps your signing keys.</p>
+            <p data-keyproviderpicker="">{t('Choose where this browser keeps your signing keys.')}</p>
           )}
         </div>
         {!model.managed ? (
@@ -28,9 +30,9 @@ export default observer(function KeyProviderPicker(props) {
                 <div data-keyproviderpicker="">
                   <strong data-keyproviderpicker="">MALT Extension</strong>{' '}
                   <span data-keyproviderpicker="" className="recommended">
-                    Recommended
+                    {t('Recommended')}
                   </span>
-                  <p data-keyproviderpicker="">Keep keys separate from the Console.</p>
+                  <p data-keyproviderpicker="">{t('Keep keys separate from the Console.')}</p>
                   <small data-keyproviderpicker="">
                     <a
                       data-keyproviderpicker=""
@@ -38,53 +40,53 @@ export default observer(function KeyProviderPicker(props) {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Installation guide
+                      {t('Installation guide')}
                     </a>
-                    {' · Developer preview · Load unpacked '}
+                    {' · '}{t('Developer preview')}{' · '}{t('Load unpacked')}
                   </small>
                 </div>
                 <button
                   data-keyproviderpicker=""
                   type="button"
-                  aria-label="Use MALT Extension"
+                  aria-label={t('Use MALT Extension')}
                   aria-pressed={props.modelValue === 'extension'}
                   disabled={props.disabled || props.modelValue === 'extension' || model.detection !== 'available'}
                   onClick={(event) => {
                     props.onUpdateModelValue('extension')
                   }}
                 >
-                  {props.modelValue === 'extension' ? 'Selected' : 'Use extension'}
+                  {t(props.modelValue === 'extension' ? 'Selected' : 'Use extension')}
                 </button>
               </div>
               <div data-keyproviderpicker="">
                 <div data-keyproviderpicker="">
-                  <strong data-keyproviderpicker="">Built-in provider</strong>
-                  <p data-keyproviderpicker="">Store keys in this browser. No installation needed.</p>
+                  <strong data-keyproviderpicker="">{t('Built-in provider')}</strong>
+                  <p data-keyproviderpicker="">{t('Store keys in this browser. No installation needed.')}</p>
                 </div>
                 <button
                   data-keyproviderpicker=""
                   type="button"
-                  aria-label="Use built-in provider"
+                  aria-label={t('Use built-in provider')}
                   aria-pressed={props.modelValue === 'builtin'}
                   disabled={props.disabled || props.modelValue === 'builtin'}
                   onClick={(event) => {
                     props.onUpdateModelValue('builtin')
                   }}
                 >
-                  {props.modelValue === 'builtin' ? 'Selected' : 'Use built-in'}
+                  {t(props.modelValue === 'builtin' ? 'Selected' : 'Use built-in')}
                 </button>
               </div>
             </div>
             <div data-keyproviderpicker="" className="availability">
               <span data-keyproviderpicker="" role="status">
                 {model.detection === 'checking' ? (
-                  <Fragment>Checking for MALT Extension…</Fragment>
+                  <Fragment>{t('Checking for MALT Extension…')}</Fragment>
                 ) : model.detection === 'available' ? (
-                  <Fragment>MALT Extension detected.</Fragment>
+                  <Fragment>{t('MALT Extension detected.')}</Fragment>
                 ) : model.detection === 'failed' ? (
-                  <Fragment>Could not reach MALT Extension.</Fragment>
+                  <Fragment>{t('Could not reach MALT Extension.')}</Fragment>
                 ) : (
-                  <Fragment>MALT Extension not detected.</Fragment>
+                  <Fragment>{t('MALT Extension not detected.')}</Fragment>
                 )}
               </span>
               <button
@@ -93,13 +95,11 @@ export default observer(function KeyProviderPicker(props) {
                 disabled={props.disabled || model.detection === 'checking'}
                 onClick={model.refresh}
               >
-                Check again
+                {t('Check again')}
               </button>
             </div>
             <p data-keyproviderpicker="">
-              {
-                ' Finish pending writes before switching. Each provider has its own keys and app permissions. Encrypted Buckets always open in MALT Extension, regardless of this choice. '
-              }
+              {t('Finish pending writes before switching. Each provider has its own keys and app permissions. Encrypted Buckets always open in MALT Extension, regardless of this choice.')}
             </p>
           </Fragment>
         ) : null}

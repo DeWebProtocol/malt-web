@@ -1,55 +1,61 @@
+import Problem from './Problem.jsx'
+import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
+import ResolveBucket from './ResolveBucket.jsx'
+import BucketPreferences from './BucketPreferences.jsx'
 import BucketCollection from './BucketCollection.jsx'
 import BucketIcon from './BucketIcon.jsx'
 import ConsoleIcon from './ConsoleIcon.jsx'
 
 const LayoutField = observer(function LayoutField({ model, editing = false }) {
+  const t = useText()
   const locked = editing && !model.canChangeBucketLayout(model.settingsBucket)
   const value = locked ? model.settingsBucket?.layout : model.bucketLayoutDraft
   return (
     <label>
-      Layout
+      {t('Layout')}
       <select
-        aria-label="Layout"
+        aria-label={t('Layout')}
         disabled={model.interactionBusy || locked}
         required
         value={value}
         onChange={(event) => { model.bucketLayoutDraft = event.currentTarget.value }}
       >
-        <option value={model.unixFSLayoutRootedV1}>Hierarchical</option>
-        <option value={model.unixFSLayoutFlatV1}>Flat</option>
+        <option value={model.unixFSLayoutRootedV1}>{t('Hierarchical')}</option>
+        <option value={model.unixFSLayoutFlatV1}>{t('Flat')}</option>
       </select>
       <small>
         {locked
-          ? 'Layout is locked. Only unused Buckets with no uploads or history can change layouts.'
+          ? t('Layout is locked. Only unused Buckets with no uploads or history can change layouts.')
           : value === model.unixFSLayoutRootedV1
-            ? 'Each folder stores its own files and subfolders.'
-            : 'One index stores the full path of every file and folder.'}
+            ? t('Each folder stores its own files and subfolders.')
+            : t('One index stores the full path of every file and folder.')}
       </small>
     </label>
   )
 })
 
 export default observer(function Buckets({ model }) {
+  const t = useText()
   return (
-    <section aria-label="Buckets" className="malt-app__settings malt-app__bucket-picker">
+    <section aria-label={t('Buckets')} className="malt-app__settings malt-app__bucket-picker">
       <div className="collection">
         <div className="collection-title">
           <h1>
-            {'Your Buckets '}
+            {t('Your Buckets')}{' '}
             <span>{model.buckets.length}</span>
           </h1>
           <div className="collection-actions">
             <button
               type="button"
-              title="Refresh list"
+              title={t('Refresh list')}
               disabled={model.interactionBusy}
               onClick={model.refreshBuckets}
               className="icon-tool"
             >
               <ConsoleIcon name="refresh" />
-              <span className="malt-app__sr-only">Refresh list</span>
+              <span className="malt-app__sr-only">{t('Refresh list')}</span>
             </button>
             <button
               type="button"
@@ -57,27 +63,27 @@ export default observer(function Buckets({ model }) {
               onClick={model.beginBucketCreate}
             >
               <ConsoleIcon name="plus" />
-              Create Bucket
+              {t('Create Bucket')}
             </button>
             <button type="button" disabled={model.interactionBusy} onClick={model.openAppStore}
               className="primary"
             >
               <ConsoleIcon name="grid" />
-              App Store
+              {t('App Store')}
             </button>
           </div>
         </div>
-        <div aria-label="Account storage summary" className="storage-band">
+        <div aria-label={t('Account storage summary')} className="storage-band">
           <span className="storage-icon">
             <ConsoleIcon name="disk" size={23} />
           </span>
           <div className="usage-copy">
-            <strong>Account storage</strong>
+            <strong>{t('Account storage')}</strong>
             <span>
-              {model.formatStorage(model.account?.used_bytes || 0)}
-              {' of '}
-              {model.formatStorage(model.account?.quota_bytes || 0)}
-              {' used'}
+              {t('{used} of {limit} used', {
+                used: model.formatStorage(model.account?.used_bytes || 0),
+                limit: model.formatStorage(model.account?.quota_bytes || 0)
+              })}
             </span>
           </div>
           <div aria-hidden="true" className="storage-track">
@@ -85,24 +91,26 @@ export default observer(function Buckets({ model }) {
           </div>
           <span className="usage-number">{Math.round(model.bucketUsagePercent(model.account))}%</span>
           <div className="plan-label">
-            <span>Plan</span>
+            <span>{t('Plan')}</span>
             <strong>{model.formatTier(model.account?.tier, model.account?.quota_bytes)}</strong>
             {model.isAdmin ? (
               <button type="button" disabled={model.interactionBusy} onClick={model.openConsole}>
-                Change plan
+                {t('Change plan')}
               </button>
             ) : null}
           </div>
         </div>
+        {model.account && <ResolveBucket key={model.account.id} account={model.account.id}
+          buckets={model.buckets.slice()} open={model.selectBucket} disabled={model.interactionBusy} />}
         {model.error && !model.bucketCreateOpen && !model.bucketSettingsID ? (
           <p role="alert" className="malt-app__error">
-            {model.error}
+            <Problem message={model.error} />
           </p>
         ) : null}
         {model.bucketCreateOpen || model.bucketSettingsID ? (
           <dialog
             ref={model.editorDialogRef}
-            aria-label={model.bucketCreateOpen ? 'Create Bucket' : 'Bucket settings'}
+            aria-label={t(model.bucketCreateOpen ? 'Create Bucket' : 'Bucket settings')}
             className="bucket-dialog"
             onCancel={(event) => {
               event.preventDefault()
@@ -112,7 +120,7 @@ export default observer(function Buckets({ model }) {
           >
             {model.error ? (
               <p role="alert" className="malt-app__error">
-                {model.error}
+                <Problem message={model.error} />
               </p>
             ) : null}
             {model.bucketCreateOpen ? (
@@ -124,14 +132,14 @@ export default observer(function Buckets({ model }) {
                 }}
               >
                 <div>
-                  <h3>Create Bucket</h3>
-                  <p>Buckets share your account storage by default. You can set a separate limit now or later.</p>
+                  <h3>{t('Create Bucket')}</h3>
+                  <p>{t('Buckets share your account storage by default. You can set a separate limit now or later.')}</p>
                 </div>
                 <label>
-                  {' Name '}
+                  {t('Name')}
                   <input
                     autoFocus
-                    placeholder="Bucket name"
+                    placeholder={t('Bucket name')}
                     disabled={model.interactionBusy}
                     maxLength="256"
                     required
@@ -142,7 +150,7 @@ export default observer(function Buckets({ model }) {
                   />
                 </label>
                 <label>
-                  {' Storage limit '}
+                  {t('Storage limit')}
                   <select
                     disabled={model.interactionBusy}
                     required
@@ -151,7 +159,7 @@ export default observer(function Buckets({ model }) {
                       model.bucketQuotaDraft = Number(event.currentTarget.value)
                     }}
                   >
-                    <option value={0}>Account quota only</option>
+                    <option value={0}>{t('Account quota only')}</option>
                     {model.bucketCapacityOptions.map((capacity) => (
                       <option key={capacity} value={capacity}>
                         {model.formatStorage(capacity)}
@@ -161,13 +169,16 @@ export default observer(function Buckets({ model }) {
                 </label>
                 <LayoutField model={model} />
                 <div className="malt-app__button-row">
-                  <button type="submit" disabled={model.interactionBusy}>Create</button>
+                  <button type="submit" disabled={model.interactionBusy}>{t('Create')}</button>
                   <button type="button" disabled={model.interactionBusy} onClick={model.closeBucketEditor}>
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 </div>
               </form>
             ) : null}
+            {model.settingsBucket?.role === 'owner' && model.account && model.bucketSettingsID && !model.bucketDeleteID &&
+              <BucketPreferences key={model.account.id + ':' + model.bucketSettingsID}
+                account={model.account.id} bucket={model.bucketSettingsID} />}
             {model.bucketSettingsID && !model.bucketDeleteID ? (
               <form
                 className="malt-app__bucket-editor"
@@ -177,13 +188,13 @@ export default observer(function Buckets({ model }) {
                 }}
               >
                 <div>
-                  <h3>Bucket settings</h3>
+                  <h3>{t('Bucket settings')}</h3>
                   <strong>{model.settingsBucket?.name}</strong>
                   <code>{model.bucketSettingsID}</code>
-                  <p>The account quota remains the overall storage limit across all Buckets.</p>
+                  <p>{t('The account quota remains the overall storage limit across all Buckets.')}</p>
                 </div>
                 <label>
-                  {' Storage limit '}
+                  {t('Storage limit')}
                   <select
                     disabled={model.interactionBusy || !model.canManageBucket(model.settingsBucket)}
                     required
@@ -192,7 +203,7 @@ export default observer(function Buckets({ model }) {
                       model.bucketSettingsQuotaDraft = Number(event.currentTarget.value)
                     }}
                   >
-                    <option value={0}>Account quota only</option>
+                    <option value={0}>{t('Account quota only')}</option>
                     {model.bucketCapacityChoices(model.settingsBucket).map((capacity) => (
                       <option key={capacity} value={capacity}>
                         {model.formatStorage(capacity)}
@@ -206,17 +217,17 @@ export default observer(function Buckets({ model }) {
                     type="submit"
                     disabled={model.interactionBusy || !model.canManageBucket(model.settingsBucket)}
                   >
-                    Save settings
+                    {t('Save settings')}
                   </button>
                   <button type="button" disabled={model.interactionBusy} onClick={model.closeBucketEditor}>
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 </div>
                 {model.canDeleteBucket(model.settingsBucket) ? (
                   <div className="malt-app__danger-zone">
                     <div>
-                      <strong>Delete Bucket</strong>
-                      <p>Access ends immediately. Immutable history and account storage charges are retained.</p>
+                      <strong>{t('Delete Bucket')}</strong>
+                      <p>{t('Access ends immediately. Immutable history and account storage charges are retained.')}</p>
                     </div>
                     <button
                       type="button"
@@ -226,7 +237,7 @@ export default observer(function Buckets({ model }) {
                         model.beginBucketDelete(model.settingsBucket)
                       }}
                     >
-                      {' Delete Bucket '}
+                      {t('Delete Bucket')}
                     </button>
                   </div>
                 ) : null}
@@ -258,13 +269,13 @@ export default observer(function Buckets({ model }) {
                 >
                   <div className="malt-app__folder-create-head">
                     <div className="malt-app__folder-create-title">
-                      <strong id="malt-delete-bucket-title">Delete Bucket?</strong>
-                      <span>This cannot be restored in Studio.</span>
+                      <strong id="malt-delete-bucket-title">{t('Delete Bucket?')}</strong>
+                      <span>{t('This cannot be restored in Studio.')}</span>
                     </div>
                     <button
                       type="button"
                       disabled={model.interactionBusy}
-                      aria-label="Close delete Bucket confirmation"
+                      aria-label={t('Close delete Bucket confirmation')}
                       onClick={model.cancelBucketDelete}
                       className="malt-app__folder-create-close"
                     >
@@ -272,15 +283,12 @@ export default observer(function Buckets({ model }) {
                     </button>
                   </div>
                   <p>
-                    {
-                      ' The Bucket will disappear from your list and become inaccessible. Immutable history remains retained, so account storage is not reclaimed automatically. '
-                    }
+                    {t('The Bucket will disappear from your list and become inaccessible. Immutable history remains retained, so account storage is not reclaimed automatically.')}
                   </p>
                   <label>
                     <span>
-                      {' Type '}
+                      {t('Enter the Bucket name to confirm')}{' '}
                       <code>{model.buckets.find((value) => value.id === model.bucketDeleteID)?.name}</code>
-                      {' to confirm '}
                     </span>
                     <input
                       type="text"
@@ -295,7 +303,7 @@ export default observer(function Buckets({ model }) {
                   </label>
                   <div className="malt-app__folder-create-actions">
                     <button type="button" disabled={model.interactionBusy} onClick={model.cancelBucketDelete}>
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="submit"
@@ -306,7 +314,7 @@ export default observer(function Buckets({ model }) {
                       }
                       className="malt-app__danger-button"
                     >
-                      {model.busy ? 'Deleting…' : 'Delete Bucket'}
+                      {t(model.busy ? 'Deleting…' : 'Delete Bucket')}
                     </button>
                   </div>
                 </form>
@@ -316,7 +324,7 @@ export default observer(function Buckets({ model }) {
         ) : null}
         {model.bucketListNotice ? (
           <p role="status" className="malt-app__status-line">
-            {model.bucketListNotice}
+            {t(model.bucketListNotice)}
           </p>
         ) : null}
         {model.buckets.length ? (
@@ -335,8 +343,8 @@ export default observer(function Buckets({ model }) {
         ) : (
           <div className="empty-collection">
             <BucketIcon />
-            <h2>No Buckets yet</h2>
-            <p>Install an app from the App Store or create a Bucket for files.</p>
+            <h2>{t('No Buckets yet')}</h2>
+            <p>{t('Install an app from the App Store or create a Bucket for files.')}</p>
           </div>
         )}
       </div>

@@ -248,7 +248,7 @@ export function createWriter(state, actions, lifetime, effects) {
     }
     if (!backend) return null
     const target = {
-      profile: activeProfile.value,
+      profile: selectedScope.profile,
       baseURL: selectedScope.baseURL,
       bucketID: selectedScope.bucketID,
       layout: selectedBucket.value.layout,
@@ -803,7 +803,7 @@ export function createWriter(state, actions, lifetime, effects) {
       throw new Error('selected Bucket root uses an unsupported MALT commitment backend')
     }
     if (announce && writerReadyState.value[backend]?.state !== 'ready') {
-      uploadStatus.value = `Preparing ${backend.toUpperCase()} writer…`
+      uploadStatus.value = { key: 'Preparing {backend} writer…', values: { backend: backend.toUpperCase() } }
     }
     const existing = writerBackendReadyPromises.get(backend)
     if (existing) return existing

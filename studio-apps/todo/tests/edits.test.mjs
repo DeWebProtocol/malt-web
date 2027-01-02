@@ -8,17 +8,104 @@ import { sampleTodo } from '../src/sample.mjs'
 
 function fixture(editing) {
   const saves = []
+  const bases = []
   const events = []
   const props = shallowReactive({
-    state: sampleTodo(), writable: true, busy: false,
-    save: async next => { saves.push(next) }
+    state: sampleTodo(), writable: true, busy: false, root: 'r1', baseId: 'one',
+    save: async (next, base) => { saves.push(next); bases.push(base) }
   })
   const edits = useTodoEdits(props, focus => events.push(['applied', focus]), () => events.push(['reset']), editing)
-  return { props, events, saves, ...edits }
+  return { props, events, saves, bases, ...edits }
 }
 
+for (const root of ['r1', 'r2']) {
+  it('preserves the draft without retry when only the write base changes to ' + root, async () => {
+    let editor = true
+    const { props, state, conflict, change, bases, retry, discard } = fixture(() => editor)
+    const original = state.value
+    Object.assign(props, { root, baseId: 'two', state: structuredClone(original) })
+    await nextTick()
+    assert.ok(conflict.value)
+    assert.equal(state.value, original)
+    await change(editTask(original, '4', { title: 'Stale' }))
+    await retry()
+    assert.deepEqual(bases, [])
+    editor = false
+    discard()
+    await change(editTask(state.value, '4', { title: 'Fresh' }))
+    assert.deepEqual(bases, [{ expectedRoot: root, expectedBaseId: 'two' }])
+  })
+}
+
+it('holds a queued edit until both admission and a matching verified snapshot', async () => {
+  const { props, state, change, bases, saves, conflict, dirty } = fixture()
+  const gate = Promise.withResolvers()
+  const save = props.save
+  props.save = (...args) => { save(...args); return gate.promise }
+  const first = change(editTask(state.value, '4', { title: 'First' }))
+  await change(editTask(state.value, '4', { title: 'Second' }))
+  Object.assign(props, { root: 'r2', baseId: 'two', state: structuredClone(saves[0]) })
+  await nextTick()
+  assert.deepEqual(bases, [{ expectedRoot: 'r1', expectedBaseId: 'one' }])
+  props.save = save
+  gate.resolve()
+  await first
+  assert.deepEqual(bases[1], { expectedRoot: 'r2', expectedBaseId: 'two' })
+  assert.equal(saves[1].tasks[3].title, 'Second')
+  Object.assign(props, { root: 'r3', baseId: 'three', state: structuredClone(saves[1]) })
+  await nextTick()
+  assert.equal(conflict.value, false)
+  assert.equal(dirty.value, false)
+})
+
+it('never treats unsent changes as evidence for the in-flight batch', async () => {
+  const { props, state, change, saves, conflict } = fixture()
+  await change(editTask(state.value, '4', { title: 'First' }))
+  await change(editTask(state.value, '4', { title: 'Second' }))
+  Object.assign(props, { root: 'r2', baseId: 'two', state: structuredClone(state.value) })
+  await nextTick()
+  assert.ok(conflict.value)
+  assert.equal(saves.length, 1)
+})
+
+it('does not advance the queue if the matching snapshot preceded a rejected admission', async () => {
+  const { props, state, change, conflict, retry, saves } = fixture()
+  const gate = Promise.withResolvers()
+  props.save = next => { saves.push(next); return gate.promise }
+  const first = change(editTask(state.value, '4', { title: 'First' }))
+  await change(editTask(state.value, '4', { title: 'Second' }))
+  Object.assign(props, { root: 'r2', baseId: 'two', state: structuredClone(saves[0]) })
+  await nextTick()
+  gate.reject(new Error('Rejected'))
+  await first
+  await retry()
+  assert.ok(conflict.value)
+  assert.equal(saves.length, 1)
+})
+
+it('keeps the captured base on transient retries and stops retrying a stale snapshot', async () => {
+  const { props, state, change, conflict, retry, discard, bases } = fixture()
+  const save = props.save
+  props.save = async (...args) => {
+    await save(...args)
+    throw Object.assign(new Error('Rejected'), { code: bases.length === 1 ? 'BUSY' : 'STALE_SNAPSHOT' })
+  }
+  await change(editTask(state.value, '4', { title: 'Draft' }))
+  await retry()
+  await retry()
+  assert.ok(conflict.value)
+  assert.equal(bases.length, 2)
+  assert.equal(bases[0], bases[1])
+  props.baseId = 'two'
+  await nextTick()
+  discard()
+  props.save = save
+  await change(editTask(state.value, '4', { title: 'Fresh' }))
+  assert.deepEqual(bases[2], { expectedRoot: 'r1', expectedBaseId: 'two' })
+})
+
 it('shows each edit immediately and batches only the remaining changes after verification', async () => {
-  const { props, state, events, change, saves, dirty, undo, failure } = fixture()
+  const { props, state, events, change, bases, saves, dirty, undo, failure } = fixture()
   const before = props.state
   await change(editTask(before, '4', { priority: 3 }))
   assert.equal(state.value.tasks[3].priority, 3)
@@ -39,13 +126,14 @@ it('shows each edit immediately and batches only the remaining changes after ver
   props.state = structuredClone(before)
   await nextTick()
   assert.equal(saves.length, 1)
-  props.state = structuredClone(saves[0])
+  Object.assign(props, { root: 'r2', baseId: 'two', state: structuredClone(saves[0]) })
   await nextTick()
   assert.equal(saves.length, 1)
   assert.equal(state.value.tasks[3].priority, 2)
   props.busy = false
   await nextTick()
   assert.equal(saves.length, 2)
+  assert.deepEqual(bases[1], { expectedRoot: 'r2', expectedBaseId: 'two' })
   assert.deepEqual(saves[1], state.value)
   assert.equal(todoChanges(props.state, saves[1]).length, 4)
   props.state = structuredClone(saves[1])

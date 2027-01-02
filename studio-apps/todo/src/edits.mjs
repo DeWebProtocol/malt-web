@@ -19,8 +19,13 @@ export function useTodoEdits(props, applied, reset, editing = () => false) {
   const pending = shallowRef(null)
   const dirty = computed(() => !!pending.value || !same(state.value, props.state))
   let submitting = false
+  // Keep the identity of the snapshot used to render this draft. A Root can
+  // change outside the Todo records, or recur under a different revision.
+  const snapshotBase = () => ({ expectedRoot: props.root, expectedBaseId: props.baseId })
+  let base = snapshotBase()
 
   function discard() {
+    base = snapshotBase()
     state.value = props.state
     undo.value = null
     failure.value = ''
@@ -28,27 +33,38 @@ export function useTodoEdits(props, applied, reset, editing = () => false) {
     reset()
   }
 
-  function reconcile(verified, previous) {
-    const expected = pending.value
+  function stale() {
     pending.value = null
-    if (same(verified, expected) || same(verified, state.value)) {
-      failure.value = ''
-      conflict.value = false
-    } else if (expected || editing() || !same(state.value, previous)) {
-      // Keep the local work visible, but never replay it over another writer.
-      conflict.value = true
-      failure.value = '远端任务已变化。本页修改尚未保存，请先复制需要保留的内容。'
-      undo.value = null
-      if (!editing()) reset()
+    conflict.value = true
+    failure.value = '保存版本已变化。本页修改尚未保存，请先复制需要保留的内容，再放弃本页修改并重新编辑。'
+    undo.value = null
+    if (!editing()) reset()
+  }
+
+  function confirm(batch) {
+    if (pending.value !== batch || !batch.admitted || !batch.verified) return
+    base = batch.verified
+    pending.value = null
+    failure.value = ''
+  }
+
+  function reconcile(verified, previous) {
+    const batch = pending.value
+    // A match with later, unsent edits is never evidence for this batch.
+    if (batch && !batch.verified && same(verified, batch.next)) {
+      batch.verified = snapshotBase()
+      confirm(batch)
+    } else if (batch || conflict.value || editing() || !same(state.value, previous)) {
+      stale()
     } else {
       discard()
     }
   }
 
   // A single sync may change both records and busy. Reconcile records first.
-  watch([() => props.state, () => props.busy, () => props.writable],
-    ([verified, busy, writable], [previous, wasBusy]) => {
-      if (!same(verified, previous)) reconcile(verified, previous)
+  watch([() => props.state, () => props.busy, () => props.writable, () => props.root, () => props.baseId],
+    ([verified, busy, writable, root, id], [previous, wasBusy, , oldRoot, oldId]) => {
+      if (root !== oldRoot || id !== oldId || !same(verified, previous)) reconcile(verified, previous)
       if (busy) return
       if (wasBusy && pending.value && !submitting) {
         pending.value = null
@@ -63,17 +79,22 @@ export function useTodoEdits(props, applied, reset, editing = () => false) {
 
   async function flush() {
     if (submitting || pending.value || props.busy || !props.writable || failure.value || !dirty.value) return
-    const batch = state.value
+    const batch = { next: state.value, admitted: false, verified: null }
     pending.value = batch
     submitting = true
     try {
       // Admission alone does not confirm a write. The matching snapshot can
       // arrive either before the reply (local preview) or later (Studio).
-      await props.save(batch)
+      await props.save(batch.next, base)
+      batch.admitted = true
+      confirm(batch)
     } catch (err) {
       if (pending.value === batch) {
-        pending.value = null
-        if (dirty.value) failure.value = err.message || '保存失败。'
+        if (err.code === 'STALE_SNAPSHOT' || batch.verified) stale()
+        else {
+          pending.value = null
+          if (dirty.value) failure.value = err.message || '保存失败。'
+        }
       }
     } finally {
       submitting = false

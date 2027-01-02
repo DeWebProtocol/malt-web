@@ -375,3 +375,25 @@ body {
   .profile-security { grid-area: auto; }
   .profile-sections :is(.malt-app__passkeys, .malt-app__profile-form) { max-width: none; padding: 16px; }
 }
+
+.studio-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  font-size: 0.875rem;
+}
+.studio-language select {
+  color: inherit;
+  background: transparent;
+  border: 1px solid #bcc6c3;
+  border-radius: 6px;
+  font: inherit;
+  padding: 0.25rem;
+}
+.malt-app__login-panel .studio-language { align-self: flex-end; }
+
+.studio-problem { overflow-wrap: anywhere; }
+.studio-problem > button { font: inherit; color: inherit; text-decoration: underline; }
+.studio-problem > bdi { display: block; white-space: pre-wrap; user-select: text; }

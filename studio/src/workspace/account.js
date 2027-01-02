@@ -320,7 +320,7 @@ export function createAccount(state, actions, lifetime) {
   }
 
   function assertSessionAccount(nextIdentity, nextAccount, nextBuckets) {
-    if (nextBuckets.some((bucket) => bucket.tenant_id !== nextIdentity.tenant_id)) {
+    if (nextBuckets.some((bucket) => bucket.tenant_id !== nextIdentity.tenant_id && !bucket.shared)) {
       throw new SessionIntegrityError('Gateway returned a Bucket for a different tenant')
     }
     if (
@@ -384,6 +384,7 @@ export function createAccount(state, actions, lifetime) {
     }
     identity.value = null
     account.value = null
+    profileDraft.value = { display_name: '', email: '' }
     sessionAuthenticated.value = false
     accountMenuOpen.value = false
     accountPanel.value = ''
@@ -405,88 +406,88 @@ export function createAccount(state, actions, lifetime) {
     accountPanel.value = 'profile'
     bucketPickerOpen.value = false
     actions.syncBrowserLocation(mode === 'replace' ? 'replace' : 'push')
-    if (!sessionAuthenticated.value) return
+    await withProfile('load profile', async ({ baseURL, expectedAccount, signal, profile }) => {
+      const nextPasskeys = await fetchPasskeys({ baseURL, expectedAccount, signal })
+      const nextAccount = await profile()
+      passkeys.value = nextPasskeys
+      displayProfile(nextAccount)
+    })
+  }
+
+  function displayProfile(user) {
+    account.value = user
+    profileDraft.value = { display_name: user.display_name, email: user.email }
+  }
+
+  // A cookie can change in another tab without changing this tab's model.
+  // Recheck the original identity before mutations and before adopting replies.
+  async function withProfile(operation, run) {
+    if (!sessionAuthenticated.value || !account.value || !identity.value) return
+    const generation = lifetime.accountAccessGeneration
+    const expected = account.value.id
+    const base = baseURL.value
+    const current = () => actions.accountAccessIsCurrent(generation)
     error.value = ''
     busy.value = true
     try {
-      const [nextAccount, nextPasskeys] = await actions.withDaemonTimeout('load profile', (signal) =>
-        Promise.all([
-          fetchAccountProfile({ baseURL: baseURL.value, signal }),
-          fetchPasskeys({ baseURL: baseURL.value, signal })
-        ])
-      )
-      account.value = nextAccount
-      passkeys.value = nextPasskeys
-      profileDraft.value = {
-        display_name: account.value.display_name,
-        email: account.value.email
-      }
+      await actions.withDaemonTimeout(operation, async signal => {
+        const check = user => {
+          signal.throwIfAborted()
+          if (!current() || !identity.value || account.value?.id !== expected ||
+              baseURL.value !== base || !expected || user?.id !== expected)
+            throw new SessionIntegrityError('Gateway cookie session changed identity; sign in again')
+          assertSessionAccount(identity.value, user, buckets.value)
+        }
+        const profile = async () => {
+          const user = await fetchAccountProfile({ baseURL: base, expectedAccount: expected, signal })
+          check(user)
+          return user
+        }
+        await run({ baseURL: base, expectedAccount: expected, signal, profile, check })
+      })
     } catch (err) {
+      if (!current()) return
+      if (accountSessionMustFailClosed(err)) {
+        clearAuthentication({ preserveAuthDrafts: true })
+        actions.resetBucketWorkspace()
+        bucketPickerOpen.value = false
+        actions.syncBrowserLocation('replace')
+      }
       error.value = err instanceof Error ? err.message : String(err)
     } finally {
-      busy.value = false
+      if (current()) busy.value = false
     }
   }
 
   async function addPasskey() {
-    error.value = ''
-    busy.value = true
-    try {
-      await actions.withDaemonTimeout('create passkey', (signal) =>
-        createPasskey({
-          baseURL: baseURL.value,
-          name: passkeyName.value || 'Passkey',
-          signal
-        })
-      )
+    await withProfile('create passkey', async ({ baseURL, expectedAccount, signal, profile }) => {
+      await profile()
+      await createPasskey({ baseURL, expectedAccount, name: passkeyName.value || 'Passkey', signal })
+      const refreshed = await fetchPasskeys({ baseURL, expectedAccount, signal })
+      await profile()
       passkeyName.value = ''
-      passkeys.value = await actions.withDaemonTimeout('refresh passkeys', (signal) =>
-        fetchPasskeys({ baseURL: baseURL.value, signal })
-      )
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err)
-    } finally {
-      busy.value = false
-    }
+      passkeys.value = refreshed
+    })
   }
 
   async function removePasskey(passkey) {
     if (!passkey?.id) return
-    error.value = ''
-    busy.value = true
-    try {
-      await actions.withDaemonTimeout('delete passkey', (signal) =>
-        deletePasskey({ baseURL: baseURL.value, passkeyID: passkey.id, signal })
-      )
-      passkeys.value = passkeys.value.filter((candidate) => candidate.id !== passkey.id)
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err)
-    } finally {
-      busy.value = false
-    }
+    await withProfile('delete passkey', async ({ baseURL, expectedAccount, signal, profile }) => {
+      await profile()
+      await deletePasskey({ baseURL, expectedAccount, passkeyID: passkey.id, signal })
+      await profile()
+      passkeys.value = passkeys.value.filter(candidate => candidate.id !== passkey.id)
+    })
   }
 
   async function saveProfile() {
-    if (!sessionAuthenticated.value) return
-    error.value = ''
-    busy.value = true
-    try {
-      account.value = await actions.withDaemonTimeout('update profile', (signal) =>
-        updateAccountProfile({
-          baseURL: baseURL.value,
-          displayName: profileDraft.value.display_name,
-          signal
-        })
-      )
-      profileDraft.value = {
-        display_name: account.value.display_name,
-        email: account.value.email
-      }
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err)
-    } finally {
-      busy.value = false
-    }
+    const displayName = profileDraft.value.display_name
+    await withProfile('update profile', async ({ baseURL, expectedAccount, signal, profile, check }) => {
+      await profile()
+      const updated = await updateAccountProfile({ baseURL, expectedAccount, displayName, signal })
+      check(updated)
+      displayProfile(updated)
+    })
   }
 
   async function openConsole(mode) {
@@ -535,7 +536,7 @@ export function createAccount(state, actions, lifetime) {
         tiers: adminOverview.value.tiers.map((tier) => tier.id === updated.id ? updated : tier),
         total_quota_bytes: adminUsers.value.reduce((sum, user) => sum + user.quota_bytes, 0)
       }
-      adminStatus.value = `Capacity updated for all accounts on ${formatTier(updated.id, updated.quota_bytes)}.`
+      adminStatus.value = { key: 'Capacity updated for all accounts on {plan}.', values: { plan: formatTier(updated.id, updated.quota_bytes) } }
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )
@@ -564,7 +565,10 @@ export function createAccount(state, actions, lifetime) {
       adminUsers.value = adminUsers.value.map((candidate) => (candidate.id === updated.id ? updated : candidate))
       tierDrafts.value[updated.id] = updated.tier
       if (account.value?.id === updated.id) account.value = updated
-      adminStatus.value = `Plan updated for ${updated.display_name || updated.username}: ${formatTier(updated.tier, updated.quota_bytes)}.`
+      adminStatus.value = {
+        key: 'Plan updated for {user}: {plan}.',
+        values: { user: updated.display_name || updated.username, plan: formatTier(updated.tier, updated.quota_bytes) }
+      }
       adminOverview.value = await actions.withDaemonTimeout('refresh admin statistics', (signal) =>
         fetchAdminOverview({ baseURL: baseURL.value, signal })
       )

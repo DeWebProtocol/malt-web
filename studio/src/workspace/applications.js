@@ -1,3 +1,7 @@
+import { changeStoreBinding } from './store-binding.js'
+import { createCompletion } from './completion.js'
+import { translate } from '../i18n.js'
+import { migrationConfirmation, previewConfirmation } from '../apps/confirmations.js'
 import { appIdentity } from '../apps/instances.js'
 import { hasAppLayout, installation, readApplication, dataChanges } from '../apps/bucket.mjs'
 import { prepareMigration } from '../apps/migration.mjs'
@@ -51,6 +55,41 @@ export function createApplications(state, actions, lifetime, effects) {
     actions.switchWorkspaceView(false)
   }
 
+  function createReader(snapshot, readSignal) {
+    function checkSelection() {
+      readSignal.throwIfAborted()
+      if (!actions.workspaceSnapshotMatches(snapshot)) throw new DOMException('Bucket changed', 'AbortError')
+    }
+    async function verified(path, directory) {
+      checkSelection()
+      const { baseURL, root, bucketID, apiKey, layout } = snapshot
+      const payload = await actions.withDaemonTimeout('read application', (signal) =>
+        (directory ? readDirectory : readContentBlob)({
+          baseURL,
+          root,
+          bucketID,
+          apiKey,
+          layout,
+          path,
+          contentCache: verifiedContentCache,
+          signal: AbortSignal.any([signal, readSignal])
+        })
+      )
+      checkSelection()
+      const result = await actions.verifyContentAndMark(path, payload, snapshot)
+      checkSelection()
+      if (!result?.valid || !result.payloadBound) throw new Error('Unverified application content')
+      return directory ? payload.entries.map((e) => ({ name: e.name, kind: e.type })) : payload.bytes
+    }
+    return {
+      entries: entries.value,
+      signal: readSignal,
+      checkSelection,
+      readFile: (path) => verified(path, false),
+      readDirectory: (path) => verified(path, true)
+    }
+  }
+
   effects.observe(
     [root, currentPath, previewView, proofView, bucketID, apiKey, localBuild, showFiles],
     async (_values, _old, onCleanup) => {
@@ -86,42 +125,15 @@ export function createApplications(state, actions, lifetime, effects) {
       const snapshot = actions.captureWorkspaceSnapshot('')
       const controller = new AbortController()
       onCleanup(() => controller.abort())
-      function checkSelection() {
-        controller.signal.throwIfAborted()
-        if (!actions.workspaceSnapshotMatches(snapshot)) throw new DOMException('Bucket changed', 'AbortError')
-      }
-      async function verified(path, directory) {
-        checkSelection()
-        const { baseURL, root, bucketID, apiKey, layout } = snapshot
-        const payload = await actions.withDaemonTimeout('read application', (signal) =>
-          (directory ? readDirectory : readContentBlob)({
-            baseURL,
-            root,
-            bucketID,
-            apiKey,
-            layout,
-            path,
-            contentCache: verifiedContentCache,
-            signal: AbortSignal.any([signal, controller.signal])
-          })
-        )
-        checkSelection()
-        const result = await actions.verifyContentAndMark(path, payload, snapshot)
-        checkSelection()
-        if (!result?.valid || !result.payloadBound) throw new Error('Unverified application content')
-        return directory ? payload.entries.map((e) => ({ name: e.name, kind: e.type })) : payload.bytes
-      }
+      const reader = createReader(snapshot, controller.signal)
       appLoading.value = true
       try {
         const app = await readApplication({
           catalog: actions.takeOpeningCatalog?.(snapshot),
-          entries: entries.value,
-          signal: controller.signal,
-          local,
-          readFile: (path) => verified(path, false),
-          readDirectory: (path) => verified(path, true)
+          ...reader,
+          local
         })
-        checkSelection()
+        reader.checkSelection()
         appSession.value = app && {
           ...app,
           root: snapshot.root,
@@ -158,6 +170,19 @@ export function createApplications(state, actions, lifetime, effects) {
     }
   )
 
+  function revokeApp() {
+    const current = appSession.value
+    if (!current?.approved || current.source === 'local' || appBusy.value || appEditing.value) return
+    if (!window.confirm([
+      selectedBucket.value.name,
+      translate('Forget app approvals for this Bucket in this browser?'),
+      translate('Files and data stay in the Bucket. Other open tabs remain active.')
+    ].join('\n'))) return
+    if (!approvals.revoke(actions.currentBucketScope()))
+      error.value = 'App closed. This browser could not clear saved approvals. Clear site data before reopening.'
+    appSession.value = { ...current, approved: false }
+  }
+
   function trustApp() {
     if (appBusy.value || !appSession.value) return
     approvals.grant(actions.currentBucketScope(), approvalIdentity(appSession.value))
@@ -191,11 +216,7 @@ export function createApplications(state, actions, lifetime, effects) {
 
   function enablePreviewEdits() {
     if (!appWritable.value || appBusy.value || appSession.value?.source !== 'local') return
-    localEditing.value = window.confirm(
-      'Allow this local build to change data in “' +
-        selectedBucket.value.name +
-        '”? Changes will sync to other devices. Closing the preview does not undo them.'
-    )
+    localEditing.value = window.confirm(previewConfirmation(selectedBucket.value.name))
   }
 
   async function initializePreview() {
@@ -273,7 +294,8 @@ export function createApplications(state, actions, lifetime, effects) {
     }
   }
 
-  async function commitApp(message, source) {
+  async function commitApp(message, source, signal) {
+    signal?.throwIfAborted()
     if (
       !source?.approved ||
       source !== appSession.value ||
@@ -286,10 +308,10 @@ export function createApplications(state, actions, lifetime, effects) {
     ) {
       throw new Error('The application is not writable.')
     }
-    await writeApp({ message })
+    await writeApp({ message, signal })
   }
 
-  async function writeApp({ release, message, update }) {
+  async function writeApp({ release, message, update, signal }) {
     const epoch = lifetime.workspaceEpoch
     appInstalling.value = Boolean(release || update)
     writeIngressPendingCount.value++
@@ -319,33 +341,14 @@ export function createApplications(state, actions, lifetime, effects) {
         if (epoch !== lifetime.workspaceEpoch || current !== appSession.value || root.value !== context.root) {
           throw new Error('Bucket changed during migration.')
         }
-        const size = files.reduce((sum, item) => sum + item.file.size, 0)
-        const paths = migration.changes.slice(0, 8).map((item) => (item.delete ? 'Delete ' : 'Write ') + item.path)
-        if (
-          !window.confirm(
-            [
-              'Apply ' +
-                verified.pkg.manifest.name +
-                ' ' +
-                verified.pkg.manifest.version +
-                ' and upgrade your data?',
-              'Previous Bucket Root ' + context.root,
-              files.length -
-                1 +
-                ' records written, ' +
-                deletions.length +
-                ' deleted. Upload ' +
-                size +
-                ' bytes including the binding.',
-              ...paths,
-              migration.changes.length > 8 ? '…' : '',
-              'Older releases may no longer open this data. Cancel to keep the current version.'
-            ]
-              .filter(Boolean)
-              .join('\n')
-          )
-        )
-          return
+        const prompt = migrationConfirmation({
+          manifest: verified.pkg.manifest,
+          root: context.root,
+          files,
+          deletions,
+          changes: migration.changes
+        })
+        if (!window.confirm(prompt)) return
         await checkInstall(verified)
       }
       await actions.requireSession('write', context.scope)
@@ -357,9 +360,37 @@ export function createApplications(state, actions, lifetime, effects) {
         throw new Error('Bucket changed')
       if (update && (appEditing.value || !appWritable.value || state.newerHeadAvailable.value))
         throw new Error('Finish editing at the current Bucket head before updating.')
-      if (release) approvals.grant(context.scope, approvalIdentity(verified))
-      await actions.uploadWriteIntents({ ...context, atomic: true }, files, deletions)
-      if (release) await lifetime.writeIntentDrainPromise
+      // Uploads and a second session prompt may yield before queue admission.
+      // A newly observed remote head is handled by the normal conflict path.
+      const guard = () => {
+        signal?.throwIfAborted()
+        const selected = state.localHead.value
+        if (epoch !== lifetime.workspaceEpoch || current !== appSession.value ||
+            context.root !== root.value || !appWritable.value ||
+            context.base.commit_id !== (selected?.commit_id || '') ||
+            context.base.revision !== Number(selected?.revision || 0) ||
+            (message && !sessionWritable.value && !previewNeedsData.value) ||
+            (release && (appEditing.value || state.newerHeadAvailable.value))) {
+          throw Object.assign(new Error('The application or its write base changed.'), { code: 'STALE_SNAPSHOT' })
+        }
+      }
+      guard()
+      const priorResult = state.uploadResult.value
+      await actions.uploadWriteIntents({ ...context, atomic: true, guard }, files, deletions)
+      if (release) {
+        await lifetime.writeIntentDrainPromise
+        const published = state.uploadResult.value
+        if (epoch !== lifetime.workspaceEpoch || !actions.bucketScopeIsCurrent(context.scope) ||
+            published === priorResult || !published?.selected || !published.gatewayPush || published.baseRoot !== context.root ||
+            published.mainRoot !== root.value || published.gatewayPush.status === 'branched') return
+        // Only the exact verified release gets launch consent. An interrupted
+        // or conflicting update must not pre-authorize a later installation.
+        const digest = approvalIdentity(verified)
+        approvals.grant(context.scope, digest)
+        const opened = appSession.value
+        if (opened?.root === published.mainRoot && approvalIdentity(opened) === digest && !opened.approved)
+          appSession.value = { ...opened, approved: true }
+      }
     } catch (err) {
       if (epoch === lifetime.workspaceEpoch && !release) error.value = 'Could not save app data. ' + err.message
       throw err
@@ -379,10 +410,13 @@ export function createApplications(state, actions, lifetime, effects) {
   }
 
   function canLeaveApp() {
-    return !appEditing.value || window.confirm('Discard unsaved changes and leave this app?')
+    return !appEditing.value || window.confirm(translate('Discard unsaved changes and leave this app?'))
   }
   return {
     trustApp,
+    revokeApp,
+    uninstallApp: () => changeStoreBinding(state, actions, lifetime, createReader, false),
+    restoreApp: () => changeStoreBinding(state, actions, lifetime, createReader, true),
     stopPreview,
     startPreview,
     enablePreviewEdits,
@@ -393,6 +427,7 @@ export function createApplications(state, actions, lifetime, effects) {
     confirmInstall,
     installApp,
     commitApp,
+    beginAgentReview: signal => createCompletion(state,actions,lifetime,signal),
     warnAboutAppDraft,
     canLeaveApp
   }

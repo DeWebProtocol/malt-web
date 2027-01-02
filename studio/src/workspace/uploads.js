@@ -7,6 +7,7 @@ import {
   uploadUnixFSPayloads,
   unixFSLayoutFlatV1
 } from '../lib/malt-client.mjs'
+import { canInlineRaw } from '../lib/inline-raw.mjs'
 import { writerTransactionID } from '../lib/authentication-batch.mjs'
 import { verifyAuthenticatedContent, verifyAuthenticatedStat } from '../lib/authenticated-unixfs.mjs'
 import { afterRender } from '../state/store.js'
@@ -62,7 +63,7 @@ export function createUploads(state, actions, lifetime) {
 
   function showTransientUploadSuccess(message) {
     dismissUploadSuccessToast()
-    const expectedMessage = appMode.value ? '' : String(message || '')
+    const expectedMessage = appMode.value ? '' : message || ''
     uploadStatus.value = ''
     uploadSuccessToast.value = expectedMessage
     if (!expectedMessage) return
@@ -459,6 +460,7 @@ export function createUploads(state, actions, lifetime) {
     return {
       ...access,
       root: writeBaseRoot,
+      inlineRaw: canInlineRaw(selectedBucket.value, access.bucketID),
       contentCache: verifiedContentCache,
       verifyExistingContent: (existingPath, payload, signal) =>
         verifiedContentCache.verify(
@@ -605,6 +607,7 @@ export function createUploads(state, actions, lifetime) {
             uploadUnixFSPayloads({
               inline: Boolean(context.atomic && selectedBucket.value?.atomic_transactions),
               ...context.access,
+              inlineRaw: canInlineRaw(selectedBucket.value, context.access.bucketID),
               contentCache: verifiedContentCache,
               files,
               signal,
@@ -626,15 +629,15 @@ export function createUploads(state, actions, lifetime) {
         target.value = 'Preparing upload…'
         break
       case 'reading-file':
-        target.value = `Reading ${position}: ${path}`
+        target.value = { key: 'Reading {position}: {path}', values: { position, path } }
         break
       case 'uploading-cas':
         if (kind === 'file') {
-          target.value = `Uploading CAS ${position}: ${path}`
+          target.value = { key: 'Uploading CAS {position}: {path}', values: { position, path } }
         } else if (kind === 'file-batch') {
           const first = Number.isSafeInteger(index) ? index + 1 : 1
           const last = Number.isSafeInteger(count) ? first + count - 1 : first
-          target.value = `Uploading CAS ${first}–${last}/${total}…`
+          target.value = { key: 'Uploading CAS {position}…', values: { position: `${first}–${last}/${total}` } }
         } else {
           target.value = 'Uploading directory metadata to CAS…'
         }
@@ -664,13 +667,13 @@ export function createUploads(state, actions, lifetime) {
         target.value = 'Preparing one transaction for the queued changes…'
         break
       case 'root-plan-ready':
-        target.value = `Prepared the queued transaction for ${String(backend || '').toUpperCase()} computation.`
+        target.value = { key: 'Prepared the queued transaction for {backend} computation.', values: { backend: String(backend || '').toUpperCase() } }
         break
       case 'computing-root':
-        target.value = `Computing the new ${String(backend || '').toUpperCase()} root commitment…`
+        target.value = { key: 'Computing the new {backend} root commitment…', values: { backend: String(backend || '').toUpperCase() } }
         break
       case 'root-computed':
-        target.value = `Computed the new ${String(backend || '').toUpperCase()} root commitment.`
+        target.value = { key: 'Computed the new {backend} root commitment.', values: { backend: String(backend || '').toUpperCase() } }
         break
       case 'submitting-root':
         target.value = 'Submitting the new root materialization…'
