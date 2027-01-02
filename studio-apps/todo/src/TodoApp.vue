@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { provideTaskText } from './task-text.mjs'
+import { provideTaskText, useTaskDate, listName as displayList } from './task-text.mjs'
 import AgentReview from './AgentReview.vue'
 import CaptureBar from './CaptureBar.vue'
 import CommandBox from './CommandBox.vue'
@@ -67,6 +67,8 @@ const groups = computed(() => execution(day.value,state.value.habits,now.value))
 const backdrop = dialogBackdrop()
 const text = computed(() => navigation(props.locale))
 const tr = provideTaskText(() => text.value.lang)
+const format = useTaskDate(() => text.value.lang)
+const listLabel = list => displayList(list,tr)
 const alerts = ref(true)
 const allowed = computed(() => !props.preview && props.foregroundNotifications && !!props.notify)
 const enabled = computed(() => allowed.value && alerts.value)
@@ -162,7 +164,7 @@ const ticketActions = {
 }
 const visual = computed(() => view.value==='board' || view.value==='graph')
 const root = ref('')
-const options = computed(() => projectOptions(work.value.projects.roots,state.value.lists))
+const options = computed(() => projectOptions(work.value.projects.roots,state.value.lists.map(l=>({ ...l, name:listLabel(l) }))))
 const hasSimple = computed(() => work.value.board.roots.some(t=>work.value.simple.includes(t)))
 const scoped = computed(() => projectScope(work.value,root.value))
 function validRoot(id) {
@@ -174,6 +176,10 @@ const calendarPeriod = ref('day')
 const board = ref()
 const fromList = computed(() => source.value.view === 'list' ? source.value.id : null)
 const from = computed(() => source.value.view === 'list' ? 'tree' : source.value.view)
+const returnLabel = computed(() => {
+  const list = state.value.lists.find(l => l.id === fromList.value)
+  return list ? listLabel(list) : text.value.labels[from.value]
+})
 const activeView = computed(() => {
   const key = taskId.value ? source.value.view : view.value
   return key==='graph' ? 'board' : key==='next' ? 'tree' : key
@@ -229,32 +235,32 @@ function moveOnBoard(id, from, to) {
   change(applyBoardMove(before, plan.changes))
   if (undo.value === before && task.children.length) {
     const name = columns.find(c => c.id === to).name
-    groupNotice.value = tr('已移至{n}',tr(name)) + (plan.skipped ? ' · ' + tr('跳过 {n} 项',plan.skipped) : '') + ' · ' + task.title
+    groupNotice.value = () => tr('已移至{n}',tr(name)) + (plan.skipped ? ' · ' + tr('跳过 {n} 项',plan.skipped) : '') + ' · ' + task.title
   }
 }
 watch(undo, () => { groupNotice.value = '' }, { flush: 'sync' })
 const undoNotice = computed(() => {
   if (!undo.value) return ''
-  if (groupNotice.value) return groupNotice.value
+  if (groupNotice.value) return groupNotice.value()
   const before = undo.value.tasks
   const after = state.value.tasks
   if (before.length > after.length) {
     const deleted = before.filter(t => !tree.value.nodes.has(t.id))
     const root = deleted.find(t => !t.parentId || tree.value.nodes.has(t.parentId))
-    return '已删除「' + root.title + '」' + (deleted.length > 1 ? '及 ' + (deleted.length - 1) + ' 个子任务' : '')
+    return tr('已删除「{n}」',root.title) + (deleted.length > 1 ? ' · ' + tr('同时删除 {n} 个子任务。',deleted.length-1) : '')
   }
   if (after.length > before.length) {
     const t = after.find(t => !before.some(old => old.id===t.id))
-    const location = tree.value.nodes.get(t.parentId)?.title ?? state.value.lists.find(l=>l.id===t.listId).name
-    return '已添加 '+(after.length-before.length)+' 项至「'+location+'」'+(t.today===today.value?' · 今日':'')
+    const location = tree.value.nodes.get(t.parentId)?.title ?? listLabel(state.value.lists.find(l=>l.id===t.listId))
+    return tr('已添加 {n} 项至「{target}」',{ n:after.length-before.length, target:location }) + (t.today===today.value ? ' · '+text.value.tabs.today : '')
   }
   if (JSON.stringify(state.value.habits) !== JSON.stringify(undo.value.habits)) {
     const diff = state.value.habits.length - undo.value.habits.length
-    return diff > 0 ? '已添加习惯「'+state.value.habits.at(-1).name+'」' : diff < 0 ? '已删除习惯和打卡记录' : '已更新习惯'
+    return diff > 0 ? tr('已添加习惯「{n}」',state.value.habits.at(-1).name) : diff < 0 ? tr('已删除习惯和打卡记录') : tr('已更新习惯')
   }
   const moved = after.find(t => before.some(b => b.id === t.id && b.listId !== t.listId))
-  if (moved) return '已移至「'+state.value.lists.find(l=>l.id===moved.listId).name+'」'
-  if (state.value.lists.length > undo.value.lists.length) return '已新建项目「' + state.value.lists.at(-1).name + '」'
+  if (moved) return tr('已移至「{n}」',listLabel(state.value.lists.find(l=>l.id===moved.listId)))
+  if (state.value.lists.length > undo.value.lists.length) return tr('已新建项目「{n}」',state.value.lists.at(-1).name)
   const previous = new Map(before.map(t => [t.id,t]))
   const changed = after.find(t => JSON.stringify(t) !== JSON.stringify(previous.get(t.id)))
   return changed ? tr('已更新「{n}」',changed.title) : ''
@@ -387,7 +393,7 @@ watch([state,taskId,listId], () => {
 watch(() => props.writable, enabled => { if (!enabled) cancel() })
 
 const saveMessage = computed(() => {
-  if (!conflict.value) return failure.value
+  if (!conflict.value) return tr(failure.value)
   return editor.value
     ? tr('版本已变化。请先复制草稿，再取消编辑并放弃本页修改。')
     : tr('版本已变化。请先复制要保留的内容，再放弃本页修改。')
@@ -482,7 +488,7 @@ function applyEdit(focus) {
     if (savedDetail) returnAfterSave.value = focus
   }
   highlight.value = focus
-  if (ticketEdit && undo.value) groupNotice.value = '今日小票已更新'
+  if (ticketEdit && undo.value) groupNotice.value = () => tr('今日小票已更新')
   if (addedList) show('tree', state.value.lists.at(-1).id)
   if (focus) {
     const t = tree.value.nodes.get(focus)
@@ -504,7 +510,7 @@ function setPriority(t, event) {
 
 function pathLabel(t) {
   const list = state.value.lists.find(l => l.id === t.listId)
-  return [list.name, ...t.path.map(id => tree.value.nodes.get(id).title)].join(' › ')
+  return [listLabel(list), ...t.path.map(id => tree.value.nodes.get(id).title)].join(' › ')
 }
 </script>
 
@@ -512,10 +518,10 @@ function pathLabel(t) {
   <div class="todo" :lang="text.lang" data-studio-skin="custom" @pointerdown.capture="backdrop"
     @click.capture="backdrop" @touchend.capture="backdrop">
     <CommandBox v-if="editor?.action==='quick'" :tree="tree" :state="state" :options="options" :day="today"
-      :error="error" @quick="quick" @habit="saveHabit" @cancel="cancel" />
+      :error="tr(error)" @quick="quick" @habit="saveHabit" @cancel="cancel" />
     <header v-if="preview" class="preview-bar">
       <span class="wordmark"><img src="./malt-wordmark.svg" alt="MALT" /></span>
-      <span>/</span> Buckets <span>/</span> <strong>{{ name }}</strong>
+      <span>/</span> {{ tr('存储桶') }} <span>/</span> <strong>{{ name }}</strong>
       <small>{{ tr('本地预览') }}</small>
     </header>
     <main>
@@ -523,7 +529,7 @@ function pathLabel(t) {
         <nav :aria-label="text.views">
           <div class="app-heading">
             <span class="logo"><TodoIcon name="todo" :size="21" /></span>
-            <div><h1>{{ name }}</h1><small>Todo</small></div>
+            <div><h1>{{ name }}</h1><small>{{ tr('待办清单') }}</small></div>
           </div>
           <template v-for="(label,key) in text.tabs" :key="key">
             <div v-if="key==='tree'" class="project-head"><span>{{ text.projectViews }}</span></div>
@@ -556,8 +562,8 @@ function pathLabel(t) {
             <button v-if="!conflict && writable" :disabled="busy" @click="retry">{{ text.retry }}</button>
             <button :disabled="busy || !!editor" @click="discard">{{ text.discard }}</button>
           </div>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <button v-if="page" :disabled="!!editor" @click="backToSource()">← {{ text.back }}{{ state.lists.find(l => l.id === fromList)?.name || text.labels[from] }}</button>
+          <p v-if="error" role="alert">{{ tr(error) }}</p>
+          <button v-if="page" :disabled="!!editor" @click="backToSource()">← {{ text.back }}{{ returnLabel }}</button>
           <TaskPage v-if="page" :key="page.id" :task="page" :tree="tree" :state="state" :editor="editor"
             :writable="writable" @open="openTask" @list="show('tree', $event)"
             @start="start" @cancel="cancel" @save="change" @draft="draft"
@@ -566,7 +572,7 @@ function pathLabel(t) {
           <div class="board-heading">
             <ProjectSwitch v-if="visual" :locale="text.lang" :mode="view" :options="options" :simple="hasSimple" v-model:root="root" @switch="show" />
             <div v-else>
-              <h2 :class="{headline:planner}">{{ current?.name || text.labels[view] }}</h2>
+              <h2 :class="{headline:planner}">{{ current ? listLabel(current) : text.labels[view] }}</h2>
               <small v-if="planner">{{ dayText }}　{{ clock(now.getHours()*60+now.getMinutes()) }}</small>
               <small v-else>{{ flat ? text.sort : (leaves.length - remaining) + ' / ' + leaves.length + ' ' + text.completed }}</small>
               <button v-if="view==='tree' || flat" class="tree-filter" :aria-pressed="flat" :disabled="!!editor"
@@ -593,14 +599,14 @@ function pathLabel(t) {
           </div>
           <dialog v-if="ticketOpen" ref="ticketDialog" class="ticket-modal" :aria-label="text.ticket" @cancel.prevent="closeTicket">
             <button class="close-ticket" :aria-label="text.closeTicket" @click="closeTicket">×</button>
-            <p v-if="failure || error" role="alert">{{ failure || error }}</p>
+            <p v-if="failure || error" role="alert">{{ tr(failure || error) }}</p>
             <TodayTicket v-bind="ticketProps" v-on="ticketActions" />
           </dialog>
           <TicketPicker v-if="editor?.action==='ticket'" :sorting="editor.id==='order'" :writable="writable" :state="state" :tree="work.actions"
-            :day="today" :error="error" @save="change" @cancel="cancel" />
+            :day="today" :error="tr(error)" @save="change" @cancel="cancel" />
           <template v-if="planner">
             <dialog v-if="editor && !['ticket','quick'].includes(editor.action)" ref="dialog" @cancel.prevent="cancel">
-              <p v-if="error" role="alert">{{ error }}</p>
+              <p v-if="error" role="alert">{{ tr(error) }}</p>
               <HabitEditor v-if="editor.action==='habit'" :item="state.habits.find(h=>h.id===editor.id)" :draft="editor.draft" :day="today"
                 @save="saveHabit" @cancel="cancel" @remove="change({...state,habits:state.habits.filter(h=>h.id!==editor.id)})" />
               <TaskEditor v-else-if="editor.action !== 'list'" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
@@ -628,7 +634,7 @@ function pathLabel(t) {
                 <DayView :tree="work.actions" :groups="groups" :model="day" :now="now" :writable="writable" :energy="energy"
                   @energy="energy=$event" @pause="ticketActions.focus" @open="openTask" @split="splitToday" @begin="begin" @patch="patch"
                   @habit="habitEdit" @tick="tickHabit" @finish="finish" />
-                <section v-if="overview && pending.length" class="execution" aria-label="待分配">
+                <section v-if="overview && pending.length" class="execution" :aria-label="tr('待分配')">
                   <InboxView embedded :items="pending" :projects="projects" :day="today" :writable="writable" v-on="inboxActions" />
                 </section>
               </div>
@@ -680,13 +686,13 @@ function pathLabel(t) {
                     <span class="urgent" v-if="collapsed.has(t.id) && t.urgent && t.children.length">{{ tr('含 {n} 项 P1',t.urgent) }}</span>
                   </div>
                   <span class="note" v-if="!t.done && (t.blockers.length || t.stage==='waiting' || t.stage==='review')">
-                    {{ t.blockers.length ? tr('等待前置任务')+' · '+tree.nodes.get(t.blockers[0]).title : t.stage==='review' ? tr('待验收') : tr('等待结果')+' · '+(t.waitingFor || '')+' '+checkAt(t).replace('T',' ') }}
+                    {{ t.blockers.length ? tr('等待前置任务')+' · '+tree.nodes.get(t.blockers[0]).title : t.stage==='review' ? tr('待验收') : tr('等待结果')+' · '+(t.waitingFor || '')+' '+format(checkAt(t)) }}
                   </span>
                   <span class="note" v-if="t.description">{{ summary(t.description) }}</span>
                   <button v-if="flat" class="path" :disabled="!!editor" @click="locate(t)">{{ pathLabel(t) }} ↗</button>
                 </div>
                 <time v-if="t.dueDate" :datetime="t.dueDate" :class="{ urgent: !t.done && t.dueDate <= today }">
-                  {{ !t.done && t.dueDate < today ? tr('逾期')+' ' : '' }}{{ tr(dateLabel(t.dueDate,today)) }}
+                  {{ !t.done && t.dueDate < today ? tr('逾期')+' ' : '' }}{{ tr(dateLabel(t.dueDate,today,format)) }}
                 </time>
                 <label class="priority" :class="'p' + t.effective">
                   <span>{{ (t.priority === 'inherit' ? '↳ ' : '') + (t.effective ? 'P' + t.effective : tr('未设')) }}</span>
@@ -697,7 +703,7 @@ function pathLabel(t) {
                 </label>
                 <button v-if="writable && t.path.length + 1 < maxDepth" class="split" :disabled="!!editor"
                   :aria-label="tr('拆分') + ' ' + t.title" @click="start('split', t.id)"><TodoIcon name="plus" :size="15" /><span>{{ tr('拆分') }}</span></button>
-                <small v-else-if="writable" class="limit">5 层</small>
+                <small v-else-if="writable" class="limit">{{ tr('5 层') }}</small>
               </div>
               <TaskEditor v-if="editor?.action === 'split' && editor.id === t.id" :editor="editor" :tree="tree" :state="state" @save="change" @cancel="cancel" />
             </li>

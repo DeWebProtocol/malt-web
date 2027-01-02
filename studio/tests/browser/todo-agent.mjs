@@ -157,3 +157,77 @@ test('a draft stays on its own revision until its batch is confirmed', { timeout
   assert.equal(await page.evaluate(() => window.commits.length), 2)
   assert.deepEqual(failures, [])
 })
+
+test('locale switches update nested controls without editing or translating user data', { timeout: 60000 }, async t => {
+  const { app, button, failures, page, snapshot } = await packagedTodo(t)
+  const languages = [
+    { locale: 'ja', save: '習慣を保存', weekdays: '平日', start: '開始日',
+      filter: 'タスクを絞り込む', search: '前提タスクを検索', pool: '予定に入れるタスクを絞り込む' },
+    { locale: 'ko', save: '습관 저장', weekdays: '평일', start: '시작일',
+      filter: '작업 필터링', search: '선행 작업 검색', pool: '예약할 작업 필터링' },
+    { locale: 'zh-CN', save: '保存习惯', weekdays: '工作日', start: '起始日期',
+      filter: '筛选任务', search: '搜索前置任务', pool: '筛选待排任务' },
+    { locale: 'en', save: 'Save habit', weekdays: 'Weekdays', start: 'Start date',
+      filter: 'Filter tasks', search: 'Search prerequisites', pool: 'Filter tasks to schedule' }
+  ]
+  const switchLanguage = async locale => {
+    await page.evaluate(data => window.port.postMessage(data), { ...snapshot, locale, records: undefined })
+    await app.locator('.todo[lang="' + locale + '"]').waitFor()
+  }
+  const nav = app.getByRole('navigation')
+  await nav.getByRole('button', { name: 'Habits', exact: true }).click()
+  await button('New habit').click()
+  const habit = app.locator('.habit-editor')
+  const title = habit.getByRole('textbox')
+  const draft = '保存习惯 {n} $& '.repeat(4).trim()
+  await title.fill(draft)
+  await button('Weekdays').click()
+  await page.setViewportSize({ width: 390, height: 820 })
+  for (const { locale, save, weekdays } of languages) {
+    await switchLanguage(locale)
+    await button(save).waitFor()
+    assert.equal(await button(weekdays).getAttribute('aria-pressed'), 'true')
+    assert.equal(await title.inputValue(), draft)
+    assert.ok(await habit.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  }
+  await habit.getByRole('button', { name: /^Start date/ }).click()
+  for (const { locale, start } of languages) {
+    await switchLanguage(locale)
+    const picker = app.getByRole('dialog', { name: start, exact: true })
+    await picker.waitFor()
+    const monday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, 1, 12))
+    assert.equal(await picker.locator('.date-days span').first().innerText(), monday)
+  }
+  await button('Close').click()
+  await habit.getByRole('button', { name: 'Cancel' }).click()
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  await button('Open today’s ticket').click()
+  await button('Choose priorities').click()
+  const ticket = app.locator('dialog.ticket-picker')
+  await ticket.getByRole('searchbox').fill('Review me')
+  for (const { locale, filter } of languages) {
+    await switchLanguage(locale)
+    assert.equal(await ticket.getByRole('searchbox', { name: filter }).inputValue(), 'Review me')
+    await ticket.getByRole('checkbox', { name: 'Review me', exact: true }).waitFor()
+  }
+  await ticket.getByRole('button', { name: 'Cancel' }).click()
+  await button('Close today’s ticket').click()
+
+  await nav.getByRole('button', { name: 'Schedule', exact: true }).click()
+  await app.getByRole('textbox', { name: 'Filter tasks to schedule' }).fill('Review me')
+  for (const { locale, pool: filter } of languages) {
+    await switchLanguage(locale)
+    assert.equal(await app.getByRole('textbox', { name: filter }).inputValue(), 'Review me')
+  }
+  await button('New task').click()
+  await app.getByRole('button', { name: /Schedule, waiting and dependencies/ }).click()
+  await app.locator('.plan-fields summary').click()
+  await app.getByRole('textbox', { name: 'Search prerequisites' }).fill('Review')
+  for (const { locale, search } of languages) {
+    await switchLanguage(locale)
+    assert.equal(await app.getByRole('textbox', { name: search }).inputValue(), 'Review')
+  }
+  assert.deepEqual(await page.evaluate(() => window.commits), [])
+  assert.deepEqual(failures, [])
+})

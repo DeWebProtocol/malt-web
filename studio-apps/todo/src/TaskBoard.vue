@@ -1,5 +1,6 @@
 <script setup>
-import { useTaskText } from './task-text.mjs'
+import { dateLabel } from './planner.mjs'
+import { useTaskText, useTaskDate } from './task-text.mjs'
 import { computed, onUnmounted, ref } from 'vue'
 import { columns, boardTasks, checklist, columnOf, planBoardMove } from './board.mjs'
 import { summary } from './markdown.mjs'
@@ -7,6 +8,7 @@ import { openBackground } from './interactions.mjs'
 import TodoIcon from './TodoIcon.vue'
 
 const tr = useTaskText()
+const format = useTaskDate()
 const props = defineProps({ tree: Object, today: String, writable: Boolean })
 const emit = defineEmits(['open', 'move'])
 const groups = computed(() => boardTasks(props.tree))
@@ -29,7 +31,6 @@ function toggle(id) {
   expanded.value = next
 }
 function open(id) { emit('open', id) }
-function dateLabel(day) { return day === props.today ? tr('今天') : day.slice(5) }
 function protectedLabel(t) {
   if (t.done) return ''
   if (t.blockers.length) return tr('等待前置任务')
@@ -104,7 +105,7 @@ function stop() { over.value = ''; moving.value = null }
             </select>
           </label>
           <template v-if="c.id==='doing'">
-            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' · '+tr('截止')" :class="{late:t.dueDate<today}">{{ dateLabel(t.dueDate) }}</time>
+            <time v-if="t.dueDate" :datetime="t.dueDate" :title="t.dueDate+' · '+tr('截止')" :class="{late:t.dueDate<today}">{{ tr(dateLabel(t.dueDate,today,format)) }}</time>
             <b v-if="t.effective" :class="'rank p'+t.effective">P{{ t.effective }}</b>
           </template>
         </div>
@@ -124,13 +125,13 @@ function stop() { over.value = ''; moving.value = null }
               </button>
               <small v-if="protectedLabel(child)" class="check-state">{{ protectedLabel(child) }}</small>
               <time v-else-if="child.dueDate && !child.done" :datetime="child.dueDate" :title="child.dueDate+' · '+tr('截止')"
-                :class="{late:child.dueDate<today}">{{ dateLabel(child.dueDate) }}</time>
+                :class="{late:child.dueDate<today}">{{ tr(dateLabel(child.dueDate,today,format)) }}</time>
               <b v-if="child.effective && !child.done" :class="'rank p'+child.effective">P{{ child.effective }}</b>
             </div>
           </div>
         </template>
       </article>
-      <p v-if="!groups[c.id].length" class="lane-empty">{{ previews[c.id] ? tr('放到这里') : tr('暂无{n}任务',c.name) }}</p>
+      <p v-if="!groups[c.id].length" class="lane-empty">{{ previews[c.id] ? tr('放到这里') : tr('暂无{n}任务',tr(c.name)) }}</p>
     </section>
   </div>
 </template>

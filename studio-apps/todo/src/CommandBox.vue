@@ -1,7 +1,10 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import CaptureBar from './CaptureBar.vue'
 import HabitEditor from './HabitEditor.vue'
+
+const tr = useTaskText()
 
 defineProps({ state:Object, tree:Object, options:Array, day:String, error:String })
 const emit = defineEmits(['quick','habit','cancel'])
@@ -25,11 +28,11 @@ function cancel() {
 </script>
 
 <template>
-  <dialog ref="panel" class="command-box" aria-label="快速记录" @cancel.prevent="cancel">
+  <dialog ref="panel" class="command-box" :aria-label="tr('快速记录')" @cancel.prevent="cancel">
     <div v-if="!habit" class="command-heading">
-      <strong>快速记录</strong>
-      <span>输入 / 选择命令</span>
-      <button aria-label="关闭快速记录" @click="cancel">Esc</button>
+      <strong>{{ tr('快速记录') }}</strong>
+      <span>{{ tr('输入 / 选择命令') }}</span>
+      <button :aria-label="tr('关闭快速记录')" @click="cancel">Esc</button>
     </div>
     <CaptureBar ref="bar" v-show="!habit" view="today" :tree="tree" :state="state" :options="options"
       :day="day" @quick="submit" />

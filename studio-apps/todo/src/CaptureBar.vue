@@ -1,4 +1,5 @@
 <script setup>
+import { useTaskText } from './task-text.mjs'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { commands, shortcut } from './projects.mjs'
 import { destinations, everyday, inboxOf } from './daily.mjs'
@@ -7,6 +8,8 @@ import TodoIcon from './TodoIcon.vue'
 import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
 import { timeRange } from './schedule.mjs'
+
+const tr = useTaskText()
 
 const props = defineProps({ state:Object, tree:Object, view:String, day:String, options:Array })
 const emit = defineEmits(['quick'])
@@ -178,53 +181,53 @@ function submit() {
     <div class="entry-line">
       <TodoIcon name="plus" />
       <input ref="input" :value="title" @input="onInput" @compositionend="onInput" @keydown="keydown" @blur="commandIndex=-1"
-        :maxlength="habit?50:140" aria-label="快速添加" role="combobox" aria-autocomplete="list"
+        :maxlength="habit?50:140" :aria-label="tr('快速添加')" role="combobox" aria-autocomplete="list"
         :aria-expanded="commandIndex>=0" :aria-controls="commandIndex>=0 ? menuId : undefined"
         :aria-activedescendant="commandIndex>=0 ? menuId+'-'+commandIndex : undefined"
-        :placeholder="picked ? '输入二级任务，回车添加' : habit ? '想养成什么习惯？' : '记一件事…'">
-      <div v-if="commandIndex>=0" class="command-menu" :id="menuId" role="listbox" aria-label="快捷命令">
+        :placeholder="picked ? tr('输入二级任务，回车添加') : habit ? tr('想养成什么习惯？') : tr('记一件事…')">
+      <div v-if="commandIndex>=0" class="command-menu" :id="menuId" role="listbox" :aria-label="tr('快捷命令')">
         <button v-for="(item,i) in commands" :key="item.key" :id="menuId+'-'+i"
           role="option" tabindex="-1" :aria-selected="commandIndex===i" @pointerdown.prevent
           @pointermove="commandIndex=i" @click="pickCommand(item)">
-          <TodoIcon :name="item.icon" :size="16" />{{ item.label }}<kbd>/{{ item.key }}</kbd>
+          <TodoIcon :name="item.icon" :size="16" />{{ tr(item.label) }}<kbd>/{{ item.key }}</kbd>
         </button>
       </div>
-      <button @click="submit" :disabled="!title.trim() || commandIndex>=0">{{ habit?'设置重复 ›':'添加 ↵' }}</button>
+      <button @click="submit" :disabled="!title.trim() || commandIndex>=0">{{ habit?tr('设置重复 ›'):tr('添加 ↵') }}</button>
     </div>
     <div class="capture-options">
-      <div class="capture-types" role="group" aria-label="记录类型">
-        <button v-for="(label,key) in types" :key="key" :aria-pressed="kind===key" @click="chooseType(key)">{{ label }}</button>
+      <div class="capture-types" role="group" :aria-label="tr('记录类型')">
+        <button v-for="(label,key) in types" :key="key" :aria-pressed="kind===key" @click="chooseType(key)">{{ tr(label) }}</button>
       </div>
-      <select v-if="kind==='simple'" aria-label="重复频率" v-model="goal">
-        <option :value="0">一次性</option>
-        <option :value="1">定时习惯</option>
+      <select v-if="kind==='simple'" :aria-label="tr('重复频率')" v-model="goal">
+        <option :value="0">{{ tr('一次性') }}</option>
+        <option :value="1">{{ tr('定时习惯') }}</option>
       </select>
       <template v-if="kind!=='inbox' && !habit">
         <button v-if="picked" class="chosen-root" :title="selected?.title" @click="openPicker">
-          <span>{{ selected?.label || '重新选择上级' }}</span><TodoIcon name="down" :size="14" />
+          <span>{{ selected?.label || tr('重新选择上级') }}</span><TodoIcon name="down" :size="14" />
         </button>
         <DestinationFields v-else-if="kind==='project'" compact projects-only v-model:list="list" v-model:parent="parent" v-model:name="name" :state="state" :tree="tree" />
-        <DateField ref="dateField" compact optional label="执行日期" :today="day" v-model="date" />
+        <DateField ref="dateField" compact optional :label="tr('执行日期')" :today="day" v-model="date" />
         <TimeRange v-if="date" ref="timeFields" compact optional v-model:start="start" v-model:end="end" />
       </template>
     </div>
-    <small v-if="error" role="alert">{{ error }}</small>
-    <dialog ref="picker" class="root-picker" aria-label="选择一级任务" @close="focusTitle">
+    <small v-if="error" role="alert">{{ tr(error) }}</small>
+    <dialog ref="picker" class="root-picker" :aria-label="tr('选择一级任务')" @close="focusTitle">
       <div class="editor">
-        <div class="between"><strong>添加到一级任务下</strong><button aria-label="关闭项目选择" @click="picker.close()">×</button></div>
-        <input ref="search" type="text" role="combobox" aria-label="搜索一级任务" placeholder="搜索任务或项目"
+        <div class="between"><strong>{{ tr('添加到一级任务下') }}</strong><button :aria-label="tr('关闭项目选择')" @click="picker.close()">×</button></div>
+        <input ref="search" type="text" role="combobox" :aria-label="tr('搜索一级任务')" :placeholder="tr('搜索任务或项目')"
           v-model="query" :aria-controls="projectId" aria-expanded="true"
           :aria-activedescendant="matches.length ? projectId+'-'+cursor : undefined"
           @keydown.down.prevent="moveCursor(1)" @keydown.up.prevent="moveCursor(-1)"
           @keydown.enter.prevent="!$event.isComposing && selectProject(matches[cursor])">
-        <div :id="projectId" role="listbox" aria-label="一级任务">
+        <div :id="projectId" role="listbox" :aria-label="tr('一级任务')">
           <button v-for="(o,i) in matches" :key="o.id" :id="projectId+'-'+i" role="option"
             :aria-selected="cursor===i" @mousedown.prevent @click="selectProject(o)">
-            <span>{{ o.title }}</span><small>{{ o.list }}{{ o.done?' · 已完成':'' }}</small>
+            <span>{{ o.title }}</span><small>{{ o.list }}{{ o.done?' · '+tr('已完成'):'' }}</small>
           </button>
         </div>
-        <small v-if="!matches.length">{{ query ? '没有匹配的一级任务' : '暂无可拆分的一级任务，请先在任务树中新建。' }}</small>
-        <small v-else>↑ ↓ 选择　回车确认　Esc 取消</small>
+        <small v-if="!matches.length">{{ query ? tr('没有匹配的一级任务') : tr('暂无可拆分的一级任务，请先在任务树中新建。') }}</small>
+        <small v-else>{{ tr('↑ ↓ 选择　回车确认　Esc 取消') }}</small>
       </div>
     </dialog>
   </div>

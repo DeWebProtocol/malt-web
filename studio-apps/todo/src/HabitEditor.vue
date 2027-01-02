@@ -1,4 +1,5 @@
 <script setup>
+import { useTaskText, useTaskDate } from './task-text.mjs'
 import { onMounted, ref } from 'vue'
 import DeleteConfirm from './DeleteConfirm.vue'
 import TodoIcon from './TodoIcon.vue'
@@ -6,6 +7,9 @@ import { clock } from './planner.mjs'
 import { endTime, timeRange } from './schedule.mjs'
 import DateField from './DateField.vue'
 import TimeRange from './TimeRange.vue'
+
+const tr = useTaskText()
+const format = useTaskDate()
 
 const props = defineProps({ item:Object, draft:String, day:String })
 const emit = defineEmits(['save','remove','cancel'])
@@ -32,42 +36,42 @@ function save() {
 </script>
 <template>
   <div class="editor habit-editor">
-    <strong>{{ item ? '修改习惯' : '新建习惯' }}</strong>
-    <label>习惯名称<input ref="field" v-model="title" maxlength="50" placeholder="如 散步 20 分钟" @keydown.enter.prevent="!$event.isComposing && save()"></label>
+    <strong>{{ item ? tr('修改习惯') : tr('新建习惯') }}</strong>
+    <label>{{ tr('习惯名称') }}<input ref="field" v-model="title" maxlength="50" :placeholder="tr('如 散步 20 分钟')" @keydown.enter.prevent="!$event.isComposing && save()"></label>
     <div class="fields">
-      <DateField label="起始日期" :today="day" v-model="from" />
+      <DateField :label="tr('起始日期')" :today="day" v-model="from" />
       <TimeRange v-model:start="start" v-model:end="end" />
     </div>
     <div class="between repeat-heading">
-      <strong>每周重复 · {{ days.length }} 天</strong>
+      <strong>{{ tr('每周重复 · {n} 天', days.length) }}</strong>
       <div>
         <button v-for="(pattern,label) in presets" :key="label"
           :aria-pressed="days.length===pattern.length && pattern.every(d=>days.includes(d))"
-          @click="days=[...pattern]">{{ label }}</button>
+          @click="days=[...pattern]">{{ tr(label) }}</button>
       </div>
     </div>
-    <div class="repeat-days" role="group" aria-label="重复日期">
+    <div class="repeat-days" role="group" :aria-label="tr('重复日期')">
       <button v-for="d in 7" :key="d" :aria-pressed="days.includes(d)"
         @click="days=days.includes(d) ? days.filter(n=>n!==d) : [...days,d]">
-        周{{ ' 一二三四五六日'[d] }}<TodoIcon name="check" :size="15" />
+        {{ format('2024-01-0'+d,{weekday:'short'}) }}<TodoIcon name="check" :size="15" />
       </button>
     </div>
-    <small>按本地时间出现在今日和日程中，每次完成单独记录。</small>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <small>{{ tr('按本地时间出现在今日和日程中，每次完成单独记录。') }}</small>
+    <p v-if="error" role="alert">{{ tr(error) }}</p>
     <div class="actions">
-      <button v-if="item" class="danger" @click="removing=true"><TodoIcon name="trash" :size="15" />删除习惯</button>
-      <button @click="emit('cancel')">取消</button>
-      <button class="primary" :disabled="!title.trim() || !days.length" @click="save">保存习惯</button>
+      <button v-if="item" class="danger" @click="removing=true"><TodoIcon name="trash" :size="15" />{{ tr('删除习惯') }}</button>
+      <button @click="emit('cancel')">{{ tr('取消') }}</button>
+      <button class="primary" :disabled="!title.trim() || !days.length" @click="save">{{ tr('保存习惯') }}</button>
     </div>
     <DeleteConfirm v-if="removing" kind="习惯" :title="item.name" @cancel="removing=false" @confirm="emit('remove')">
-      <p>这个习惯的重复安排和全部打卡记录会一起删除。</p>
+      <p>{{ tr('这个习惯的重复安排和全部打卡记录会一起删除。') }}</p>
     </DeleteConfirm>
   </div>
 </template>
 <style>
 .habit-editor>label { display:grid; gap:5px }
 .habit-editor .repeat-heading { flex-wrap:wrap }
-.repeat-heading div { display:flex; gap:3px; padding:3px; background:#e9eeeb; border-radius:9px }
+.repeat-heading div { display:flex; max-width:100%; flex-wrap:wrap; gap:3px; padding:3px; background:#e9eeeb; border-radius:9px }
 .repeat-heading button { min-height:28px; padding:4px 10px; font-size:12px; color:var(--muted) }
 .repeat-heading button[aria-pressed=true] { background:white; color:var(--pine); box-shadow:0 1px 4px #163e3520; font-weight:650 }
 .repeat-heading button:hover:not(:disabled) { background:#d7e6dc }
