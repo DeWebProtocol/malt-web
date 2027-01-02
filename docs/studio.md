@@ -55,6 +55,21 @@ authorize may see **every project and earlier version** in it.
   unlinking Google. Revoke a lost device separately. Removing a key label
   only removes its display name. Keep your encryption recovery material safe.
 
+## Approve a Todo task {#approve-a-todo-task}
+
+Keep your signed-in Studio device separate from the Agent. Give the Agent
+a time-limited Reader for the dedicated Bucket. In the official Todo app,
+choose **Agent review** in Studio's top bar and set up the local approval
+key. Send the request ID to the Agent. Paste its proposal into the same
+dialog within ten minutes.
+
+Check the account, task, version and daily ticket before choosing **Verify
+and complete**. Your device verifies your presence and signs this edit only.
+If someone else changed the task, Studio preserves a conflict copy instead
+of overwriting main. If the connection drops, check the previous submission
+before proposing another change. The review inside Todo itself only opens
+a task. Only Studio can approve a proposal.
+
 ## Find a version
 
 In Bucket settings, open **Preferences**. **Latest version** shows the tip

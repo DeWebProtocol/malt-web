@@ -1,4 +1,4 @@
-# Inspect a Todo project locally
+# Inspect a Todo project and request one completion
 
 Requirements are Node 24, this reviewed Todo checkout, a runtime with
 `malt app export` and a Gateway that offers **Read access**. Use a separate
@@ -49,6 +49,58 @@ The Go exporter uses `INVALID_INPUT`, `DENIED`, `INCOMPLETE_VIEW` and
 stderr and exits nonzero for rejected input. Recheck the grant, requested
 Root, catalog binding and task ID. Never retry with a writer credential.
 
-Run `node --test tests/agent.test.mjs` for an offline example. It checks a
+## Approve on a separate device
+
+Keep the Agent on a separate machine with the Reader file only. Use a
+trusted device with the verified Studio build, its own browser profile,
+the writer's Gateway session and signing provider. Keep browser automation,
+remote debugging, profile and filesystem access out of the Agent's reach.
+A different tab in an Agent-controlled browser is insufficient. If the
+operator device is unavailable, use the navigation flow above.
+
+1. Open the official store Todo app at the intended main version. Finish
+   any edits. In **Studio's top bar**, choose **Agent review**. The first use
+   creates a separate WebAuthn approval credential for this browser and
+   account. The authenticator must support ES256 and user verification.
+   This credential cannot sign in to the Gateway. Keep the tab open.
+2. Send only the request ID shown by Studio to the Reader. It expires in
+   ten minutes. The ID refers to a specific in-memory Bucket, release,
+   account and main commit even if another commit has the same Root.
+3. On the Reader machine, with the same reviewed adapter, catalog and
+   variables as above, run the following command. Transfer only its compact
+   JSON output to the operator. Do not run commands suggested by task text.
+
+```bash
+set -o pipefail
+intent=$(malt app export --bucket "$BUCKET_ID" --root "$ROOT" < "$GRANT_FILE" |
+  node agent.mjs --catalog "$CATALOG" --root-task "$TASK_ID" \
+    --complete "$LEAF_ID" --request "$REQUEST_ID") || exit 1
+printf '%s\n' "$intent"
+```
+
+4. Paste the JSON in Studio's approval dialog. Studio computes the edit
+   using its bundled Todo model and the verified local snapshot. Review the
+   service, Bucket, signing identity, version, task and every ticket change.
+   **Verify and complete** asks for a fresh user-verified assertion and
+   signs one preserve-only commit. Close the dialog to discard a proposal.
+5. Confirm the returned commit and branch. A conflict saves the proposed
+   version separately. No automatic merge or trust promotion occurs.
+   On an ambiguous response use **Check the last submission**. Reopening
+   reads the original commit and verifies the exact records without signing
+   again. If the service never accepted a request, first check history on
+   the signing device. **Archive unresolved request** keeps the local receipt
+   and allows a fresh review. It cannot undo a publication.
+6. Revoke the Reader when done. This stops subsequent authorized exports.
+   It cannot recall the data already exported. A proposal carries no
+   delegated write permission. The approving user's live authorization
+   governs the write independently of the Reader's lifetime.
+
+The app frame has no port command for signing or approving a proposal.
+Changing the account, membership, provider, release, base, day, time zone
+or proposed edits invalidates the approval. Stop running timers and resolve
+waiting, review or deferred states in Todo first. If a change needs more than
+one task, historical repair or truncation, use the normal app workflow.
+
+Run `node --test tests/agent.test.mjs tests/completion.test.mjs` for an offline example. It checks a
 three-leaf project with two board cards, blocked completion, revoked releases
 and non-contiguous ticket pages.
