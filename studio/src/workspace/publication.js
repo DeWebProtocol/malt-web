@@ -48,6 +48,10 @@ export function createPublication(state, actions, lifetime) {
     writeActivityPending
   } = state
 
+  // Keep host policy outside writer inputs and signatures. The queue retains
+  // the same immutable base object through a failed batch and manual retry.
+  const publicationChecks = new WeakMap()
+
   function newWriteID() {
     if (typeof globalThis.crypto?.randomUUID === 'function') {
       return globalThis.crypto.randomUUID()
@@ -105,9 +109,12 @@ export function createPublication(state, actions, lifetime) {
       id: String(intent?.id || newWriteID()),
       base
     }))
-    updateQueuedWriteIntentCount(
+    const queue = updateQueuedWriteIntentCount(
       appendBucketWriteIntents(writeQueues, scope, queued, { atomic: uploadContext.atomic })
     )
+    if (uploadContext.atomic && uploadContext.publicationCheck) {
+      publicationChecks.set(queue.intents.at(-queued.length).base, uploadContext.publicationCheck)
+    }
     uploadStatus.value = {
       key: queued.length === 1 ? 'Queued {count} change for the next root transaction.' : 'Queued {count} changes for the next root transaction.',
       values: { count: queued.length }
@@ -116,7 +123,7 @@ export function createPublication(state, actions, lifetime) {
     return queued
   }
 
-  function writeUploadContextForHead(scope, observed) {
+  function writeUploadContextForHead(scope, observed, publicationCheck) {
     assertBucketScope({ scope }, actions.currentBucketScope())
     assertBucketScope({ scope: bucketHeadScope.value }, scope)
     if (!observed || observed.bucket_id !== scope.bucketID) {
@@ -136,6 +143,7 @@ export function createPublication(state, actions, lifetime) {
         commit_id: String(observed.commit_id || ''),
         root: String(observed.root || ''),
         revision: Number(observed.revision || 0),
+        publicationCheck,
         scope
       })
     })
@@ -186,7 +194,7 @@ export function createPublication(state, actions, lifetime) {
           root: baseRoot,
           commit_id: commitID,
           revision
-        })
+        }, publicationChecks.get(queue.active.base))
         const selectedIDs = new Set(queue.active.intentIDs)
         const intents = queue.intents.filter((intent) => selectedIDs.has(intent.id))
         if (intents.length !== selectedIDs.size) {
@@ -450,6 +458,10 @@ export function createPublication(state, actions, lifetime) {
     const pending = Object.freeze({
       scope,
       provider: providerChoice.value,
+      ...(base.publicationCheck ? {
+        expectedAccount: base.publicationCheck.expectedAccount,
+        beforePush: base.publicationCheck.beforePush
+      } : {}),
       ...(mergePolicy ? { mergePolicy } : {}),
       retryState: {},
       paths: writes.map((item) => item.path),

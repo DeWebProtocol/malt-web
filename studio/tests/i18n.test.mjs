@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { languages, locale, resolveLocale, setLanguage, translate } from '../src/i18n.js'
-import { migrationConfirmation, previewConfirmation } from '../src/apps/confirmations.js'
+import { bindingConfirmation, migrationConfirmation, previewConfirmation } from '../src/apps/confirmations.js'
 
 it('prefers supported explicit choices then the system language, with an English fallback', () => {
   expect(resolveLocale('ja', 'ko-KR')).toBe('ja')
@@ -14,12 +14,30 @@ it('prefers supported explicit choices then the system language, with an English
       expect(locale()).toBe(language)
       const time = new Date('2026-10-09T12:00:00Z')
       expect(time.toLocaleDateString(locale())).toBe(new Intl.DateTimeFormat(language).format(time))
-      for (const key of ['App Store', 'Sign in', 'Stay on main', 'Application access', 'Forget app approvals']) {
+      for (const key of ['App Store', 'Sign in', 'Stay on main', 'Application access', 'Forget app approvals',
+        'Uninstall app', 'Restore app']) {
         expect(translate(key) === key).toBe(language === 'en')
       }
     }
   } finally {
     setLanguage('')
+  }
+})
+
+it.each([
+  ['en', 'Uninstall this app', 'Restore this app'],
+  ['zh-CN', '卸载此应用', '恢复此应用'],
+  ['ja', 'アンインストール', 'アプリを復元'],
+  ['ko', '앱을 제거', '앱을 복원']
+])('identifies the affected instance and localizes both binding prompts in %s', (language, uninstall, restore) => {
+  const release = { publisherId: 'studio', pkg: { manifest: { id: 'studio.test', name: 'A\nB', version: '1.0.1' } } }
+  const bucket = { name: 'Work\u202e', id: 'bkt_1' }
+  for (const [index, label] of [uninstall, restore].entries()) {
+    const prompt = bindingConfirmation({ restore: !!index, bucket, release, root: 'root1' }, language)
+    expect(prompt.split('\n')).toHaveLength(6)
+    for (const value of [label, 'Work� (bkt_1)', 'A�B 1.0.1', 'studio / studio.test', 'root1', 'data/', 'app.uninstalled.json']) {
+      expect(prompt).toContain(value)
+    }
   }
 })
 

@@ -88,6 +88,31 @@ Finish pending edits first. **Forget app approvals** removes the local
 launch permission and keeps your data. Foreground notices require an open,
 active app. Closing it stops delivery.
 
+## Uninstall or restore a store app
+
+An owner or admin can remove one installation for everyone using its
+Bucket. Other instances have their own Buckets. To stop automatic launch
+only in this browser, choose **Forget app approvals** instead.
+
+1. Save your edits and open the instance at the latest main version. In
+   the account menu, select **Uninstall app**. Check the Bucket name and ID,
+   publisher, version and current Root before confirming.
+2. Studio saves the exact release binding in `app.uninstalled.json` and
+   removes `app.json` in one signed change. Open the Bucket in Files to see
+   your existing `data/` records. Keep the saved binding for recovery.
+3. In the root directory, select **Restore app**. Studio checks the saved
+   publisher, package digest, release Root and records. If that exact
+   version is still published, confirm to restore `app.json` and remove
+   `app.uninstalled.json`. Studio keeps the current records and skips
+   first-run data. Review the app before choosing **Trust and open**.
+
+Neither action overwrites an existing destination. Both clear launch
+approvals for this Bucket in this browser before publication, even if a
+retry is needed. Other tabs may still be active. If the connection drops,
+check pending changes and history before retrying. If Studio saves a
+conflict branch, compare it with main in **Branches**. When a release is
+unavailable, your records remain accessible in Files.
+
 ## Inspect a file
 
 Open a file’s menu and select **Proof**. When a portable proof is available,

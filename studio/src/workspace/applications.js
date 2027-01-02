@@ -1,3 +1,4 @@
+import { changeStoreBinding } from './store-binding.js'
 import { createCompletion } from './completion.js'
 import { translate } from '../i18n.js'
 import { migrationConfirmation, previewConfirmation } from '../apps/confirmations.js'
@@ -54,6 +55,41 @@ export function createApplications(state, actions, lifetime, effects) {
     actions.switchWorkspaceView(false)
   }
 
+  function createReader(snapshot, readSignal) {
+    function checkSelection() {
+      readSignal.throwIfAborted()
+      if (!actions.workspaceSnapshotMatches(snapshot)) throw new DOMException('Bucket changed', 'AbortError')
+    }
+    async function verified(path, directory) {
+      checkSelection()
+      const { baseURL, root, bucketID, apiKey, layout } = snapshot
+      const payload = await actions.withDaemonTimeout('read application', (signal) =>
+        (directory ? readDirectory : readContentBlob)({
+          baseURL,
+          root,
+          bucketID,
+          apiKey,
+          layout,
+          path,
+          contentCache: verifiedContentCache,
+          signal: AbortSignal.any([signal, readSignal])
+        })
+      )
+      checkSelection()
+      const result = await actions.verifyContentAndMark(path, payload, snapshot)
+      checkSelection()
+      if (!result?.valid || !result.payloadBound) throw new Error('Unverified application content')
+      return directory ? payload.entries.map((e) => ({ name: e.name, kind: e.type })) : payload.bytes
+    }
+    return {
+      entries: entries.value,
+      signal: readSignal,
+      checkSelection,
+      readFile: (path) => verified(path, false),
+      readDirectory: (path) => verified(path, true)
+    }
+  }
+
   effects.observe(
     [root, currentPath, previewView, proofView, bucketID, apiKey, localBuild, showFiles],
     async (_values, _old, onCleanup) => {
@@ -89,42 +125,15 @@ export function createApplications(state, actions, lifetime, effects) {
       const snapshot = actions.captureWorkspaceSnapshot('')
       const controller = new AbortController()
       onCleanup(() => controller.abort())
-      function checkSelection() {
-        controller.signal.throwIfAborted()
-        if (!actions.workspaceSnapshotMatches(snapshot)) throw new DOMException('Bucket changed', 'AbortError')
-      }
-      async function verified(path, directory) {
-        checkSelection()
-        const { baseURL, root, bucketID, apiKey, layout } = snapshot
-        const payload = await actions.withDaemonTimeout('read application', (signal) =>
-          (directory ? readDirectory : readContentBlob)({
-            baseURL,
-            root,
-            bucketID,
-            apiKey,
-            layout,
-            path,
-            contentCache: verifiedContentCache,
-            signal: AbortSignal.any([signal, controller.signal])
-          })
-        )
-        checkSelection()
-        const result = await actions.verifyContentAndMark(path, payload, snapshot)
-        checkSelection()
-        if (!result?.valid || !result.payloadBound) throw new Error('Unverified application content')
-        return directory ? payload.entries.map((e) => ({ name: e.name, kind: e.type })) : payload.bytes
-      }
+      const reader = createReader(snapshot, controller.signal)
       appLoading.value = true
       try {
         const app = await readApplication({
           catalog: actions.takeOpeningCatalog?.(snapshot),
-          entries: entries.value,
-          signal: controller.signal,
-          local,
-          readFile: (path) => verified(path, false),
-          readDirectory: (path) => verified(path, true)
+          ...reader,
+          local
         })
-        checkSelection()
+        reader.checkSelection()
         appSession.value = app && {
           ...app,
           root: snapshot.root,
@@ -406,6 +415,8 @@ export function createApplications(state, actions, lifetime, effects) {
   return {
     trustApp,
     revokeApp,
+    uninstallApp: () => changeStoreBinding(state, actions, lifetime, createReader, false),
+    restoreApp: () => changeStoreBinding(state, actions, lifetime, createReader, true),
     stopPreview,
     startPreview,
     enablePreviewEdits,

@@ -13,8 +13,47 @@ export function hasAppLayout(entries) {
   return entries.some(e => e.name === 'app.json' && e.kind === 'file')
 }
 
+const detachedPath = 'app.uninstalled.json'
+
+// Both names are user-visible. Never replace an existing file or directory.
+export function canMoveBinding(entries, restore) {
+  const source = restore ? detachedPath : 'app.json'
+  const target = restore ? 'app.json' : detachedPath
+  const inputs = entries.filter(e => e.name === source)
+  return inputs.length === 1 && inputs[0].kind === 'file' && !entries.some(e => e.name === target)
+}
+
 function upload(path, text) {
   return { path, file: new Blob([text], { type: 'application/json' }) }
+}
+
+// Keep the exact publisher and digest alongside the lock while detached.
+// Restoring must never replay initial records or a migration.
+export async function bindingMove(reader, current) {
+  const restore = !current
+  if (!canMoveBinding(reader.entries, restore)) throw new Error('Binding path unavailable')
+  let release = current
+  if (restore) {
+    const bytes = await reader.readFile(detachedPath)
+    if (bytes.byteLength > 2048) throw new Error('Invalid saved binding')
+    const text = decoder.decode(bytes)
+    const saved = JSON.parse(text)
+    if (!hasFields(saved, ['lock', 'publisherId', 'sha256']) || text !== JSON.stringify(saved))
+      throw new Error('Invalid saved binding')
+    release = await resolveBinding(validateLock(saved.lock), reader.signal)
+    if (release.publisherId !== saved.publisherId || release.sha256 !== saved.sha256)
+      throw new Error('Saved release identity changed')
+    await readRecords(reader)
+  }
+  if (release.source !== 'store') throw new Error('Only store installations have bindings')
+  const { id, version } = release.pkg.manifest
+  const lock = validateLock({ id, version, root: release.release })
+  const saved = { lock, publisherId: release.publisherId, sha256: release.sha256 }
+  return {
+    release,
+    files: [upload(restore ? 'app.json' : detachedPath, JSON.stringify(restore ? lock : saved))],
+    deletions: [{ kind: 'delete-path', path: restore ? detachedPath : 'app.json', expectedKind: 'file' }]
+  }
 }
 
 // Install and edit transactions use signed preserve. An update never replays
