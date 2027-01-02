@@ -108,7 +108,10 @@ export function createPublication(state, actions, lifetime) {
     updateQueuedWriteIntentCount(
       appendBucketWriteIntents(writeQueues, scope, queued, { atomic: uploadContext.atomic })
     )
-    uploadStatus.value = `Queued ${queued.length} change${queued.length === 1 ? '' : 's'} for the next root transaction.`
+    uploadStatus.value = {
+      key: queued.length === 1 ? 'Queued {count} change for the next root transaction.' : 'Queued {count} changes for the next root transaction.',
+      values: { count: queued.length }
+    }
     scheduleBucketWriteIntentDrain(scope)
     return queued
   }
@@ -190,7 +193,10 @@ export function createPublication(state, actions, lifetime) {
           throw new Error('queued browser write transaction lost one or more intents')
         }
 
-        writeTransactionStatus.value = `Preparing ${intents.length} queued change${intents.length === 1 ? '' : 's'}…`
+        writeTransactionStatus.value = {
+          key: intents.length === 1 ? 'Preparing {count} queued change…' : 'Preparing {count} queued changes…',
+          values: { count: intents.length }
+        }
         const transaction = await actions.withDaemonTimeout(
           `materialize ${intents.length} queued change${intents.length === 1 ? '' : 's'}`,
           async (signal) => {
@@ -240,9 +246,11 @@ export function createPublication(state, actions, lifetime) {
           currentRoot: transaction.newRoot,
           writes: transaction.writes,
           writerBinding: operationWriterBinding,
-          successMessage: intents[0].atomicGroup ? '' : `Saved ${intents.length} change${intents.length === 1 ? '' : 's'}.`,
-          conflictMessage: (result) =>
-            `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`,
+          successMessage: intents[0].atomicGroup ? '' : {
+            key: intents.length === 1 ? 'Saved {count} change.' : 'Saved {count} changes.',
+            values: { count: intents.length }
+          },
+          conflictMessage: conflictNotice,
           localMessage: 'Computed a local queued candidate root.'
         })
       } catch (err) {
@@ -288,6 +296,13 @@ export function createPublication(state, actions, lifetime) {
     uploadStatus.value = 'Retry dismissed. Any changes already published to the Gateway are unchanged.'
   }
 
+  function conflictNotice(result) {
+    return {
+      key: 'Gateway preserved the queued transaction on {branch}. main was not overwritten.',
+      values: { branch: result.branch.name }
+    }
+  }
+
   async function retryPendingPush() {
     const pending = pendingPush.value
     if (!pending || !canWriteBucket.value || writeActivityPending.value || interactionBusy.value) return
@@ -305,7 +320,7 @@ export function createPublication(state, actions, lifetime) {
         selected: result.status !== 'branched'
       }
       if (result.status === 'branched') {
-        uploadStatus.value = `Gateway preserved the queued transaction on ${result.branch.name}. main was not overwritten.`
+        uploadStatus.value = conflictNotice(result)
       } else {
         await actions.selectPublishedHead(result, pending.candidateRoot)
         actions.showTransientUploadSuccess('Changes saved.')

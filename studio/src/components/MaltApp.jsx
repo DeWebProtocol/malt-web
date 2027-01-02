@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText, useLocale } from '../i18n.js'
 import React, { Fragment } from 'react'
 import clsx from 'clsx'
@@ -22,18 +23,19 @@ import Directory from './Directory.jsx'
 import UploadResult from './UploadResult.jsx'
 
 const ConnectionNotices = observer(function ConnectionNotices({ model }) {
+  const t = useText()
   return (
     <>
       {model.filOneDegraded ? (
         <p role="status" className="malt-app__bucket-status">
-          Fil One storage is experiencing problems. The Gateway is retrying synchronization.
+          {t('Fil One storage is experiencing problems. The Gateway is retrying synchronization.')}
         </p>
       ) : null}
       {model.headConnectionStatus ? (
-        <p role="status" className="malt-app__bucket-status">{model.headConnectionStatus}</p>
+        <p role="status" className="malt-app__bucket-status">{t(model.headConnectionStatus)}</p>
       ) : null}
       {model.branchSyncError ? (
-        <p role="status" className="malt-app__bucket-status">{model.branchSyncError}</p>
+        <p role="status" className="malt-app__bucket-status">{t(model.branchSyncError)}</p>
       ) : null}
     </>
   )
@@ -59,7 +61,7 @@ export default observer(function MaltApp(props) {
   return (
     <>
       <section
-        aria-label="MALT app"
+        aria-label={t('MALT app')}
         className={clsx('malt-app', { 'is-login': !model.signedIn, 'is-dropping': model.dropActive })}
       >
         {!model.signedIn ? (
@@ -82,14 +84,14 @@ export default observer(function MaltApp(props) {
               aria-live="polite"
               className="malt-app__dropzone"
             >
-              <strong>Drop files or folders</strong>
-              <span>{model.root ? `Target: ${model.currentLabel}` : 'Target: new root'}</span>
+              <strong>{t('Drop files or folders')}</strong>
+              <span>{model.root ? t('Target: {name}', { name: model.currentLabel }) : t('Target: new root')}</span>
             </div>
             {model.selectedBucket && !model.accountPanel && !model.bucketPickerOpen ? (
               <main className={clsx('malt-app__main', { 'app-open': model.appMode })}>
                 {!model.appMode ? <FileTree model={model} /> : null}
                 <section
-                  aria-label={model.appMode ? 'Application' : 'Current directory'}
+                  aria-label={model.appMode ? t('Application') : t('Current directory')}
                   className="malt-app__content"
                 >
                   <div className="workspace-notices">
@@ -98,15 +100,15 @@ export default observer(function MaltApp(props) {
                     (!inApp || !model.localHead || model.headSyncError || model.hasLocalChanges) ? (
                       <div role="status" className="malt-app__bucket-status">
                         {!model.localHead && !model.headSyncError ? (
-                          <span>Viewing a saved copy. Changes are disabled.</span>
+                          <span>{t('Viewing a saved copy. Changes are disabled.')}</span>
                         ) : model.headSyncError ? (
-                          <span>{model.headSyncError}</span>
+                          <span>{t(model.headSyncError)}</span>
                         ) : model.hasLocalChanges ? (
-                          <span>A newer Bucket version is available. Your edits keep their original base.</span>
+                          <span>{t('A newer Bucket version is available. Your edits keep their original base.')}</span>
                         ) : model.mayFollowHead ? (
-                          <span>Verifying the latest version…</span>
+                          <span>{t('Verifying the latest version…')}</span>
                         ) : (
-                          <span>A newer Bucket version is available. This version stays open until you refresh.</span>
+                          <span>{t('A newer Bucket version is available. This version stays open until you refresh.')}</span>
                         )}
                         {!model.mayFollowHead || model.headSyncError ? (
                           <button
@@ -114,15 +116,15 @@ export default observer(function MaltApp(props) {
                             disabled={model.interactionBusy || model.hasLocalChanges}
                             onClick={model.refreshBucketHead}
                           >
-                            {model.localHead ? 'Refresh to latest' : 'Return to main'}
+                            {model.localHead ? t('Refresh to latest') : t('Return to main')}
                           </button>
                         ) : null}
                       </div>
                     ) : null}
                     {model.error ? (
                       <p className="malt-app__error" role="alert">
-                        {model.error}
-                        {inApp ? <button type="button" onClick={() => { model.error = '' }}>Dismiss</button> : null}
+                        <Problem message={model.error} />
+                        {inApp ? <button type="button" onClick={() => { model.error = '' }}>{t('Dismiss')}</button> : null}
                       </p>
                     ) : null}
                     {model.pendingPush && !model.writeActivityPending ? (
@@ -130,7 +132,7 @@ export default observer(function MaltApp(props) {
                         {model.dismissPushID === model.pendingPush.pushID ? (
                           <Fragment>
                             {
-                              ' Stop retrying? Check main and branches before repeating the change. This cannot undo an accepted push. '
+                              ' ' + t('Stop retrying? Check main and branches before repeating the change. This cannot undo an accepted push.') + ' '
                             }
                             <button
                               type="button"
@@ -138,7 +140,7 @@ export default observer(function MaltApp(props) {
                                 model.dismissPushID = ''
                               }}
                             >
-                              Keep pending
+                              {t('Keep pending')}
                             </button>
                             <button
                               type="button"
@@ -146,7 +148,7 @@ export default observer(function MaltApp(props) {
                               onClick={model.dismissPendingPush}
                               className="malt-app__danger-button"
                             >
-                              Stop retrying
+                              {t('Stop retrying')}
                             </button>
                           </Fragment>
                         ) : (
@@ -154,14 +156,14 @@ export default observer(function MaltApp(props) {
                             {model.bucketHead?.commit_id &&
                             model.bucketHead.commit_id === model.pendingPush.retryState.signed?.id &&
                             model.bucketHead.root === model.pendingPush.candidateRoot
-                              ? 'The Gateway reports this commit on main. Retry push to verify the receipt before reloading. '
-                              : 'Publication is unconfirmed. Retry push to check the original submission before reloading. '}
+                              ? t('The Gateway reports this commit on main. Retry push to verify the receipt before reloading.') + ' '
+                              : t('Publication is unconfirmed. Retry push to check the original submission before reloading.') + ' '}
                             <button
                               type="button"
                               disabled={model.interactionBusy || !model.canWriteBucket}
                               onClick={model.retryPendingPush}
                             >
-                              Retry push
+                              {t('Retry push')}
                             </button>
                             <button
                               type="button"
@@ -170,21 +172,20 @@ export default observer(function MaltApp(props) {
                                 model.dismissPushID = model.pendingPush.pushID
                               }}
                             >
-                              Dismiss retry
+                              {t('Dismiss retry')}
                             </button>
                           </Fragment>
                         )}
                       </p>
                     ) : model.queuedWriteIntentCount && !model.writeActivityPending ? (
                       <p className="malt-app__status-line">
-                        {model.queuedWriteIntentCount}
-                        {' pending changes in this tab. '}
+                        {t('{count} pending changes in this tab.', { count: model.queuedWriteIntentCount })}{' '}
                         <button
                           type="button"
                           disabled={model.interactionBusy || !model.canWriteBucket}
                           onClick={model.retryChanges}
                         >
-                          Retry changes
+                          {t('Retry changes')}
                         </button>
                       </p>
                     ) : null}
@@ -192,21 +193,15 @@ export default observer(function MaltApp(props) {
                       <p key={intent.id} role="alert" className="malt-app__error">
                         {intent.atomicGroup ? (
                           <Fragment>
-                            {'Could not save app changes. '}
-                            {intent.failure}
+                            {t('Could not save app changes.') + ' '}
+                            <Problem message={intent.failure} />
                           </Fragment>
                         ) : (
                           <Fragment>
-                            {' Failed to '}
-                            {intent.kind === 'put-file'
-                              ? 'upload'
-                              : intent.kind === 'delete-path'
-                                ? 'delete'
-                                : 'create'}
-                            {' “'}
-                            {intent.path}
-                            {'” — '}
-                            {intent.failure}
+                            {t(intent.kind === 'put-file' ? 'Failed to upload “{path}”' : intent.kind === 'delete-path'
+                              ? 'Failed to delete “{path}”' : 'Failed to create “{path}”', { path: intent.path })}
+                            {' — '}
+                            <Problem message={intent.failure} />
                             {'. '}
                           </Fragment>
                         )}
@@ -216,7 +211,7 @@ export default observer(function MaltApp(props) {
                             model.cancelFailedWrite(intent.id)
                           }}
                         >
-                          {intent.atomicGroup ? 'Cancel app changes' : 'Cancel failed change'}
+                          {intent.atomicGroup ? t('Cancel app changes') : t('Cancel failed change')}
                         </button>
                       </p>
                     ))}
@@ -229,7 +224,7 @@ export default observer(function MaltApp(props) {
                           'malt-app__operation-status': model.writeActivityPending
                         })}
                       >
-                        {model.operationStatusMessage}
+                        {t(model.operationStatusMessage)}
                       </p>
                     ) : null}
                     {model.appSession?.approved ? (
@@ -238,7 +233,7 @@ export default observer(function MaltApp(props) {
                   </div>
                   <WorkspaceToolbar model={model} />
                   {!model.appMode && model.readStatus && (model.entries.length || model.previewView) ? (
-                    <p role="status" className="malt-app__status-line">{model.readStatus}</p>
+                    <p role="status" className="malt-app__status-line">{t(model.readStatus)}</p>
                   ) : null}
                   {model.appInstaller ? <InstallDialog model={model} /> : null}
                   {model.appSession?.approved ? (
@@ -306,17 +301,17 @@ export default observer(function MaltApp(props) {
                                 </svg>
                               </span>
                               <div className="malt-app__folder-create-title">
-                                <strong id="malt-new-folder-title">New folder</strong>
+                                <strong id="malt-new-folder-title">{t('New folder')}</strong>
                                 <span>
-                                  {'Inside '}
+                                  {t('Inside') + ' '}
                                   <code>{model.currentLabel}</code>
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 disabled={model.interactionBusy}
-                                aria-label="Close new folder form"
-                                title="Close"
+                                aria-label={t('Close new folder form')}
+                                title={t('Close')}
                                 onClick={model.cancelFolderCreate}
                                 className="malt-app__folder-create-close"
                               >
@@ -332,14 +327,14 @@ export default observer(function MaltApp(props) {
                               </button>
                             </div>
                             <label htmlFor="malt-new-folder-name">
-                              <span>Folder name</span>
+                              <span>{t('Folder name')}</span>
                               <input
                                 id="malt-new-folder-name"
                                 ref={model.folderNameInputRef}
                                 type="text"
                                 autoComplete="off"
                                 maxLength="255"
-                                placeholder="e.g. docs"
+                                placeholder={t('e.g. docs')}
                                 aria-describedby="malt-new-folder-help"
                                 disabled={model.interactionBusy}
                                 required
@@ -351,7 +346,7 @@ export default observer(function MaltApp(props) {
                             </label>
                             <p id="malt-new-folder-help" className="malt-app__folder-create-help">
                               {
-                                ' Use one name only. You can open the new folder and create another folder inside it. '
+                                ' ' + t('Use one name only. You can open the new folder and create another folder inside it.') + ' '
                               }
                             </p>
                             <div className="malt-app__folder-create-actions">
@@ -367,7 +362,7 @@ export default observer(function MaltApp(props) {
                                 disabled={model.interactionBusy}
                                 className="malt-app__folder-create-submit"
                               >
-                                {model.busy ? 'Creating…' : 'Create folder'}
+                                {model.busy ? t('Creating…') : t('Create folder')}
                               </button>
                             </div>
                           </form>
@@ -400,9 +395,7 @@ export default observer(function MaltApp(props) {
                             <div className="malt-app__folder-create-head">
                               <div className="malt-app__folder-create-title">
                                 <strong id="malt-delete-entry-title">
-                                  {' Delete '}
-                                  {model.entryDeleteTarget.kind === 'dir' ? 'folder' : 'file'}
-                                  {'? '}
+                                  {t(model.entryDeleteTarget.kind === 'dir' ? 'Delete folder?' : 'Delete file?')}
                                 </strong>
                                 <span>
                                   <code>/{model.entryDeleteTarget.path}</code>
@@ -411,7 +404,7 @@ export default observer(function MaltApp(props) {
                               <button
                                 type="button"
                                 disabled={model.interactionBusy}
-                                aria-label="Close delete confirmation"
+                                aria-label={t('Close delete confirmation')}
                                 onClick={model.cancelEntryDelete}
                                 className="malt-app__folder-create-close"
                               >
@@ -421,13 +414,13 @@ export default observer(function MaltApp(props) {
                             {model.entryDeleteTarget.kind === 'dir' ? (
                               <p>
                                 {
-                                  ' The folder and every item inside it will be removed from the new main version. '
+                                  ' ' + t('The folder and every item inside it will be removed from the new main version.') + ' '
                                 }
                               </p>
                             ) : (
-                              <p>The file will be removed from the new main version.</p>
+                              <p>{t('The file will be removed from the new main version.')}</p>
                             )}
-                            <p>Earlier immutable Bucket history is retained.</p>
+                            <p>{t('Earlier immutable Bucket history is retained.')}</p>
                             <div className="malt-app__folder-create-actions">
                               <button
                                 type="button"
@@ -442,8 +435,8 @@ export default observer(function MaltApp(props) {
                                 className="malt-app__danger-button"
                               >
                                 {model.busy
-                                  ? 'Deleting…'
-                                  : `Delete ${model.entryDeleteTarget.kind === 'dir' ? 'folder' : 'file'}`}
+                                  ? t('Deleting…')
+                                  : t(model.entryDeleteTarget.kind === 'dir' ? 'Delete folder' : 'Delete file')}
                               </button>
                             </div>
                           </form>
@@ -468,7 +461,7 @@ export default observer(function MaltApp(props) {
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16Zm3.78-9.72-4.25 4.25a.75.75 0 0 1-1.06 0L4.22 8.28a.75.75 0 0 1 1.06-1.06L7 8.94l3.72-3.72a.75.75 0 0 1 1.06 1.06Z" />
               </svg>
-              <span>{model.uploadSuccessToast}</span>
+              <span>{t(model.uploadSuccessToast)}</span>
             </div>
           ) : null}
         </Fragment>

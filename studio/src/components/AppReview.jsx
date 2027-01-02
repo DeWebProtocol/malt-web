@@ -48,17 +48,17 @@ export default function AppReview({ release }) {
         {release.release ? (
           <details data-appreview="">
             <summary data-appreview="">
-              {'Release Root · '}
+              {t('Release Root') + ' · '}
               {release.release.slice(0, 15)}…
             </summary>
             <code data-appreview="">{release.release}</code>
-            <p data-appreview="">Package SHA-256</p>
+            <p data-appreview="">{t('Package SHA-256')}</p>
             <code data-appreview="">{release.sha256}</code>
           </details>
         ) : (
           <details data-appreview="">
             <summary data-appreview="">
-              {'Package SHA-256 · '}
+              {t('Package SHA-256') + ' · '}
               {release.sha256.slice(0, 12)}…
             </summary>
             <code data-appreview="">{release.sha256}</code>

@@ -1,3 +1,6 @@
+import Problem from './Problem.jsx'
+import { useText, useLocale } from '../i18n.js'
+import Language from './Language.jsx'
 import React, { Fragment } from 'react'
 import { observer } from 'mobx-react-lite'
 
@@ -5,7 +8,11 @@ import { useModel } from '../state/store.js'
 import { createObsidianWorkspaceModel } from './ObsidianWorkspaceModel.js'
 
 export default observer(function ObsidianWorkspace(props) {
+  const t = useText()
+  const language = useLocale()
+  React.useLayoutEffect(() => { document.documentElement.lang = language }, [language])
   const model = useModel(createObsidianWorkspaceModel, props)
+  const paths = React.useMemo(() => [...model.paths].sort(new Intl.Collator(language, { numeric: true }).compare), [model.paths, language])
   return (
     <>
       <div className="obs-app">
@@ -14,10 +21,11 @@ export default observer(function ObsidianWorkspace(props) {
           <b>Studio</b>
           <span className="divider">/</span>
           <b className="product">Obsidian</b>
+          <Language />
           {model.state && !model.needsCode ? (
             <span className="right">
               {!model.pollError ? <span className="dot" /> : null}
-              {model.pollError ? '正在重试' : '本机已连接'}
+              {model.pollError ? t('Retrying') : t('Connected locally')}
               {' · '}
               {model.state.Owner}
             </span>
@@ -25,17 +33,16 @@ export default observer(function ObsidianWorkspace(props) {
         </header>
         {!model.meta || model.needsCode || !model.state ? (
           <main className="connect">
-            <h1>连接 MALT Sync</h1>
+            <h1>{t('Connect to MALT Sync')}</h1>
             {!model.meta ? (
               <Fragment>
                 <p>
-                  先启动 MALT Sync 桌面客户端。请在本机窗口核对账户和 Bucket，再创建或连接
-                  Vault。网页不会转交你的登录信息。
+                  {t('Start the MALT Sync desktop client. Confirm the account and Bucket in the local window before creating or connecting a vault. This page will not forward your sign-in details.')}
                 </p>
                 <a href="http://127.0.0.1:43147/?app=obsidian" rel="noreferrer">
-                  打开本机 Studio ↗
+                  {t('Open local Studio ↗')}
                 </a>
-                <p>如果更改过端口，请使用客户端显示的地址。</p>
+                <p>{t('If you changed the port, use the address shown by the client.')}</p>
               </Fragment>
             ) : model.needsCode ? (
               <form
@@ -45,7 +52,7 @@ export default observer(function ObsidianWorkspace(props) {
                 }}
               >
                 <label>
-                  输入本机实例目录中 studio-code.txt 的连接码
+                  {t('Enter the code from studio-code.txt in the local instance directory')}
                   <input
                     type="password"
                     disabled={model.loading}
@@ -58,11 +65,11 @@ export default observer(function ObsidianWorkspace(props) {
                   />
                 </label>
                 <button disabled={model.loading} className="primary">
-                  连接本机
+                  {t('Connect locally')}
                 </button>
                 {model.dirty ? (
                   <label>
-                    未保存的草稿，可先复制备份
+                    {t('Unsaved draft. Copy it first to keep a backup.')}
                     <textarea readOnly value={model.draft} />
                   </label>
                 ) : null}
@@ -74,16 +81,16 @@ export default observer(function ObsidianWorkspace(props) {
                   model.task(() => model.refresh())
                 }}
               >
-                {model.loading ? '正在核对版本…' : '重新连接'}
+                {model.loading ? t('Checking version…') : t('Reconnect')}
               </button>
             )}
-            {model.error ? <p role="alert">{model.error}</p> : null}
+            {model.error ? <p role="alert"><Problem message={model.error} /></p> : null}
           </main>
         ) : (
           <main inert={!!model.dialog}>
             <div className="heading">
               <div>
-                <small>OBSIDIAN · 加密 BUCKET</small>
+                <small>{t('OBSIDIAN · ENCRYPTED BUCKET')}</small>
                 <h1>{model.state.Name}</h1>
               </div>
               <div className="actions">
@@ -93,7 +100,7 @@ export default observer(function ObsidianWorkspace(props) {
                     model.task(() => model.refresh(true))
                   }}
                 >
-                  刷新
+                  {t('Refresh')}
                 </button>
                 <button
                   disabled={model.loading || model.dirty}
@@ -102,23 +109,23 @@ export default observer(function ObsidianWorkspace(props) {
                     model.openDialog('create')
                   }}
                 >
-                  ＋ 新建 Vault
+                  {t('＋ New vault')}
                 </button>
               </div>
             </div>
             {(model.error || model.pollError) && !model.dialog ? (
-              <div role="alert">{model.error || model.pollError}</div>
+              <div role="alert"><Problem message={model.error || model.pollError} /></div>
             ) : null}
             {!model.current ? (
               <div className="welcome">
-                <h2>在这里创建第一个 Vault</h2>
-                <p>每个笔记库都有独立的文件树，可以分别连接到 Obsidian。</p>
+                <h2>{t('Create your first vault here')}</h2>
+                <p>{t('Each vault has its own file tree and can connect to Obsidian independently.')}</p>
               </div>
             ) : (
               <div className="shell">
                 <aside>
                   <small>
-                    {'笔记库　'}
+                    {t('Vaults') + '　'}
                     {model.vaults.length}
                   </small>
                   {model.vaults.map((v) => (
@@ -139,17 +146,16 @@ export default observer(function ObsidianWorkspace(props) {
                       <span>
                         {v.Name}
                         <small>
-                          {v.Devices?.length || 0}
-                          {' 台设备'}
+                          {t(v.Devices?.length === 1 ? '{count} device' : '{count} devices', { count: v.Devices?.length || 0 })}
                         </small>
                       </span>
                     </button>
                   ))}
                   <details>
-                    <summary>应用版本 · r{model.state.Revision}</summary>
-                    <small>Bucket ID</small>
+                    <summary>{t('App version')} · r{model.state.Revision}</summary>
+                    <small>{t('Bucket ID')}</small>
                     <code>{model.state.Bucket}</code>
-                    <small>应用 Root</small>
+                    <small>{t('App Root')}</small>
                     <code>{model.state.Root}</code>
                   </details>
                 </aside>
@@ -158,9 +164,8 @@ export default observer(function ObsidianWorkspace(props) {
                     <div>
                       <h2>{model.current.Name}</h2>
                       <small>
-                        {model.paths.length}
-                        {' 个文件　·　'}
-                        {model.shorten(model.current.Root)}
+                        {t(model.paths.length === 1 ? '{count} file' : '{count} files', { count: model.paths.length })} ·{' '}
+                        {model.current.Root ? model.shorten(model.current.Root) : t('Waiting for first commit')}
                       </small>
                     </div>
                     <div className="actions">
@@ -170,10 +175,10 @@ export default observer(function ObsidianWorkspace(props) {
                           model.openDialog('rename')
                         }}
                       >
-                        重命名
+                        {t('Rename')}
                       </button>
                       <button disabled={model.loading || model.dirty} onClick={model.openPair} className="dark">
-                        连接桌面插件
+                        {t('Connect desktop plugin')}
                       </button>
                     </div>
                   </div>
@@ -186,9 +191,9 @@ export default observer(function ObsidianWorkspace(props) {
                           model.openDialog('note')
                         }}
                       >
-                        ＋ 新建笔记
+                        {t('＋ New note')}
                       </button>
-                      {model.paths.map((p) => (
+                      {paths.map((p) => (
                         <button
                           key={p}
                           aria-pressed={p === model.path}
@@ -210,10 +215,10 @@ export default observer(function ObsidianWorkspace(props) {
                             <textarea
                               ref={model.editorRef}
                               spellCheck="false"
-                              aria-label="Markdown 正文"
+                              aria-label={t('Markdown body')}
                               readOnly={model.editorLocked}
                               onCompositionEnd={model.finishComposition}
-                              placeholder="输入 Markdown…"
+                              placeholder={t('Enter Markdown…')}
                               value={model.draft}
                               onBlur={model.finishComposition}
                               onCompositionStart={(event) => {
@@ -224,10 +229,10 @@ export default observer(function ObsidianWorkspace(props) {
                               }}
                             />
                             {model.outdated ? (
-                              <p role="alert">远端版本有变化，草稿仍保留在此处。复制草稿后放弃修改并刷新。</p>
+                              <p role="alert">{t('The remote version changed. Your draft is still here. Copy it, then discard your edits and refresh.')}</p>
                             ) : null}
                             <div className="actions">
-                              <small>{model.dirty ? '本地草稿' : '已验证'}</small>
+                              <small>{model.dirty ? t('Local draft') : t('Verified')}</small>
                               {model.dirty ? (
                                 <button
                                   disabled={model.loading || model.composing}
@@ -236,7 +241,7 @@ export default observer(function ObsidianWorkspace(props) {
                                     model.task(() => model.refresh(true))
                                   }}
                                 >
-                                  放弃修改
+                                  {t('Discard changes')}
                                 </button>
                               ) : null}
                               <button
@@ -244,28 +249,26 @@ export default observer(function ObsidianWorkspace(props) {
                                 onClick={model.save}
                                 className="primary"
                               >
-                                保存并同步
+                                {t('Save and sync')}
                               </button>
                             </div>
                           </Fragment>
                         ) : (
                           <p>
-                            {'已验证附件 · '}
-                            {model.attachmentSize}
-                            {' 字节。请在 Obsidian 中打开。'}
+                            {t('Verified attachment · {size} bytes. Open it in Obsidian.', { size: model.attachmentSize.toLocaleString(language) })}
                           </p>
                         )}
                       </section>
                     ) : (
                       <section className="welcome">
-                        <h3>还没有笔记</h3>
-                        <p>从本机插件上传，或直接新建一份 Markdown。</p>
+                        <h3>{t('No notes yet')}</h3>
+                        <p>{t('Upload from the local plugin or create a Markdown note.')}</p>
                       </section>
                     )}
                   </div>
                   <div className="devices">
-                    <small>已连接的设备</small>
-                    {!model.current.Devices?.length ? <span>暂无</span> : null}
+                    <small>{t('Connected devices')}</small>
+                    {!model.current.Devices?.length ? <span>{t('None')}</span> : null}
                     {model.current.Devices?.map((d) => (
                       <button
                         key={d}
@@ -275,7 +278,7 @@ export default observer(function ObsidianWorkspace(props) {
                         }}
                       >
                         {d.slice(65)}
-                        {' · 断开'}
+                        {' · ' + t('Disconnect')}
                       </button>
                     ))}
                   </div>
@@ -283,9 +286,11 @@ export default observer(function ObsidianWorkspace(props) {
               </div>
             )}
             <footer>
-              <span>端到端加密　·　内容和文件名仅在本机解密</span>
+              <span>{t('End-to-end encryption · Only this device decrypts content and file names')}</span>
               <span role="status">
-                {model.loading ? '正在核对…' : model.status || '已核对 · r' + model.state.Revision}
+                {model.loading ? t('Checking…') : model.status
+                  ? t(model.status.text) + (model.status.revision == null ? '' : ' · r' + model.status.revision)
+                  : t('Checked') + ' · r' + model.state.Revision}
               </span>
             </footer>
           </main>
@@ -309,7 +314,7 @@ export default observer(function ObsidianWorkspace(props) {
             >
               <h2>
                 {
-                  { create: '新建 Vault', rename: '重命名 Vault', note: '新建笔记', pair: '连接桌面插件' }[
+                  { create: t('New vault'), rename: t('Rename vault'), note: t('New note'), pair: t('Connect desktop plugin') }[
                     model.dialog
                   ]
                 }
@@ -317,23 +322,22 @@ export default observer(function ObsidianWorkspace(props) {
               {model.dialog === 'pair' ? (
                 <Fragment>
                   <p>
-                    在「{model.current.Name}」对应的本地 Vault 中启用 MALT Sync，打开插件设置，粘贴一次性配对码。10
-                    分钟内有效。
+                    {t('Enable MALT Sync in the local vault for “{name}”. Paste the single-use pairing code in the plugin settings within 10 minutes.', { name: model.current.Name })}
                   </p>
                   <input
                     ref={model.dialogInputRef}
-                    aria-label="配对码"
+                    aria-label={t('Pairing code')}
                     value={model.pair}
                     readOnly
                     onFocus={(event) => {
                       event.target.select()
                     }}
                   />
-                  <p>首次同步会合并两侧文件。不同内容的同名文件需手动处理。</p>
+                  <p>{t('The first sync merges files from both sides. Resolve files with the same name and different content manually.')}</p>
                 </Fragment>
               ) : (
                 <label>
-                  {model.dialog === 'note' ? '相对路径，例如 论文/提纲.md' : '笔记库名称'}{' '}
+                  {model.dialog === 'note' ? t('Relative path, e.g. Paper/Outline.md') : t('Vault name')}{' '}
                   <input
                     ref={model.dialogInputRef}
                     required
@@ -346,7 +350,7 @@ export default observer(function ObsidianWorkspace(props) {
                   />
                 </label>
               )}
-              {model.error ? <p role="alert">{model.error}</p> : null}
+              {model.error ? <p role="alert"><Problem message={model.error} /></p> : null}
               <div className="actions">
                 <button
                   type="button"
@@ -357,15 +361,15 @@ export default observer(function ObsidianWorkspace(props) {
                     model.error = ''
                   }}
                 >
-                  关闭
+                  {t('Close')}
                 </button>
                 {model.dialog === 'pair' ? (
                   <button type="button" disabled={!model.pair} onClick={model.copyPair} className="primary">
-                    复制配对码
+                    {t('Copy pairing code')}
                   </button>
                 ) : (
                   <button disabled={model.loading || !model.name.trim()} className="primary">
-                    确认
+                    {t('Confirm')}
                   </button>
                 )}
               </div>

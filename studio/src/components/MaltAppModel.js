@@ -543,27 +543,27 @@ export function createMaltAppModel(props, effects) {
     if (state === 'loading') {
       switch (status.phase) {
         case 'checking-release':
-          return `Checking the ${label} writer release…`
+          return { key: 'Checking the {backend} writer release…', values: { backend: label } }
         case 'fetching-wasm':
-          return `Fetching the ${label} writer WASM…`
+          return { key: 'Fetching the {backend} writer WASM…', values: { backend: label } }
         case 'compiling-wasm':
-          return `Compiling the ${label} writer WASM…`
+          return { key: 'Compiling the {backend} writer WASM…', values: { backend: label } }
         case 'starting-worker':
-          return `Starting the ${label} writer Worker…`
+          return { key: 'Starting the {backend} writer Worker…', values: { backend: label } }
         case 'initializing-scheme':
-          return `Initializing ${label} commitment parameters…`
+          return { key: 'Initializing {backend} commitment parameters…', values: { backend: label } }
         default:
-          return `Preparing ${label} writer…`
+          return { key: 'Preparing {backend} writer…', values: { backend: label } }
       }
     }
-    if (state === 'fallback') return `Retrying ${label} writer with a compatible profile…`
+    if (state === 'fallback') return { key: 'Retrying {backend} writer with a compatible profile…', values: { backend: label } }
     return ''
   })
   const operationStatusMessage = derived(() => {
     if (writeOperationPending.value) {
       const transaction = writerWarmupMessage.value || writeTransactionStatus.value || uploadStatus.value
       return writeIngressPendingCount.value > 0 && writeIngressStatus.value
-        ? `${transaction} · ${writeIngressStatus.value}`
+        ? [transaction, writeIngressStatus.value]
         : transaction
     }
     if (writeIngressPendingCount.value > 0) return writeIngressStatus.value || uploadStatus.value
@@ -572,7 +572,7 @@ export function createMaltAppModel(props, effects) {
   const writeOverlayTitle = derived(() => {
     if (!writeOperationPending.value) return 'Preparing upload'
     const backend = selectedWriterBackend.value
-    return backend ? `Updating ${backend.toUpperCase()} root` : 'Updating Bucket root'
+    return backend ? { key: 'Updating {backend} root', values: { backend: backend.toUpperCase() } } : 'Updating Bucket root'
   })
   const writeActivityPending = derived(() => writeOperationPending.value || writeIngressPendingCount.value > 0)
   const appLocked = derived(() =>

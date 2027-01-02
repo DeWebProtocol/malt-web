@@ -1,4 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import administration from './i18n/administration.js'
+import branches from './i18n/branches.js'
+import files from './i18n/files.js'
+import issues from './i18n/issues.js'
+import obsidian from './i18n/obsidian.js'
+import progress from './i18n/progress.js'
 
 export const languages = { en: 'English', 'zh-CN': '简体中文', ja: '日本語', ko: '한국어' }
 const columns = ['zh-CN', 'ja', 'ko']
@@ -6,10 +12,11 @@ const preference = 'studio.language'
 const changed = 'studio-language'
 let temporary
 
-export function resolveLocale(selection, system = navigator.language) {
+export function resolveLocale(selection, system = globalThis.navigator?.language) {
   if (Object.hasOwn(languages, selection)) return selection
-  const primary = system?.toLowerCase().split('-')[0]
-  return ({ zh: 'zh-CN', ja: 'ja', ko: 'ko' })[primary] || 'en'
+  const primary = typeof system === 'string' ? system.toLowerCase().split(/[-_]/)[0] : ''
+  if (primary === 'zh') return 'zh-CN'
+  return primary === 'ja' || primary === 'ko' ? primary : 'en'
 }
 
 function readPreference() {
@@ -59,19 +66,31 @@ export function translate(key, language = locale()) {
   return index >= 0 && Object.hasOwn(messages, key) ? messages[key][index] || key : key
 }
 
+// Keep progress and confirmation messages as data until rendering. A language
+// change must not restart a request, alter its parameters or translate a file name.
+export function formatText(language, key, values) {
+  if (Array.isArray(key)) return key.filter(Boolean).map(part => formatText(language, part)).join(' · ')
+  if (key && typeof key === 'object') return formatText(language, key.key, key.values)
+  const message = translate(key, language)
+  // Interpolate once so a user-supplied name remains literal, including $ and braces.
+  return values ? message.replace(/\{(\w+)\}/g, (token, name) =>
+    Object.hasOwn(values, name) ? values[name] : token
+  ) : message
+}
+
 export function useText() {
   const language = useLocale()
-  return (key, values) => {
-    const message = translate(key, language)
-    // Interpolate once so a user-supplied name remains literal, including $ and braces.
-    return values ? message.replace(/\{(\w+)\}/g, (token, name) =>
-      Object.hasOwn(values, name) ? values[name] : token
-    ) : message
-  }
+  return (key, values) => formatText(language, key, values)
 }
 
 // The English source string is the fallback. Columns follow the order above.
-const messages = {
+export const messages = {
+  ...administration,
+  ...branches,
+  ...files,
+  ...issues,
+  ...obsidian,
+  ...progress,
   "Manage your account, signing devices and sign-in methods.": ["管理账户、签名设备和登录方式。", "アカウント、署名デバイス、ログイン方法を管理します。", "계정, 서명 기기, 로그인 방법을 관리하세요."],
   "Close": ["关闭", "閉じる", "닫기"],
   "Account details": ["账户信息", "アカウント情報", "계정 정보"],
@@ -94,7 +113,7 @@ const messages = {
   "Add passkey": ["添加通行密钥", "パスキーを追加", "패스키 추가"],
   "Passkeys require HTTPS and a browser with WebAuthn support.": ["通行密钥需要 HTTPS 和支持 WebAuthn 的浏览器。", "パスキーには HTTPS と WebAuthn 対応ブラウザーが必要です。", "패스키를 사용하려면 HTTPS와 WebAuthn을 지원하는 브라우저가 필요합니다."],
   "No passkeys registered yet.": ["尚未注册通行密钥。", "登録済みのパスキーはありません。", "등록된 패스키가 없습니다."],
-  "Added": ["添加时间", "追加日時", "추가일"],
+  "Added": ["已添加", "追加", "추가됨"],
   "Last used": ["上次使用", "最終使用日時", "마지막 사용일"],
   "Passkey sign-in was cancelled": ["已取消通行密钥登录。", "パスキーでのログインをキャンセルしました。", "패스키 로그인을 취소했습니다."],
   "Passkey creation was cancelled": ["已取消创建通行密钥。", "パスキーの作成をキャンセルしました。", "패스키 생성을 취소했습니다."],

@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
@@ -103,7 +104,7 @@ export default observer(function Buckets({ model }) {
           buckets={model.buckets.slice()} open={model.selectBucket} disabled={model.interactionBusy} />}
         {model.error && !model.bucketCreateOpen && !model.bucketSettingsID ? (
           <p role="alert" className="malt-app__error">
-            {t(model.error)}
+            <Problem message={model.error} />
           </p>
         ) : null}
         {model.bucketCreateOpen || model.bucketSettingsID ? (
@@ -119,7 +120,7 @@ export default observer(function Buckets({ model }) {
           >
             {model.error ? (
               <p role="alert" className="malt-app__error">
-                {t(model.error)}
+                <Problem message={model.error} />
               </p>
             ) : null}
             {model.bucketCreateOpen ? (

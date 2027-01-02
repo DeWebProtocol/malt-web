@@ -1,3 +1,4 @@
+import Problem from './Problem.jsx'
 import { useText } from '../i18n.js'
 import React, { useState } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -92,7 +93,7 @@ export default observer(function AppStore({ model }) {
         </div>
         <AppFilters model={picker} disabled={busy} />
         {picker.failure || (model.error && !choice && !existing) ? (
-          <p role="alert" className="malt-app__error">{picker.failure || model.error}</p>
+          <p role="alert" className="malt-app__error"><Problem message={picker.failure || model.error} /></p>
         ) : null}
         {picker.loading || picker.loadingPackage || checking ? (
           <p role="status">{picker.loading ? t('Loading catalog…') : checking ? t('Checking installed apps…') : t('Checking package…')}</p>
@@ -134,7 +135,7 @@ export default observer(function AppStore({ model }) {
                     onChange={event => setName(event.currentTarget.value)} />
                 </label>
               ) : null}
-              {model.error ? <p role="alert" className="malt-app__error">{model.error}</p> : null}
+              {model.error ? <p role="alert" className="malt-app__error"><Problem message={model.error} /></p> : null}
               <div className={choice ? 'malt-app__button-row' : 'store-navigation'}>
                 {choice ? (
                   <button type="submit" disabled={busy || checking || (naming && !name.trim())}>

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from './render.mjs'
+import { setLanguage } from '../src/i18n.js'
 import ObsidianWorkspace from '../src/components/ObsidianWorkspace.jsx'
 
 let wrapper
 afterEach(() => {
   wrapper?.unmount()
+  setLanguage('')
   vi.useRealTimers()
   document.querySelector('meta[name="malt-desktop"]')?.remove()
   vi.unstubAllGlobals()
@@ -124,6 +126,8 @@ describe('Studio desktop Obsidian workspace', () => {
     expect(wrapper.findAll('aside button')[1].attributes('disabled')).toBeDefined()
     await editor.trigger('compositionend')
     expect(wrapper.get('textarea').element.value).toBe('original新内容')
+    setLanguage('zh-CN')
+    await flushPromises()
     expect(wrapper.get('.editor [role=alert]').text()).toContain('远端版本有变化')
     expect(wrapper.get('.editor button.primary').attributes('disabled')).toBeDefined()
   })
@@ -144,6 +148,8 @@ describe('Studio desktop Obsidian workspace', () => {
   it('does not generate a second single-use code on implicit form submission', async () => {
     const fetch = await mountLocal(catalog, opened, { ...catalog, Code: 'ticket' })
     await wrapper.get('.dark').trigger('click')
+    await flushPromises()
+    setLanguage('zh-CN')
     await flushPromises()
     expect(wrapper.get('[aria-label="配对码"]').element.value).toBe('ticket')
     await wrapper.get('form').trigger('submit')
