@@ -166,7 +166,8 @@ export default observer(function CompletionDialog({model}) {
         {base && ['paste','approve'].includes(step) && <p>{t.expires} · {new Date(base.expires).toLocaleString(language)} · {base.zone}</p>}
         {outcome && <div role="status" data-testid="outcome" data-status={outcome.status}>
           <h3>{t[outcome.status]}</h3>
-          <Info rows={[['ID',outcome.request],[outcome.branch || tr('Commit'),outcome.commit],[tr('Root'),outcome.root],['main',outcome.main]]}/>
+          <Info rows={[['ID',outcome.request],[outcome.branch || tr('Commit'),outcome.commit],
+            [tr('Root'),outcome.root],['main',outcome.main === outcome.commit ? null : outcome.main]]}/>
         </div>}
         {step === 'pending' && !outcome && !error && <p>{t.unconfirmed}</p>}
         {error && <p role="alert">{t[error]}</p>}

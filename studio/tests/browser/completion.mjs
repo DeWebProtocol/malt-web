@@ -109,7 +109,7 @@ test('review a single task and require a fresh user-verified device assertion', 
   await click('approve')
   const outcome = byId('outcome')
   assert.equal(await outcome.getAttribute('data-status'),'published')
-  assert.match(await outcome.innerText(),/verified-commit/)
+  assert.equal(await outcome.getByText('verified-commit',{exact:true}).count(),1)
   assert.ok((await outcome.innerText()).includes(second))
   assert.equal(assertions,1)
   assert.deepEqual(unexpected,[])

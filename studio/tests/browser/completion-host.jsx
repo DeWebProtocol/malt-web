@@ -39,7 +39,8 @@ function beginAgentReview(signal) {
     async approve(value) {
       if (!fingerprint || fingerprint !== value) throw new Error('STALE_APPROVAL')
       await authorizeCompletion(key,value,signal)
-      return {status:'published',request:base.request,commit:'verified-commit',root:'updated'}
+      return {status:'published',request:base.request,commit:'verified-commit',root:'updated',
+        branch:'main',main:'verified-commit'}
     }
   }
 }
