@@ -1,0 +1,30 @@
+.malt-app .completion-open { font-size: 13px; padding: 5px 9px; white-space: nowrap; }
+.completion-dialog {
+  width: min(680px, 94vw); max-width: 94vw; max-height: 88dvh;
+  padding: 0; border: 1px solid #d6dce0; border-radius: 16px;
+  color: #192427; background: white; box-shadow: 0 20px 70px #13232b30;
+  text-align: left; font-size: 14px; line-height: 1.5; white-space: normal;
+}
+.completion-dialog::backdrop { background: #0e1a2266; }
+.completion-dialog[open] { display: flex; flex-direction: column; }
+.completion-dialog article { padding: 24px; overflow: auto; overflow-wrap: anywhere; }
+.completion-dialog h2 { margin: 4px 0 18px; font-size: 22px; }
+.completion-dialog h3 { font-size: 18px; margin: 16px 0 6px; }
+.completion-dialog small, .completion-dialog dt { color: #51616d; font-weight: 600; }
+.completion-dialog dl { display: grid; grid-template-columns: minmax(72px, 22%) 1fr; gap: 6px 12px; }
+.completion-dialog dd { margin: 0; font: 13px/1.55 ui-monospace,monospace; }
+.completion-dialog footer, .completion-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.completion-dialog footer { justify-content: flex-end; border-top: 1px solid #d6dce0; padding: 14px 24px; }
+.completion-code { background: #eef4f1; padding: 10px; justify-content: space-between; margin-bottom: 20px; }
+.completion-dialog textarea { display: block; font: 13px/1.5 ui-monospace,monospace; margin-top: 8px; width: 100%; min-height: 110px; }
+.completion-dialog details { padding: 10px 0; border-top: 1px solid #dae0de; }
+.completion-dialog summary { cursor: pointer; font-weight: 600; }
+.completion-changes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; margin-top: 10px; }
+.completion-changes pre { font: 12px/1.6 ui-monospace,monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; background: #f4f6f7; padding: 10px; }
+.completion-changes div + div pre { background: #e8f6ec; }
+.completion-dialog [role=alert] { color: #9a321e; }
+@media(max-width: 580px) {
+  .completion-dialog article { padding: 16px; }
+  .completion-changes { grid-template-columns: minmax(0,1fr); }
+  .malt-app .completion-open { font-size: 12px; padding: 4px 6px; }
+}

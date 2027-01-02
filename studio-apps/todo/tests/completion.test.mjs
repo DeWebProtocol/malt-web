@@ -89,6 +89,16 @@ test('selection cannot cross projects or bypass inherited blockers, inbox, stage
   refuse(inbox, 'INELIGIBLE_TASK', {project:'other', task:'other'})
 })
 
+test('splitting an inbox item into a project makes its child an ordinary leaf', () => {
+  const records = fixture()
+  records['lists.json'] = records['lists.json'].slice(0,1)
+  for (const [key,task] of Object.entries(records)) if (key.startsWith('tasks/')) task.listId = 'inbox'
+  const plan = completionPlan(records,intent,now)
+  assert.deepEqual(plan.changes.map(c => c.path), [target, page])
+  assert.equal(plan.changes[0].value.listId, 'inbox')
+  assert.equal(plan.changes[0].value.completedOn,day)
+})
+
 test('reject timers, focus cleanup, other dates, sealed days and a different ticket time zone', () => {
   assert.throws(() => completionPlan(fixture(), intent, new Date(NaN)), {code:'UNSAFE_COMPLETION'})
   for (const path of [target, 'tasks/other.json']) {

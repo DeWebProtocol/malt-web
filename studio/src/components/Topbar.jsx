@@ -1,3 +1,4 @@
+import CompletionDialog from './CompletionDialog.jsx'
 import { useText } from '../i18n.js'
 import Language from './Language.jsx'
 import React, { Fragment } from 'react'
@@ -41,6 +42,10 @@ export default observer(function Topbar({ model }) {
       </div>
       <div className="user-tools">
         {app?.approved && app.source === 'store' ? <span id="app-reminders" /> : null}
+        {app?.approved && app.source === 'store' && app.publisherId === 'studio' &&
+          app.pkg.manifest.id === 'studio.todo' && model.sessionWritable ? (
+            <CompletionDialog key={JSON.stringify([model.account?.id, model.selectedBucket.id])} model={model} />
+          ) : null}
         {app && app.source !== 'local' ? (
           <button
             type="button"

@@ -380,9 +380,9 @@ export async function updateAdminUserTier({ baseURL, userID, tier, signal }) {
   return validateAccountUser((await readJSONResponse(response)).user)
 }
 
-export async function fetchBuckets({ baseURL, apiKey, signal }) {
+export async function fetchBuckets({ baseURL, apiKey, expectedAccount, signal }) {
 	const url = buildGatewayURL(baseURL, ['v1', 'buckets'])
-	const response = await fetch(url, gatewayRequestOptions(url, apiKey, { signal }))
+	const response = await fetch(url, gatewayRequestOptions(url, apiKey, { expectedAccount, signal }))
 	const payload = await readJSONResponse(response)
 	if (!Array.isArray(payload.buckets)) throw new Error('gateway did not return a Bucket list')
 	const buckets = payload.buckets.map(validateBucketView)
@@ -811,6 +811,8 @@ async function sendIdempotentWrite(url, options) {
 }
 
 export async function pushBucketRoot({
+	expectedAccount,
+	beforePush,
 	transaction,
 	transactionAuthor,
 	kms,
@@ -879,7 +881,9 @@ export async function pushBucketRoot({
 	}
 	if (retryState) Object.assign(retryState, { binding, signed })
 	const push = { ...request, signed_commit: signed }
+	if (beforePush) await beforePush(signed)
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
+		expectedAccount,
 		method: 'POST', headers: {
 			...writeHeaders('application/json', bucketID, transaction?.layout),
 			...(transaction ? { Prefer: 'return=minimal' } : {}),
@@ -1683,6 +1687,7 @@ export class UnixFSWriteConflict extends Error {
 }
 
 export async function materializeUnixFSWriteIntents({
+	expectedAccount,
 	inlineRaw = false,
 	commitTransaction,
 	baseURL,
@@ -1763,6 +1768,7 @@ export async function materializeUnixFSWriteIntents({
 		}
 	}
 	const materialized = await materializeUnixFSTree({
+		expectedAccount,
 		commitTransaction,
 		inlineBlocks,
 		baseURL,
@@ -2085,9 +2091,10 @@ function writeHeaders(contentType, bucketID, layout) {
 	return headers
 }
 
-async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal }) {
 	if (blocks.length === 1) {
 		return [await putPayloadBlock({
+			expectedAccount,
 			baseURL,
 			bucketID,
 			layout,
@@ -2097,10 +2104,10 @@ async function putPayloadBlocks({ baseURL, blocks, bucketID, layout, apiKey, sig
 			signal
 		})]
 	}
-	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal })
+	return putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal })
 }
 
-async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout, apiKey, expectedAccount, signal }) {
   const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 	const url = buildCASURL(baseURL, '', bucketID)
   url.searchParams.set('codec', String(codec))
@@ -2109,7 +2116,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout,
   const digestPromise = sha256.digest(body)
   const [response, digest] = await Promise.all([
     fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
-      method: 'POST',
+      expectedAccount, method: 'POST',
 			headers: writeHeaders('application/octet-stream', bucketID, layout),
       body,
       signal
@@ -2124,7 +2131,7 @@ async function putPayloadBlock({ baseURL, bytes, codec = 0x55, bucketID, layout,
   return expected
 }
 
-async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, signal }) {
+async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey, expectedAccount, signal }) {
 	if (blocks.length < 2 || blocks.length > maxCASPutBatchBlocks) {
 		throw new Error('CAS put batch must contain 2 to 4096 blocks')
 	}
@@ -2143,7 +2150,7 @@ async function putPayloadBlockBatch({ baseURL, blocks, bucketID, layout, apiKey,
 	})
 	const [response, digests] = await Promise.all([
 		fetchImmutableWithRetry(url, gatewayRequestOptions(url, apiKey, {
-			method: 'POST',
+			expectedAccount, method: 'POST',
 			headers: writeHeaders('application/json', bucketID, layout),
 			body,
 			signal
@@ -2508,11 +2515,11 @@ function authenticationUpdate(result, changes, digest) {
  return { r0: result.base, r1: result.root, delta: { transaction_id: result.transaction_id, digest, updates } }
 }
 
-export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal }) {
+export async function submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, expectedAccount, result, changes, digest, signal }) {
  const endpoint = buildNativeGatewayURL(baseURL, bucketID, ['authentication', 'update-batches']).toString()
  const request = authenticationUpdate(result, changes, digest)
  const { response, text } = await sendIdempotentWrite(endpoint, gatewayRequestOptions(endpoint, apiKey, {
-  method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
+  expectedAccount, method: 'POST', headers: writeHeaders('application/json', bucketID, layout), body: JSON.stringify(request), signal
  }))
  return { endpoint, status: response.status, receipt: parseJSONResponse(response, text) }
 }
@@ -2599,6 +2606,7 @@ export async function preloadUnixFSWriterSession({
 }
 
 async function materializeUnixFSTree({
+	expectedAccount,
 	commitTransaction,
 	inlineBlocks = new Map(),
 	baseURL,
@@ -2623,7 +2631,7 @@ async function materializeUnixFSTree({
 				return blocks.map(block => block.cid)
 			}
 			onPhase?.({ phase: 'uploading-cas', kind: 'manifest', count: blocks.length })
-			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks, signal })
+			const confirmed = await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, expectedAccount, blocks, signal })
 			confirmed.forEach((cid, i) => remember?.(cid, blocks[i].bytes))
 			return confirmed
 		}
@@ -2665,11 +2673,11 @@ async function materializeUnixFSTree({
 				}
 				if (end === start) throw new Error('CAS block exceeds 64 MiB')
 				const group = blocks.slice(start, end)
-				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, blocks: group, signal })
+				await putPayloadBlocks({ baseURL, bucketID, layout, apiKey, expectedAccount, blocks: group, signal })
 				for (const { cid, bytes } of group) remember?.(cid, bytes)
 				start = end
 			}
-			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, result, changes, digest, signal })
+			return submitAuthenticationBatch({ baseURL, bucketID, layout, apiKey, expectedAccount, result, changes, digest, signal })
 		},
 		onPhase
 	})

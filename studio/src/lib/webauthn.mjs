@@ -114,14 +114,14 @@ function requirePasskeys() {
   }
 }
 
-function fromBase64URL(value) {
+export function fromBase64URL(value) {
   const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/')
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
   const decoded = atob(padded)
   return Uint8Array.from(decoded, (character) => character.charCodeAt(0))
 }
 
-function toBase64URL(value) {
+export function toBase64URL(value) {
   const bytes = new Uint8Array(value)
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)

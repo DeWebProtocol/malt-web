@@ -1,3 +1,4 @@
+import { createCompletion } from './completion.js'
 import { translate } from '../i18n.js'
 import { migrationConfirmation, previewConfirmation } from '../apps/confirmations.js'
 import { appIdentity } from '../apps/instances.js'
@@ -415,6 +416,7 @@ export function createApplications(state, actions, lifetime, effects) {
     confirmInstall,
     installApp,
     commitApp,
+    beginAgentReview: signal => createCompletion(state,actions,lifetime,signal),
     warnAboutAppDraft,
     canLeaveApp
   }

@@ -42,13 +42,16 @@ test('local catalog and one-way navigation intent', t => {
   const data = {bucket_id:'sample',root:'b'+'b'.repeat(63),lock,records,complete:true}
   const entry = {root,manifest,sha256:'0'.repeat(64),file:root+'.studio.json',
     publisherId:'studio',tagIds:[],releaseNotes:'',status:'published'}
-  function run(patch, input = data) {
+  function run(patch, input = data, args = []) {
     writeFileSync(catalog, JSON.stringify({api:1, apps:[{...entry,...patch}]}))
     return spawnSync(process.execPath,[fileURLToPath(new URL('../agent.mjs',import.meta.url)),
-      '--catalog',catalog,'--root-task','root','--complete','a'],{encoding:'utf-8',input:JSON.stringify(input)})
+      '--catalog',catalog,'--root-task','root','--complete','a', ...args],{encoding:'utf-8',input:JSON.stringify(input)})
   }
   const result = run({})
   assert.equal(result.status,0,result.stderr)
+  const id = '2e1f64ce-63d6-477a-9a83-3d8992dd1cc2'
+  assert.equal(JSON.parse(run({}, data, ['--request',id]).stdout).request,id)
+  assert.equal(run({}, data, ['--request',id+'!']).status,1)
   const proposal = JSON.parse(result.stdout)
   assert.equal(reviewTask(state,data.root,proposal).id,'a')
   assert.throws(()=>reviewTask(state,root,proposal))

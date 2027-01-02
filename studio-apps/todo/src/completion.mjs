@@ -1,5 +1,5 @@
 import { validateChanges, validateRecords } from '../../dev/records.js'
-import { everyday, inboxOf, recordCompletions, workViews } from './daily.mjs'
+import { taskKind, inboxOf, recordCompletions, workViews } from './daily.mjs'
 import { recordTickets } from './history.mjs'
 import { buildTree, editTask, validDay } from './model.mjs'
 import { dayKey, stamp } from './planner.mjs'
@@ -36,7 +36,7 @@ function select(state, intent, now) {
   const work = workViews(buildTree(state.tasks), inbox)
   if (!work.projects.roots.some(t => t.id === intent.project)) reject('INELIGIBLE_TASK')
   const task = projectScope(work, intent.project).leaves.find(t => t.id === intent.task)
-  if (!task || task.listId === inbox || task.listId === everyday ||
+  if (!task || taskKind(task,inbox) !== 'project' ||
       task.done || task.completedOn || task.blockers.length ||
       (task.stage ?? 'ready') !== 'ready' || task.deferred > stamp(now)) reject('INELIGIBLE_TASK')
   return task

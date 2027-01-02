@@ -18,8 +18,10 @@ async function readJSON(stream, limit) {
 
 async function main() {
   const {values} = parseArgs({options:{
-    catalog:{type:'string'}, 'root-task':{type:'string'}, complete:{type:'string'}
+    catalog:{type:'string'}, 'root-task':{type:'string'}, complete:{type:'string'}, request:{type:'string'}
   }})
+  if (values.request !== undefined && (values.complete === undefined ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.request))) throw new Error('Request')
   const catalog = await open(values.catalog, 'r')
   let releases
   try {
@@ -37,7 +39,7 @@ async function main() {
   const report = projectReport(state, values['root-task'], values.complete)
   const target = {app:id, bucket_id:input.bucket_id, root:input.root}
   return values.complete !== undefined
-    ? {...target, request:randomUUID(), action:'complete', project:report.project, task:values.complete, expected:false}
+    ? {...target, request:values.request ?? randomUUID(), action:'complete', project:report.project, task:values.complete, expected:false}
     : {...target, version, releaseRoot:root, dataVersion:2, scope:'manifest', complete:true, ...report}
 }
 
