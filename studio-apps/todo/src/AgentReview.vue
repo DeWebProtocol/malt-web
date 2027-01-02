@@ -25,16 +25,16 @@ const text = computed(() => {
 const modal = ref(null)
 const input = ref('')
 const selected = shallowRef(null)
-const error = ref('')
+const error = ref(false)
 function clear() {
   input.value = ''
   selected.value = null
-  error.value = ''
+  error.value = false
 }
 watch(() => [props.root, props.baseId, props.state], () => modal.value?.close())
 function check() {
   try {
-    error.value = ''
+    error.value = false
     const proposal = JSON.parse(input.value)
     const task = reviewTask(props.state, props.root, proposal)
     if (selected.value) {
@@ -42,7 +42,7 @@ function check() {
       emit('open', task.id)
     } else selected.value = { title:task.title, proposal }
   } catch {
-    error.value = text.value.invalid
+    error.value = true
   }
 }
 </script>
@@ -61,7 +61,7 @@ function check() {
       <label v-else>{{ text.paste }}
         <textarea v-model="input" maxlength="2048" rows="5" required spellcheck="false" />
       </label>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error" role="alert">{{ text.invalid }}</p>
       <footer>
         <button type="button" @click="modal.close()">{{ text.cancel }}</button>
         <button type="button" :disabled="!input.trim()" @click="check">{{ selected ? text.open : text.check }}</button>

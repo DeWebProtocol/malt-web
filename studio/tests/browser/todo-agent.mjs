@@ -71,6 +71,11 @@ test('a proposal locates a task without writing through the sandbox', { timeout:
   await dialog.getByRole('textbox').fill(JSON.stringify({ ...proposal, root: 'stale' }))
   await button('Check').click()
   await dialog.getByRole('alert').waitFor()
+  for (const [locale, phrase] of [['ja','バージョン'],['ko','버전'],['zh-CN','版本']]) {
+    await page.evaluate(data => window.port.postMessage(data), { ...snapshot,locale })
+    await app.getByRole('alert').filter({hasText:phrase}).waitFor()
+  }
+  await page.evaluate(data => window.port.postMessage(data), snapshot)
   await dialog.getByRole('textbox').fill(JSON.stringify(proposal))
   await button('Check').click()
   await dialog.getByText('bucket_demo').waitFor()
