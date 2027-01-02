@@ -1,5 +1,74 @@
 # Inspect a Todo project and request one completion
 
+## Install the CLI and Skill
+
+Use Node 24 and a reviewed kit built for the Reader machine. Check the
+archive digest against the release channel before extraction. Keep the
+Reader on a different machine from the operator and their signing keys.
+In the extracted directory run:
+
+```sh
+node install.mjs
+export PATH="$HOME/.local/bin:$PATH"
+malt app list
+```
+
+The installer checks the platform and file digests. It installs the runtime
+and its local adapter together, and installs [the Skill](skills/malt-todo/SKILL.md)
+under `$CODEX_HOME/skills` (default `~/.codex/skills`). Use `--bin DIR` and
+`--skills DIR` for custom destinations. It refuses to overwrite different
+files. Start a new Agent session after installation.
+
+To **build** a kit, follow [the workspace setup](../README.md), build the
+matching [runtime](https://github.com/DeWebProtocol/malt) with
+`go build -o bin/malt ./cmd/malt` in that checkout, and run this from
+`studio-apps/todo` with the absolute path to the reviewed binary.
+Use a new output directory. The kit contains neither a Reader nor a catalog.
+
+```sh
+npm run pack:agent -- --runtime "$RUNTIME" --out "$KIT"
+```
+
+## Connect once and query
+
+Have the operator prepare a trusted Root, reviewed catalog and Reader as
+described in steps 1 and 2 below. Restrict the grant file to its owner
+(`chmod 600 "$GRANT_FILE"` on Unix). Do not sign in as a writer on this
+machine. Use a dedicated Bucket. A Reader can access other data in it.
+
+```sh
+malt app connect --grant "$GRANT_FILE" --catalog "$CATALOG" --root "$ROOT"
+malt app list
+malt todo projects
+malt todo tree --project "id:$PROJECT_ID"
+malt todo board --project "id:$PROJECT_ID"
+malt todo propose complete --project "id:$PROJECT_ID" -- "$LEAF_ID"
+```
+
+With the Skill installed, try “Use $malt-todo to summarize the MALT project
+tree and board. Identify blocked leaves.” Only `tree --details` includes
+notes and deadlines. Duplicate titles need an explicit ID. The default
+connection is `default`. Choose another with `--profile NAME` on connect,
+Todo commands and disconnect. The list shows local connections even when
+access has expired. A one-time `--root CID` on a Todo command does not
+change the saved Root. Check the binding on each new version and reconnect
+after an app upgrade. Replace the reviewed catalog when it changes.
+
+A proposal without a request ID navigates to the task. To request one
+completion, [open the review on another device](#approve-on-a-separate-device)
+and use its request ID in place of the export pipeline below.
+
+```sh
+malt todo propose complete --project "id:$PROJECT_ID" --request "$REQUEST_ID" -- "$LEAF_ID"
+```
+
+The output goes to the operator for review. The Reader cannot publish it.
+After the session, revoke the Reader in Studio, verify that a new query
+fails, run `malt app disconnect` and remove the grant. Disconnect alone
+does not revoke it.
+
+## Inspect a single export without saving a connection
+
 Requirements are Node 24, this reviewed Todo checkout, a runtime with
 `malt app export` and a Gateway that offers **Read access**. Use a separate
 unencrypted store installation of `studio.todo` with data version 2. An

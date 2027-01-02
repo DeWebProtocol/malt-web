@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node build.mjs",
     "build:agent": "node bundle-agent.mjs",
+    "pack:agent": "node pack-agent.mjs",
     "test": "node --test",
     "dev": "vite --open /__studio/"
   },

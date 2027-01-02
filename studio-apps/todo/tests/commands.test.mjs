@@ -29,7 +29,7 @@ test('the portable adapter resolves projects and scopes the report and approval'
   const input = {root:'b'+'c'.repeat(60),lock,bucket_id:'test',complete:true,records}
   function run(args,ok=true) {
     writeFileSync(join(dir,'catalog.json'),JSON.stringify({api:1,apps:[release]}))
-    const result = spawnSync(process.execPath,['malt-todo.mjs',...args,'--catalog','catalog.json'],
+    const result = spawnSync(process.execPath,['malt-todo.mjs','--catalog','catalog.json',...args],
       {cwd:dir,encoding:'utf8',input:JSON.stringify(input)})
     if (ok) {
       assert.equal(result.status,0,result.stderr)
@@ -57,6 +57,8 @@ test('the portable adapter resolves projects and scopes the report and approval'
   for (const args of [['tree'],['projects','--details'],['tree','--project','a'],
     ['propose','delete','a','--project','root'],['propose','complete','b','--project','root'],
     [...complete,'--project','hidden'],[...complete,'--details']]) run(args,false)
+  task('-leaf','Leading dash','root')
+  assert.equal(run(['propose','complete','--project','id:root','--','-leaf']).task,'-leaf')
   task('ambiguous','MaLt')
   run(['tree','--project','MALT'],false)
   assert.equal(run(['tree','--project','id:root']).project,'root')

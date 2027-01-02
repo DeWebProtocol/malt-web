@@ -65,6 +65,16 @@ jobs:
       - name: Review Agent proposals in the packaged Todo sandbox
         working-directory: studio
         run: node --test tests/browser/todo-agent.mjs
+      - name: Build the standalone Todo adapter and Skill
+        working-directory: studio-apps/todo
+        run: |
+          node bundle-agent.mjs "$RUNNER_TEMP/todo-agent"
+          cp -R skills/malt-todo "$RUNNER_TEMP/todo-agent/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: malt-todo-agent
+          path: ${{ runner.temp }}/todo-agent
+          if-no-files-found: error
       - name: Recompute directory Roots and stage only verified catalog entries
         run: node ../scripts/studio-catalog.mjs dist "$RUNNER_TEMP/verified-apps"
       - uses: actions/upload-artifact@v4

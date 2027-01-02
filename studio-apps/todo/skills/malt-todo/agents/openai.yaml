@@ -1,0 +1,4 @@
+interface:
+  display_name: "MALT Todo"
+  short_description: "Inspect verified Todo projects and propose one completion"
+  default_prompt: "Use $malt-todo to review my MALT project tree and board, then summarize open tasks and blockers."
