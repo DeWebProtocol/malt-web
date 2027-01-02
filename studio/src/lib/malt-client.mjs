@@ -777,12 +777,18 @@ function normalizeBucketQuota(value) {
 
 // Only retry calls with a stable transaction/push ID. Read the body here so
 // losing the response after a successful commit reuses the exact signed bytes.
-async function sendIdempotentWrite(url, options) {
+async function sendIdempotentWrite(url, options, beforeDelivery) {
 	const { signal } = options
 	const small = options.body.length <= 64 * 1024
 	const transient = [408, 502, 503, 504]
 	for (let attempt = 0; ; attempt++) {
 		signal?.throwIfAborted()
+		// Check revocable permissions after any backoff. A failed check must
+		// never be treated as a network failure that warrants another POST.
+		if (beforeDelivery) {
+			await beforeDelivery(signal)
+			signal?.throwIfAborted()
+		}
 		// Don't spend the entire file-upload budget on a stalled small delta
 		// or push. A timeout is not a rejection: replay the exact same ID.
 		const deadline = small ? AbortSignal.timeout(attempt ? 15000 : 6000) : null
@@ -813,6 +819,7 @@ async function sendIdempotentWrite(url, options) {
 export async function pushBucketRoot({
 	expectedAccount,
 	beforePush,
+	beforeDelivery,
 	transaction,
 	transactionAuthor,
 	kms,
@@ -881,6 +888,8 @@ export async function pushBucketRoot({
 	}
 	if (retryState) Object.assign(retryState, { binding, signed })
 	const push = { ...request, signed_commit: signed }
+	// A one-shot approval may journal the signed commit. Transport retries
+	// must replay the same request without consuming that approval twice.
 	if (beforePush) await beforePush(signed)
 	const { response, text } = await sendIdempotentWrite(url, gatewayRequestOptions(url, apiKey, {
 		expectedAccount,
@@ -890,7 +899,7 @@ export async function pushBucketRoot({
 			'X-Malt-Device-Name': browserDeviceName()
 		},
 		body: JSON.stringify(transaction ? { cas: transaction.cas, update: transaction.update, push } : push), signal
-	}))
+	}), beforeDelivery)
 	let payload
 	try {
 		payload = JSON.parse(text)
