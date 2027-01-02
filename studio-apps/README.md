@@ -54,6 +54,30 @@ tabs on the same origin to test subscriptions or add `?mode=preview` for a
 read-only session. This environment has no Gateway, signing or live user
 data. Check the final build in Studio to exercise real Bucket operations.
 
+To exercise a stale write without a browser, add `stale.test.mjs` beside
+`reading.test.mjs` in the generated project and run `npm test`.
+
+```js
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { applyCommit, initialState } from '@dewebprotocol/studio-dev/mock'
+
+test('an old draft cannot overwrite a newer count', () => {
+  const path = 'pages.json'
+  const start = initialState({ [path]: 0 })
+  const change = value => ({ root: start.root, changes: [{ path, value }] })
+  const saved = applyCommit(start, change(1))
+  assert.throws(() => applyCommit(saved, change(2)), { code: 'STALE_SNAPSHOT' })
+  assert.equal(saved.records[path], 1)
+})
+```
+
+This checks the mock store’s revision guard. Try the [two-tab SDK example](../docs/docs/studio-sdk.md#try-a-conflicting-edit)
+in the JavaScript starter to see how a draft keeps its original Root and
+session base ID as new snapshots arrive. Use a new project directory or
+browser profile for a fresh count. The host loads `initial.json` only when
+it creates the mock instance.
+
 ## Manifest and permissions
 
 Keep these fields in the project root's `manifest.json`.
@@ -262,4 +286,6 @@ support for the optional icon digest before publishing a catalog containing
 it. Earlier clients reject unknown catalog fields. Keep the public destination
 separate from private source and review storage.
 
-See [Inspect a Todo project locally](todo/AGENT.md) for read-only CLI integration, project scoping and manual confirmation.
+For a complete app with a separate CLI, see [Todo and Agent review](todo/AGENT.md).
+The Agent can inspect a pinned project and propose completing a task.
+The user reviews that proposal in Studio on a separate trusted device.

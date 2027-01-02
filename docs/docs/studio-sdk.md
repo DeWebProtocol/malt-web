@@ -6,6 +6,91 @@ application API 1. Studio provides the connection and controls permissions.
 For a standalone client, use the [MALT JavaScript SDK](/docs/sdk).
 For direct Gateway requests, see the [HTTP API](/docs/api).
 
+## Try a conflicting edit
+
+Build a reading counter that keeps an unsaved change separate from the live
+count. With Node 24 and npm, start in a fresh
+[MALT Web checkout](https://github.com/DeWebProtocol/malt-web).
+
+```sh
+cd studio-apps
+node templates/create.mjs reading js
+cd reading
+npm install
+npm test
+```
+
+The starter seeds `pages.json` with zero. Keep `initial.json` and `index.html`,
+then replace `main.js` with the following code.
+
+```js
+import { studio } from '@dewebprotocol/studio-sdk'
+
+const button = document.createElement('button')
+const message = document.querySelector('[role=alert]')
+button.disabled = true
+document.querySelector('#app').append(button)
+const path = 'pages.json'
+let latest, draft
+
+function render() {
+  button.textContent = draft ? 'Save ' + draft.value : latest.pages + ' pages · Draft one more'
+  button.disabled = !latest.editable
+}
+
+studio.subscribe(({ root, baseId, busy, writable }) => {
+  const pages = studio.data.getCached(path)
+  const editable = writable && !busy && baseId && Number.isSafeInteger(pages) &&
+    Number.isSafeInteger(pages + 1)
+  latest = { pages, editable, guard: { expectedRoot: root, expectedBaseId: baseId } }
+  render()
+})
+
+button.onclick = async () => {
+  message.textContent = ''
+  if (!draft) {
+    draft = { value: latest.pages + 1, guard: latest.guard }
+    return render()
+  }
+  const { value, guard } = draft
+  draft = undefined
+  try {
+    await studio.data.put(path, value, guard)
+  } catch (error) {
+    message.textContent = error.code === 'STALE_SNAPSHOT'
+      ? 'STALE_SNAPSHOT · Check the latest count before adding a page.'
+      : 'Reopen the app and check the saved count. ' + error.code
+    if (error.code === 'DISCONNECTED') {
+      button.disabled = true
+      return
+    }
+  }
+  render()
+}
+```
+
+Run `npm run dev`. Open `/__studio/` twice on the same Vite origin in one
+browser profile. The development host stores sample records in IndexedDB.
+It needs no account and uses mock revisions.
+
+1. In tab A click **Draft one more**. Leave **Save 1** untouched.
+2. In tab B click **Draft one more** and **Save 1**. Reload B to check that
+   the count is 1.
+3. Return to A and click **Save 1**. Expect `STALE_SNAPSHOT`. A newer
+   subscription updated `latest`, while `draft` kept the original write
+   conditions. Review the count before drafting another change.
+4. Check that `/__studio/?mode=preview` shows the count with editing disabled.
+
+Stop Vite and run `npm run build`. Follow the
+[packaging guide](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps#debug-a-build)
+to try the package in an empty test Bucket. Local preview starts read-only.
+If you enable edits and initialize test data, changes persist in that Bucket.
+Before [submitting a release](https://github.com/DeWebProtocol/malt-web/tree/main/studio-apps#publish-an-update),
+choose your own app ID, keep the lockfile and `vendor/`, and test the packaged
+build. After publication check that the version and release Root in an
+installation’s `app.json` match the reviewed catalog entry. Editing the count
+changes the Bucket Root while the release Root stays pinned.
+
 ## Connect and observe
 
 ```js
