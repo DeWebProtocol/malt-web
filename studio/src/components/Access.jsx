@@ -107,7 +107,7 @@ export function AccessTokens({account, buckets}) {
       <button type="button" onClick={() => setFile('')}>{tr('Dismiss')}</button>
     </div>}
     {items && !file && (owners.length ? <form onSubmit={issue}>
-      <label>Bucket<select name="bucket" required>{owners.map(b => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}</select></label>
+      <label>{tr('Bucket')}<select name="bucket" required>{owners.map(b => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}</select></label>
       <label>{tr('Label')}<input required name="label" maxLength={80} placeholder={tr('Weekly status report')} /></label>
       <label>{tr('Expires in')}<select name="ttl">
         <option value="3600">{tr('1 hour')}</option><option value="86400">{tr('1 day')}</option><option value="604800">{tr('7 days')}</option>

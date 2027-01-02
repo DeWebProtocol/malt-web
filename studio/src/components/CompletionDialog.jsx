@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { observer } from 'mobx-react-lite'
-import { useLocale } from '../i18n.js'
+import { useLocale, useText } from '../i18n.js'
 import { completionText } from '../apps/completion-copy.mjs'
 import './CompletionDialog.css'
 
@@ -54,6 +54,7 @@ function Edit({t,edit:{path,before,after}}) {
 export default observer(function CompletionDialog({model}) {
   const language = useLocale()
   const t = completionText(language)
+  const tr = useText()
   const modal = useRef(null)
   const controller = useRef(null)
   const [flow,setFlow] = useState(null)
@@ -135,7 +136,7 @@ export default observer(function CompletionDialog({model}) {
       }}>
       <article>
         <small>Studio · Todo</small><h2>{t.title}</h2>
-        {base && <Info rows={[['Gateway',base.service],['Bucket',base.bucket],
+        {base && <Info rows={[[tr('Gateway'),base.service],[tr('Bucket'),base.bucket],
           [t.account,base.account+' / '+base.principal]]}/>}
         {step === 'enroll' && <p>{t.key}</p>}
         {step === 'paste' && <>
@@ -159,13 +160,13 @@ export default observer(function CompletionDialog({model}) {
           <details className="completion-binding">
             <summary>{t.binding}</summary>
             <Info rows={[[t.version,base.version+' · '+base.release],[t.base,base.revision+' · '+base.commit],
-              ['Root',base.root],['ID',base.request],[t.keyId,preview.signer],[t.hash,preview.fingerprint]]}/>
+              [tr('Root'),base.root],['ID',base.request],[t.keyId,preview.signer],[t.hash,preview.fingerprint]]}/>
           </details>
         </>}
         {base && ['paste','approve'].includes(step) && <p>{t.expires} · {new Date(base.expires).toLocaleString(language)} · {base.zone}</p>}
         {outcome && <div role="status" data-testid="outcome" data-status={outcome.status}>
           <h3>{t[outcome.status]}</h3>
-          <Info rows={[['ID',outcome.request],[outcome.branch || 'Commit',outcome.commit],['Root',outcome.root],['main',outcome.main]]}/>
+          <Info rows={[['ID',outcome.request],[outcome.branch || tr('Commit'),outcome.commit],[tr('Root'),outcome.root],['main',outcome.main]]}/>
         </div>}
         {step === 'pending' && !outcome && !error && <p>{t.unconfirmed}</p>}
         {error && <p role="alert">{t[error]}</p>}

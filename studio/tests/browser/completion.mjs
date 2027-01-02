@@ -73,6 +73,18 @@ test('review a single task and require a fresh user-verified device assertion', 
   assert.deepEqual(full.map(row => row.id ?? row.day),['2027-01-02','leaf','other'])
   await dialog.locator('.completion-binding summary').click()
   assert.match(await dialog.innerText(),/base-commit/)
+  for (const [locale,gateway,bucket,root] of [
+    ['zh-CN','网关','存储桶','根标识'],['ko','게이트웨이','버킷','루트'],
+    ['ja','ゲートウェイ','バケット','ルート'],['en','Gateway','Bucket','Root']
+  ]) {
+    await page.evaluate(value=>{
+      localStorage.setItem('studio.language',value)
+      window.dispatchEvent(new Event('studio-language'))
+    },locale)
+    for (const label of [gateway,bucket,root]) await dialog.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).waitFor()
+    assert.ok((await dialog.innerText()).includes(first))
+    assert.ok(await byId('approve').isEnabled())
+  }
   await page.setViewportSize({width:390,height:810})
   assert.ok(await dialog.locator('article').evaluate(el => el.scrollWidth <= el.clientWidth))
 
