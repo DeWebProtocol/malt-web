@@ -23,6 +23,8 @@ export function explainProblem(message, language) {
   if (language === 'en') return { text: raw }
   if (Object.hasOwn(messages, raw)) return { text: text(raw) }
   if (raw === 'choose a Bucket before uploading') return { text: text('Choose a Bucket before uploading.') }
+  const extension = 'Open this encrypted Bucket in MALT Extension. Check the extension and its Gateway address.'
+  if (raw.startsWith(extension+' ')) return { text:text(extension), detail:raw.slice(extension.length+1) }
   const deletion = /^type (".*") to confirm Bucket deletion$/s.exec(raw)
   if (deletion) return { text: text('type {name} to confirm Bucket deletion', { name: deletion[1] }) }
   const gateway = /^gateway API error \((\d{3})\): ([\s\S]*)$/.exec(raw)

@@ -1,3 +1,4 @@
+import { searchTerms } from '../i18n/todo-listing.js'
 import { migrationPlan } from '../apps/migration.mjs'
 import { getCatalog, getPackage, inspectRelease, pickerReleases } from '../apps/packages.mjs'
 import { transportLimit } from '../../../studio-apps/release.mjs'
@@ -29,7 +30,7 @@ export function createAppPickerModel(props, effects) {
     return catalog.value.filter(
       ({ manifest, tagIds, publisherId }) =>
         (!tag.value || tagIds.includes(tag.value)) &&
-        [manifest.id, manifest.name, manifest.description, publisherId, publisherName(publisherId), ...tagIds].some((text) =>
+        [manifest.id, manifest.name, manifest.description, publisherId, publisherName(publisherId), ...tagIds, ...searchTerms(manifest,publisherId,tagIds)].some((text) =>
           text.toLowerCase().includes(term)
         )
     )

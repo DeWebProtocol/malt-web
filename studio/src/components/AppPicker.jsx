@@ -1,5 +1,6 @@
 import Problem from './Problem.jsx'
-import { useText } from '../i18n.js'
+import { useText, useLocale } from '../i18n.js'
+import { tagLabel } from '../i18n/todo-listing.js'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import AppIcon from './AppIcon.jsx'
@@ -39,6 +40,7 @@ export const LocalPreview = observer(function LocalPreview({ model, disabled }) 
 
 export const AppFilters = observer(function AppFilters({ model, disabled }) {
   const t = useText()
+  const language = useLocale()
   return (
     <div data-apppicker="" className="filters">
       <input
@@ -74,7 +76,7 @@ export const AppFilters = observer(function AppFilters({ model, disabled }) {
         </option>
         {model.tags.map((key) => (
           <option data-apppicker="" key={key} value={key}>
-            {key}
+            {tagLabel(key,language)}
           </option>
         ))}
       </select>
@@ -84,6 +86,7 @@ export const AppFilters = observer(function AppFilters({ model, disabled }) {
 
 export default observer(function AppPicker(props) {
   const t = useText()
+  const language = useLocale()
   const model = useModel(createAppPickerModel, props)
   return (
     <>
@@ -119,7 +122,7 @@ export default observer(function AppPicker(props) {
                     <AppIcon app={item} />
                     <span data-apppicker="" className="app-name">
                       {item.manifest.name}
-                      <small data-apppicker="">{publisherName(item.publisherId)} · {item.tagIds.join(' · ') || item.manifest.id}</small>
+                      <small data-apppicker="">{publisherName(item.publisherId)} · {item.tagIds.map(tag=>tagLabel(tag,language)).join(' · ') || item.manifest.id}</small>
                     </span>
                     <small data-apppicker="">
                       {item.manifest.version}

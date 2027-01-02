@@ -1,5 +1,6 @@
 import Problem from './Problem.jsx'
-import { useText } from '../i18n.js'
+import { useText, useLocale } from '../i18n.js'
+import { listingText } from '../i18n/todo-listing.js'
 import React, { useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { appIdentity, instanceLabel, instancesFor } from '../apps/instances.js'
@@ -14,6 +15,7 @@ import './AppStore.css'
 
 export default observer(function AppStore({ model }) {
   const t = useText()
+  const language = useLocale()
   const [submitView, setSubmitView] = useState(false)
   const [choice, setChoice] = useState(null)
   const [existing, setExisting] = useState(null)
@@ -58,7 +60,7 @@ export default observer(function AppStore({ model }) {
                     <small>{publisherName(item.publisherId)} · {item.manifest.version}</small>
                   </span>
                   {present ? <span className="store-installed">{t('Installed')}</span> : null}
-                  <span className="store-description">{item.manifest.description}</span>
+                  <span className="store-description">{listingText(item,language).description}</span>
                 </button>
               )
             })}

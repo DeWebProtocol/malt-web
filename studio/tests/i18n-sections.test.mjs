@@ -98,6 +98,18 @@ it('keeps names and plan identifiers intact during a language change in administ
   expect(model.changePlanCapacity).not.toHaveBeenCalled()
 })
 
+it('keeps recovery instructions when an encrypted Bucket or deep link cannot open',()=>{
+  const unavailable = 'The Bucket in this URL is not available to the current account.'
+  const extension = 'Open this encrypted Bucket in MALT Extension. Check the extension and its Gateway address.'
+  for (const lang of ['zh-CN','ja','ko']) {
+    expect(translate(unavailable,lang)).not.toEqual(unavailable)
+    const problem = explainProblem(extension+' Missing extension.',lang)
+    expect(problem.text).toContain('MALT Extension')
+    expect(problem.text).not.toBe(extension)
+    expect(problem.detail).toBe('Missing extension.')
+  }
+})
+
 it('localizes Gateway failures and lets users inspect raw diagnostics as plain text', async () => {
   const message = 'gateway API error (429): <b>server</b> {name}'
   setLanguage('ja')

@@ -1,4 +1,5 @@
-import { useText } from '../i18n.js'
+import { useText, useLocale } from '../i18n.js'
+import { listingText } from '../i18n/todo-listing.js'
 import React, { useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import AppIcon from './AppIcon.jsx'
@@ -15,6 +16,7 @@ function deferred(key) {
 
 const Update = observer(function Update({ model }) {
   const t = useText()
+  const language = useLocale()
   const current = model.appSession
   const [checked, setChecked] = useState(null)
   const [dismissed, setDismissed] = useState('')
@@ -52,7 +54,7 @@ const Update = observer(function Update({ model }) {
         <bdi>{model.selectedBucket.name}</bdi> · {current.publisherId} · {current.pkg.manifest.version} → {version}
         {' · '}{t('Data version')} {update.manifest.dataVersion}
       </p>
-      {update.releaseNotes ? <p className="release-notes">{update.releaseNotes}</p> : null}
+      {update.releaseNotes ? <p className="release-notes">{listingText(update,language).releaseNotes}</p> : null}
       <p>{t('This updates the app for everyone using this Bucket. Your data stays in place.')}</p>
       <footer>
         <button type="button" disabled={model.appInstalling} onClick={() => {

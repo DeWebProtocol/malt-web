@@ -1,5 +1,13 @@
 // English source text → Simplified Chinese, Japanese, Korean.
 export default {
+  'The Bucket in this URL is not available to the current account.': [
+    '当前账户无法访问此链接中的存储桶。','現在のアカウントでは、このリンクのバケットを開けません。','현재 계정으로 이 링크의 버킷에 접근할 수 없습니다.'
+  ],
+  'Open this encrypted Bucket in MALT Extension. Check the extension and its Gateway address.': [
+    '请在 MALT Extension 中打开此加密存储桶。检查扩展是否可用，网关地址是否正确。',
+    'この暗号化バケットは MALT Extension で開いてください。拡張機能とゲートウェイのアドレスを確認してください。',
+    '이 암호화된 버킷은 MALT Extension에서 여세요. 확장 프로그램과 게이트웨이 주소를 확인하세요.'
+  ],
   "Technical details": ["技术详情", "技術情報", "기술 정보"],
   "Hide details": ["收起详情", "詳細を閉じる", "세부 정보 숨기기"],
   "This operation could not be completed.": ["操作未能完成。", "操作を完了できませんでした。", "작업을 완료하지 못했습니다."],

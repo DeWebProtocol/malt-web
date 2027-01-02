@@ -1,4 +1,5 @@
-import { useText } from '../i18n.js'
+import { useText, useLocale } from '../i18n.js'
+import { listingText } from '../i18n/todo-listing.js'
 import React from 'react'
 import AppIcon from './AppIcon.jsx'
 import { supportsWrites } from '../apps/access.js'
@@ -6,6 +7,7 @@ import { supportsWrites } from '../apps/access.js'
 import './AppReview.css'
 export default function AppReview({ release }) {
   const t = useText()
+  const language = useLocale()
   const manifest = release.pkg.manifest
   return (
     <>
@@ -23,7 +25,7 @@ export default function AppReview({ release }) {
         {release.source === 'store' ? (
           <p data-appreview="">{t('Package digest and release Root match the catalog.')} {t('Data version')} {manifest.dataVersion}</p>
         ) : null}
-        <p data-appreview="">{manifest.description}</p>
+        <p data-appreview="">{listingText(release,language).description}</p>
         <section className="app-permissions" aria-label={t('Application access')}>
           <strong data-appreview="">{t('Application access')}</strong>
           <ul>
@@ -44,7 +46,7 @@ export default function AppReview({ release }) {
             {t('The app runs in an isolated frame without direct network access or account credentials.')}
           </p>
         </section>
-        {release.releaseNotes ? <p data-appreview="">{release.releaseNotes}</p> : null}
+        {release.releaseNotes ? <p data-appreview="">{listingText(release,language).releaseNotes}</p> : null}
         {release.release ? (
           <details data-appreview="">
             <summary data-appreview="">
