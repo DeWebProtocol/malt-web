@@ -269,6 +269,7 @@ vi.mock("../src/lib/malt-client.mjs", async (importOriginal) => {
       }
     }),
     pushBucketRoot: vi.fn(async (request) => {
+      await request.beforePush?.({})
       gatewayState.pushCalls.push(request)
       if (gatewayState.pushResult) return gatewayState.pushResult(request)
       if (gatewayState.pushStatus === 'failed') throw new Error('lost push response')
@@ -4855,7 +4856,9 @@ describe('managed MALT app Bucket login', () => {
     expect(gatewayState.pushCalls).toHaveLength(0)
   })
 
-  async function storeWithUpdate(role = 'writer', { browse = false, multiple = false, community = false } = {}) {
+  async function storeWithUpdate(role = 'writer', {
+    browse = false, multiple = false, community = false, detached = false, collision = false
+  } = {}) {
     const selected = bucket('store-update', role)
     const buckets = multiple ? [selected, bucket('Travel')] : [selected]
     const requests = installAccountGateway({ restored: true, buckets,
@@ -4886,15 +4889,17 @@ describe('managed MALT app Bucket login', () => {
       return Response.json(url.pathname.endsWith('/catalog.json')
         ? { api: 1, apps } : bodies.get(url.pathname))
     })
-    gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] : ['app.json', 'data']
-    gatewayState.files = {
-      'app.json': JSON.stringify({ id: fields.id, version: installed.manifest.version, root: installed.root }),
-      'data/count.json': '7'
-    }
+    const lock = { id: fields.id, version: installed.manifest.version, root: installed.root }
+    const saved = { lock, publisherId: installed.publisherId, sha256: installed.sha256 }
+    const binding = detached ? 'app.uninstalled.json' : 'app.json'
+    gatewayState.directoryEntries = ({ path }) => path ? ['count.json'] :
+      collision ? ['app.json', 'data', 'app.uninstalled.json'] : [binding, 'data']
+    gatewayState.files = { [binding]: JSON.stringify(detached ? saved : lock), 'data/count.json': '7' }
     wrapper = mount(MaltApp, { attachTo: document.body })
     await flushPromises()
     if (browse) return requests
     await openBucket(wrapper, selected.id)
+    if (detached) return installed
     await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
     expect(wrapper.find('.app-update').exists()).toBe(false)
     await buttonByText(wrapper, 'Trust and open').trigger('click')
@@ -5002,6 +5007,214 @@ describe('managed MALT app Bucket login', () => {
     }
     expect(gatewayState.pushCalls).toHaveLength(0)
     expect(gatewayState.uploadCalls).toHaveLength(0)
+  })
+
+  function publishBinding() {
+    gatewayState.pushResult = async ({ bucketID, candidateRoot }) => {
+      const [{ path, file }] = gatewayState.uploadCalls.at(-1).files
+      delete gatewayState.files[gatewayState.deleteCalls.at(-1).path]
+      gatewayState.files[path] = await file.text()
+      gatewayState.directoryEntries = request => request.path ? ['count.json'] : [path, 'data']
+      return { status: 'fast_forward', head: {
+        ...populatedHead(bucketID), revision: 4, commit_id: 'commit-4', root: candidateRoot
+      } }
+    }
+  }
+
+  it('uninstalls a specific store instance in one preserve transaction without removing records', async () => {
+    await storeWithUpdate('owner')
+    const app = wrapper.model
+    const current = app.appSession
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    publishBinding()
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    await buttonByText(wrapper, 'Uninstall app').trigger('click')
+    await vi.waitFor(() => expect(app.writeActivityPending, app.error).toBe(false))
+    const prompt = confirm.mock.calls[0][0]
+    for (const value of ['everyone', 'bkt_store-update', '0.0.9', rootCID, 'data/', 'app.json']) {
+      expect(prompt).toContain(value)
+    }
+    expect(app.error).toBe('')
+    expect(gatewayState.pushCalls).toMatchObject([{
+      bucketID: 'bkt_store-update', baseRoot: rootCID, baseCommit: 'commit-3', baseRevision: 3,
+      mergePolicy: 'preserve', expectedAccount: app.account.id
+    }])
+    expect(gatewayState.materializeCalls[0].intents).toMatchObject([
+      { kind: 'put-file', path: 'app.uninstalled.json' },
+      { kind: 'delete-path', path: 'app.json', expectedKind: 'file' }
+    ])
+    expect(JSON.parse(gatewayState.files['app.uninstalled.json'])).toEqual({
+      publisherId: current.publisherId, sha256: current.sha256,
+      lock: { id: current.pkg.manifest.id, version: '0.0.9', root: current.release }
+    })
+    expect(gatewayState.files['data/count.json']).toBe('7')
+    expect(gatewayState.files['app.json']).toBeUndefined()
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(app.appBuckets.has(app.bucketID)).toBe(false)
+    expect(Object.keys(localStorage).some(k => k.startsWith('studio.app:') && k.includes(current.release))).toBe(false)
+    expect(wrapper.text()).toContain('Restore app')
+  })
+
+  it('restores the exact store app from Files, never replaying initial records or granting approval', async () => {
+    const installed = await storeWithUpdate('admin', { detached: true })
+    const app = wrapper.model
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    publishBinding()
+    await buttonByText(wrapper, 'Restore app').trigger('click')
+    await vi.waitFor(() => expect(app.writeActivityPending, app.error).toBe(false))
+    expect(app.error).toBe('')
+    expect(gatewayState.materializeCalls[0].intents).toMatchObject([
+      { kind: 'put-file', path: 'app.json' },
+      { kind: 'delete-path', path: 'app.uninstalled.json', expectedKind: 'file' }
+    ])
+    expect(JSON.parse(gatewayState.files['app.json'])).toEqual({
+      id: installed.manifest.id, version: installed.manifest.version, root: installed.root
+    })
+    expect(gatewayState.files['data/count.json']).toBe('7')
+    if (app.showFiles) await buttonByText(wrapper, 'Open app').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.app-consent').exists()).toBe(true))
+    expect(app.appSession.records).toEqual({ 'count.json': 7 })
+    expect(app.appSession.approved).toBe(false)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it.each(['reader', 'writer'])('keeps uninstall outside the %s role, including direct calls', async role => {
+    await storeWithUpdate(role)
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    await wrapper.get('.malt-app__avatar').trigger('click')
+    expect(wrapper.text()).not.toContain('Uninstall app')
+    await wrapper.model.uninstallApp()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+    expect(wrapper.model.appSession.approved).toBe(true)
+  })
+
+  it('cancels uninstall without revoking local approvals or submitting drafts', async () => {
+    await storeWithUpdate('admin')
+    const app = wrapper.model
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    app.appEditing = true
+    await app.uninstallApp()
+    expect(confirm).not.toHaveBeenCalled()
+    app.appEditing = false
+    await app.uninstallApp()
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(app.appSession.approved).toBe(true)
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+    expect(app.writeActivityPending).toBe(false)
+  })
+
+  it('aborts a binding move if either destination is occupied', async () => {
+    await storeWithUpdate('owner', { collision: true })
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    await wrapper.model.uninstallApp()
+    expect(wrapper.model.error).toContain('app.uninstalled.json')
+    await wrapper.get('.app-data').trigger('click')
+    expect(wrapper.text()).not.toContain('Restore app')
+    await wrapper.model.restoreApp()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(gatewayState.uploadCalls).toHaveLength(0)
+  })
+
+  it.each(['changed publisher', 'withdrawn release', 'invalid data', 'modified digest'])(
+    'rejects a store binding move with %s before a restore', async issue => {
+      const installed = await storeWithUpdate('owner', { detached: true })
+      const confirm = vi.fn(() => true)
+      vi.stubGlobal('confirm', confirm)
+      if (issue === 'changed publisher') installed.publisherId = 'other'
+      if (issue === 'withdrawn release') installed.status = 'revoked'
+      if (issue === 'invalid data') gatewayState.files['data/count.json'] = '{'
+      if (issue === 'modified digest') {
+        const saved = JSON.parse(gatewayState.files['app.uninstalled.json'])
+        gatewayState.files['app.uninstalled.json'] = JSON.stringify({ ...saved, sha256: '0'.repeat(64) })
+      }
+      await wrapper.model.restoreApp()
+      expect(wrapper.model.error).toContain('Cannot restore')
+      expect(confirm).not.toHaveBeenCalled()
+      expect(gatewayState.uploadCalls).toHaveLength(0)
+    }
+  )
+
+  it.each(['new commit at same root', 'demotion', 'signature failure'])(
+    'rejects uninstall after %s before uploading anything', async issue => {
+      await storeWithUpdate('owner')
+      const app = wrapper.model
+      const original = globalThis.fetch
+      vi.stubGlobal('confirm', vi.fn(() => true))
+      if (issue === 'signature failure') gatewayState.verifyCommit = () => { throw new Error('Invalid signature') }
+      globalThis.fetch = vi.fn((url, options) => {
+        if (issue === 'demotion' && url.pathname === '/api/v1/buckets')
+          return jsonResponse({ buckets: [bucket('store-update', 'writer')] })
+        if (issue === 'new commit at same root' && url.pathname.endsWith('/branches'))
+          return jsonResponse(refsSnapshot(5, { ...populatedHead(app.bucketID), revision: 4, commit_id: 'commit-4' }))
+        return original(url, options)
+      })
+      await app.uninstallApp()
+      expect(app.error).toContain('Cannot uninstall')
+      expect(app.appSession.approved).toBe(true)
+      expect(gatewayState.uploadCalls).toHaveLength(0)
+      expect(gatewayState.pushCalls).toHaveLength(0)
+    }
+  )
+
+  it('rechecks uninstall rights after uploading and before retrying an interrupted publication', async () => {
+    await storeWithUpdate('owner')
+    const app = wrapper.model
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const original = globalThis.fetch
+    const upload = gatewayState.payloadUploadGate = deferred()
+    const attempt = app.uninstallApp()
+    await vi.waitFor(() => expect(gatewayState.uploadCalls).toHaveLength(1))
+    globalThis.fetch = vi.fn((url, options) => url.pathname === '/api/v1/buckets'
+      ? jsonResponse({ buckets: [bucket('store-update', 'writer')] }) : original(url, options))
+    upload.resolve()
+    await attempt
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(app.pendingPush.baseRoot).toBe(rootCID)
+    const pushID = app.pendingPush.pushID
+    await app.retryPendingPush()
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(app.error).toContain('Cannot confirm Bucket access')
+    globalThis.fetch = original
+    publishBinding()
+    await app.retryPendingPush()
+    expect(gatewayState.pushCalls).toMatchObject([{ pushID, mergePolicy: 'preserve' }])
+    expect(gatewayState.materializeCalls).toHaveLength(1)
+    expect(app.root).toBe(candidateCID)
+    expect(app.pendingPush).toBeFalsy()
+  })
+
+  it('checks the release again on restore after a failed binding move is resumed', async () => {
+    const installed = await storeWithUpdate('owner', { detached: true })
+    const app = wrapper.model
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    gatewayState.uploadResult = vi.fn().mockRejectedValueOnce(new Error('Offline'))
+    await app.restoreApp()
+    expect(app.failedWriteIntents).toHaveLength(1)
+    installed.status = 'revoked'
+    app.retryChanges()
+    await vi.waitFor(() => expect(app.error).toContain('Cannot confirm Bucket access'))
+    expect(gatewayState.pushCalls).toHaveLength(0)
+    expect(app.root).toBe(rootCID)
+  })
+
+  it.each(['branched', 'failed'])('never reports a %s uninstall as complete', async status => {
+    await storeWithUpdate('owner')
+    const app = wrapper.model
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    gatewayState.pushStatus = status
+    await app.uninstallApp()
+    expect(gatewayState.pushCalls).toHaveLength(1)
+    expect(app.root).toBe(rootCID)
+    expect(app.appSession.approved).toBe(false)
+    expect(app.uploadSuccessToast).toBe('')
+    expect(app.appBuckets.has(app.bucketID)).toBe(true)
+    if (status === 'branched') expect(app.error).toContain('conflict branch')
+    else expect(app.pendingPush).toMatchObject({ mergePolicy: 'preserve', baseCommit: 'commit-3', baseRoot: rootCID })
   })
 
   it('forgets approvals for one instance and closes the app without touching its data', async () => {

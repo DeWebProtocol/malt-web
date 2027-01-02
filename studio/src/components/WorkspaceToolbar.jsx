@@ -4,7 +4,8 @@ import clsx from 'clsx'
 import { observer } from 'mobx-react-lite'
 import ConsoleIcon from './ConsoleIcon.jsx'
 import BucketBranches from './BucketBranches.jsx'
-import { hasAppLayout } from '../apps/bucket.mjs'
+import { canMoveBinding, hasAppLayout } from '../apps/bucket.mjs'
+import { canManageBucket } from '../lib/bucket-display.mjs'
 import { createReleaseWriter } from '../apps/release-root.mjs'
 export default observer(function WorkspaceToolbar({ model }) {
   const t = useText()
@@ -86,6 +87,13 @@ export default observer(function WorkspaceToolbar({ model }) {
         createWriter={createReleaseWriter}
       />
       <span className="file-heading-spacer" />
+      {!model.currentPath && !model.previewView && canManageBucket(model.selectedBucket) &&
+      model.appWritable && canMoveBinding(model.entries, true) ? (
+        <button type="button" disabled={model.appLocked || model.hasLocalChanges || model.newerHeadAvailable}
+          onClick={model.restoreApp}>
+          {t('Restore app')}
+        </button>
+      ) : null}
       {appFiles ? (
         <Fragment>
           {model.appWritable && !model.newerHeadAvailable ? (

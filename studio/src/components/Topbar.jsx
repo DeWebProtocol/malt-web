@@ -3,6 +3,7 @@ import { useText } from '../i18n.js'
 import Language from './Language.jsx'
 import React, { Fragment } from 'react'
 import ConsoleIcon from './ConsoleIcon.jsx'
+import { canManageBucket } from '../lib/bucket-display.mjs'
 import { observer } from 'mobx-react-lite'
 
 export default observer(function Topbar({ model }) {
@@ -86,6 +87,16 @@ export default observer(function Topbar({ model }) {
                     model.revokeApp()
                   }}>
                   {t('Forget app approvals')}
+                </button>
+              ) : null}
+              {app?.source === 'store' && canManageBucket(model.selectedBucket) && model.appWritable ? (
+                <button type="button" role="menuitem"
+                  disabled={model.appBusy || model.hasLocalChanges || model.newerHeadAvailable}
+                  onClick={() => {
+                    model.accountMenuOpen = false
+                    model.uninstallApp()
+                  }}>
+                  {t('Uninstall app')}
                 </button>
               ) : null}
               {model.sessionAuthenticated ? (

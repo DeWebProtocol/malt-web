@@ -1197,6 +1197,8 @@ export function createMaltAppModel(props, effects) {
   const {
     trustApp,
     revokeApp,
+    uninstallApp,
+    restoreApp,
     stopPreview,
     enablePreviewEdits,
     initializePreview,
@@ -1452,6 +1454,8 @@ export function createMaltAppModel(props, effects) {
       appBuckets,
       trustApp,
       revokeApp,
+      uninstallApp,
+      restoreApp,
       stopPreview,
       enablePreviewEdits,
       initializePreview,

@@ -3,6 +3,21 @@ import { locale, translate } from '../i18n.js'
 // Keep names and paths on one line, separate from the host's warnings.
 const line = (value) => value.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, '�')
 
+export function bindingConfirmation({ restore, bucket, release, root }, language = locale()) {
+  const t = (key) => translate(key, language)
+  const { name, id, version } = release.pkg.manifest
+  return [
+    restore ? t('Restore this app for everyone using this Bucket?') : t('Uninstall this app for everyone using this Bucket?'),
+    line(bucket.name) + ' (' + line(bucket.id) + ')',
+    line(name) + ' ' + line(version) + ' (' + line(release.publisherId) + ' / ' + line(id) + ')',
+    t('Previous Bucket Root') + ' ' + root,
+    restore
+      ? t('Restore app.json from app.uninstalled.json. Keep data/ as it is.')
+      : t('Save the binding in app.uninstalled.json and remove app.json. Keep data/ in Files.'),
+    t('This clears app approvals in this browser. Other open tabs may remain active.')
+  ].join('\n')
+}
+
 export function previewConfirmation(bucketName, language = locale()) {
   return [
     translate('Allow this local build to edit this Bucket?', language),
