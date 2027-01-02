@@ -46,6 +46,14 @@ async function packagedTodo(t, priority = false) {
       return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-')
     })
     Object.assign(snapshot.records['tasks/a.json'], {today, dueDate:today})
+    // Start from a settled day. A priority without its daily ticket would
+    // legitimately trigger a repair on mount before any language switch.
+    snapshot.records['tickets/0.json'] = [
+      {day:today,focus:0,interrupted:false,partial:false,sealed:false,
+        timeZone:await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone)},
+      {branch:'project',done:false,name:'Project',parentId:null},
+      {id:'a',parentId:'project',project:'Demo',status:'open',title:'Review me'}
+    ]
   }
   await page.evaluate(({ pkg, snapshot }) => {
     const frame = document.createElement('iframe')
@@ -90,6 +98,9 @@ test('removing a localized priority keeps the task and its deadline', { timeout:
   const tasks = commits[0].changes.filter(c=>c.path.startsWith('tasks/'))
   assert.deepEqual(tasks.map(c=>c.path),['tasks/a.json'])
   assert.deepEqual(tasks[0].value,{...snapshot.records['tasks/a.json'],today:''})
+  const ticket = commits[0].changes.find(c=>c.path === 'tickets/0.json')
+  assert.equal(ticket.value[0].day,snapshot.records['tasks/a.json'].today)
+  assert.equal(ticket.value.some(row=>row.id==='a'),false)
   assert.deepEqual(failures,[])
 })
 
